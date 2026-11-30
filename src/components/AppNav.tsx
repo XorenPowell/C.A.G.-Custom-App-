@@ -38,7 +38,7 @@ export default function AppNav({
   const pathname = usePathname();
   const visible = ITEMS.filter((i) => i.module === null || modules.includes(i.module));
   const items = isLocalAdmin
-    ? [...visible, { href: "/admin", label: "Admin", module: null }]
+    ? [...visible, { href: "/admin", label: "Accounts & permissions", module: null }]
     : visible;
 
   // Longest matching prefix wins, so /partnerships/<id> lights Partnerships
