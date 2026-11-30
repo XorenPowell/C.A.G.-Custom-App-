@@ -9,6 +9,15 @@ import { signOut } from "@/app/actions/auth";
 export default function AppHeader() {
   const pathname = usePathname();
   if (pathname === "/login") return null;
+  // Worker and customer screens have their own header.
+  if (
+    pathname === "/w" ||
+    pathname === "/c" ||
+    pathname.startsWith("/w/") ||
+    pathname.startsWith("/c/")
+  ) {
+    return null;
+  }
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--color-line)] bg-[var(--color-surface)]">

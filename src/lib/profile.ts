@@ -1,0 +1,30 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import type { Role } from "@/lib/roles";
+
+export type MyProfile = {
+  id: string;
+  role: Role;
+  status: "active" | "deactivated";
+  full_name: string;
+};
+
+/**
+ * The signed-in account's profile row, or null when signed out or when no
+ * row exists. Reads through RLS: a user can always read their own row.
+ */
+export async function getMyProfile(): Promise<MyProfile | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, role, status, full_name")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (error) throw new Error(`Could not read profile: ${error.message}`);
+  return (data as MyProfile | null) ?? null;
+}

@@ -1,9 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { canReach, homeFor, type Role } from "@/lib/roles";
 
 /**
- * Refreshes the Supabase session on every request and gates the whole app.
- * Everything except /login and the auth callbacks requires a session.
+ * Refreshes the Supabase session on every request, then routes by role.
+ * - Signed out: everything except /login and /api/version goes to /login.
+ * - Signed in, no active profile: sent to /login.
+ * - Signed in with a role: sent to that role's home, and any route the role
+ *   may not open is redirected there. RLS is the real guard; this is for
+ *   usability.
  */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -47,9 +52,40 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (user && path === "/login") {
+  // Look up the role. The profile row is readable by its own owner (RLS).
+  let role: Role | null = null;
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, status")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profile && profile.status === "active") {
+      role = profile.role as Role;
+    }
+  }
+
+  // Signed in, but no active profile: stay on /login (it is public, so this
+  // cannot loop) and let the person see they have no access.
+  if (user && !isPublic && !role) {
     const url = request.nextUrl.clone();
-    url.pathname = "/";
+    url.pathname = "/login";
+    url.search = "?error=no_access";
+    return NextResponse.redirect(url);
+  }
+
+  // Already signed in with a role: /login goes straight to the role's home.
+  if (user && role && path === "/login") {
+    const url = request.nextUrl.clone();
+    url.pathname = homeFor(role);
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  // Signed in with a role, on a route this role may not open: send it home.
+  if (role && !isPublic && !canReach(role, path)) {
+    const url = request.nextUrl.clone();
+    url.pathname = homeFor(role);
     url.search = "";
     return NextResponse.redirect(url);
   }
