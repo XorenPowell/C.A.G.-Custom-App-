@@ -32,3 +32,33 @@ export async function saveZone(
   revalidatePath("/admin/zones");
   return { error: null, ok: `Saved zone ${label.trim()}.` };
 }
+
+/** Deletes a zone. Local Admin only (checked in the database). */
+export async function deleteZone(zoneId: string): Promise<ZoneResult> {
+  const me = await getMyProfile();
+  if (!me || me.status !== "active" || me.role !== "local_admin") {
+    return { error: "Only a Local Admin can delete zones." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_zone", { p_zone: zoneId });
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin/zones");
+  return { error: null, ok: "Zone deleted." };
+}
+
+/** Moves a zone to another dispatcher. Refuses when that dispatcher already has a zone. */
+export async function reassignZone(zoneId: string, bookId: string): Promise<ZoneResult> {
+  const me = await getMyProfile();
+  if (!me || me.status !== "active" || me.role !== "local_admin") {
+    return { error: "Only a Local Admin can move zones." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reassign_zone", { p_zone: zoneId, p_book: bookId });
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin/zones");
+  return { error: null, ok: "Zone moved to the new dispatcher." };
+}
