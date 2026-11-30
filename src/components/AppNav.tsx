@@ -26,12 +26,13 @@ const ITEMS = [
   { href: "/settings", label: "Settings" },
 ];
 
-export default function AppNav() {
+export default function AppNav({ isLocalAdmin = false }: { isLocalAdmin?: boolean }) {
   const pathname = usePathname();
+  const items = isLocalAdmin ? [...ITEMS, { href: "/admin", label: "Admin" }] : ITEMS;
 
   // Longest matching prefix wins, so /partnerships/<id> lights Partnerships
   // without / lighting up on every page.
-  const activeHref = ITEMS.reduce((best, item) => {
+  const activeHref = items.reduce((best, item) => {
     const match = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
     if (!match) return best;
     return item.href.length > best.length ? item.href : best;
@@ -44,7 +45,7 @@ export default function AppNav() {
       aria-label="Main"
       className="-mx-3 flex min-w-0 flex-1 gap-1 overflow-x-auto px-3 md:mx-0 md:px-0 [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      {ITEMS.map((item) => {
+      {items.map((item) => {
         const on = activeHref === item.href;
         return (
           <Link

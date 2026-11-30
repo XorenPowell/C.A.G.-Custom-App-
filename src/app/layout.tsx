@@ -4,6 +4,7 @@ import { getSettings } from "@/lib/data";
 import { buildOverrideCss, readElevation, readSurface } from "@/lib/theme";
 import { GlobalLoadingProvider } from "@/components/GlobalLoadingProvider";
 import AppHeader from "@/components/AppHeader";
+import { getMyProfile } from "@/lib/profile";
 import "./globals.css";
 
 // Oswald drives numeric stats, section titles, ticket times and headlines;
@@ -46,6 +47,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const overrideCss = buildOverrideCss(settings.theme_overrides ?? {});
   const surface = readSurface(settings.theme_overrides);
   const elevation = readElevation(settings.theme_overrides);
+  // Only a Local Admin sees the Admin link in the top nav.
+  const me = await getMyProfile();
+  const isLocalAdmin = me?.status === "active" && me.role === "local_admin";
 
   return (
     <html lang="en" className={`${inter.variable} ${oswald.variable}`}>
@@ -57,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <GlobalLoadingProvider>
           {/* AppNav hides itself on /login, which is the only unauthenticated
               screen, so the header can live here unconditionally. */}
-          <AppHeader />
+          <AppHeader isLocalAdmin={isLocalAdmin} />
           {children}
         </GlobalLoadingProvider>
       </body>
