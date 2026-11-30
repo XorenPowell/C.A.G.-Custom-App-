@@ -5,6 +5,8 @@ import { buildOverrideCss, readElevation, readSurface } from "@/lib/theme";
 import { GlobalLoadingProvider } from "@/components/GlobalLoadingProvider";
 import AppHeader from "@/components/AppHeader";
 import { getMyModules, getMyProfile } from "@/lib/profile";
+import { FLASH_COOKIE } from "@/lib/device";
+import { cookies } from "next/headers";
 import "./globals.css";
 
 // Oswald drives numeric stats, section titles, ticket times and headlines;
@@ -52,6 +54,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const isLocalAdmin = me?.status === "active" && me.role === "local_admin";
   // The modules this account may use. Drives which top-nav items appear.
   const modules = me?.status === "active" ? await getMyModules() : [];
+  // Set by signIn when guest requests could not be linked. Cannot be cleared
+  // from here, so it expires on its own after about 30 seconds.
+  const flash = (await cookies()).get(FLASH_COOKIE)?.value ?? null;
 
   return (
     <html lang="en" className={`${inter.variable} ${oswald.variable}`}>
@@ -64,6 +69,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* AppNav hides itself on /login, which is the only unauthenticated
               screen, so the header can live here unconditionally. */}
           <AppHeader isLocalAdmin={isLocalAdmin} modules={modules} />
+          {flash === "claim_failed" && (
+            <div className="mx-auto mt-4 max-w-6xl px-4">
+              <p
+                role="alert"
+                className="border border-[var(--color-danger)] bg-[var(--panel-raised)] px-3 py-2 text-sm text-[var(--color-danger)]"
+              >
+                You are signed in, but your guest requests from this device could not be linked
+                to your account. Ask the office to check, or try signing in again.
+              </p>
+            </div>
+          )}
           {children}
         </GlobalLoadingProvider>
       </body>
