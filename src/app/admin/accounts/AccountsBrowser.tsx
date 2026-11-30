@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { createAccount, setRole, setStatus, type ActionResult } from "./actions";
+import { createAccount, deleteAccount, setRole, setStatus, type ActionResult } from "./actions";
 
 type Profile = {
   id: string;
@@ -30,6 +30,8 @@ export default function AccountsBrowser({
 }) {
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  // Only one account can have its delete confirm panel open at a time.
+  const [openDeleteId, setOpenDeleteId] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
   const visible = profiles.filter((p) => {
@@ -88,7 +90,14 @@ export default function AccountsBrowser({
                   </thead>
                   <tbody>
                     {visible.map((p) => (
-                      <AccountEntry key={p.id} profile={p} isMe={p.id === meId} variant="row" />
+                      <AccountEntry
+                        key={p.id}
+                        profile={p}
+                        isMe={p.id === meId}
+                        variant="row"
+                        openDeleteId={openDeleteId}
+                        onDeleteOpen={setOpenDeleteId}
+                      />
                     ))}
                   </tbody>
                 </table>
@@ -96,7 +105,14 @@ export default function AccountsBrowser({
 
               <div className="mt-3 space-y-2 md:hidden">
                 {visible.map((p) => (
-                  <AccountEntry key={p.id} profile={p} isMe={p.id === meId} variant="card" />
+                  <AccountEntry
+                    key={p.id}
+                    profile={p}
+                    isMe={p.id === meId}
+                    variant="card"
+                    openDeleteId={openDeleteId}
+                    onDeleteOpen={setOpenDeleteId}
+                  />
                 ))}
               </div>
             </>
@@ -177,14 +193,19 @@ function AccountEntry({
   profile,
   isMe,
   variant,
+  openDeleteId,
+  onDeleteOpen,
 }: {
   profile: Profile;
   isMe: boolean;
   variant: "row" | "card";
+  openDeleteId: string | null;
+  onDeleteOpen: (id: string | null) => void;
 }) {
   const [role, setLocalRole] = useState(profile.role);
   const [status, setLocalStatus] = useState(profile.status);
   const [message, setMessage] = useState<ActionResult | null>(null);
+  const [typed, setTyped] = useState("");
   const [pending, startTransition] = useTransition();
 
   const deactivated = status === "deactivated";
@@ -256,20 +277,107 @@ function AccountEntry({
     </p>
   );
 
+  const email = profile.email ?? "";
+  const confirming = openDeleteId === profile.id;
+  const typedMatches = email !== "" && typed.trim().toLowerCase() === email.trim().toLowerCase();
+  const confirmInputId = `delete-confirm-${profile.id}`;
+
+  function openDelete() {
+    setTyped("");
+    setMessage(null);
+    onDeleteOpen(profile.id);
+  }
+
+  function cancelDelete() {
+    setTyped("");
+    setMessage(null);
+    onDeleteOpen(null);
+  }
+
+  function confirmDelete() {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await deleteAccount(profile.id, typed);
+      setMessage(result);
+      if (!result.error) {
+        setTyped("");
+        onDeleteOpen(null);
+      }
+    });
+  }
+
+  const deleteButton = (
+    <button
+      type="button"
+      onClick={openDelete}
+      disabled={pending || isMe}
+      title={isMe ? "You cannot delete your own account." : undefined}
+      className="btn btn-sm btn-danger"
+    >
+      Delete
+    </button>
+  );
+
+  const confirmPanel = (
+    <div className="card card-pad mt-2 space-y-2">
+      <p className="text-sm">
+        This deletes the login for {profile.full_name} ({email}) and cannot be undone. Their jobs and
+        worker records stay, but lose the link to this login.
+      </p>
+      <div className="field">
+        <label className="label" htmlFor={confirmInputId}>
+          Type {email} to confirm
+        </label>
+        <input
+          id={confirmInputId}
+          type="text"
+          autoComplete="off"
+          value={typed}
+          disabled={pending}
+          onChange={(e) => setTyped(e.target.value)}
+          className="input"
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={confirmDelete}
+          disabled={pending || !typedMatches}
+          className="btn btn-sm btn-danger"
+        >
+          Delete permanently
+        </button>
+        <button type="button" onClick={cancelDelete} disabled={pending} className="btn btn-sm">
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+
   if (variant === "row") {
     return (
-      <tr>
-        <td>{profile.full_name}</td>
-        <td className="break-all">{profile.email ?? "-"}</td>
-        <td>{roleSelect}</td>
-        <td>{statusPill}</td>
-        <td>
-          <div className="flex flex-col items-start gap-1">
-            {statusButton}
-            {messageLine}
-          </div>
-        </td>
-      </tr>
+      <>
+        <tr>
+          <td>{profile.full_name}</td>
+          <td className="break-all">{profile.email ?? "-"}</td>
+          <td>{roleSelect}</td>
+          <td>{statusPill}</td>
+          <td>
+            <div className="flex flex-col items-start gap-1">
+              <div className="flex flex-wrap gap-1">
+                {statusButton}
+                {deleteButton}
+              </div>
+              {messageLine}
+            </div>
+          </td>
+        </tr>
+        {confirming && (
+          <tr>
+            <td colSpan={5}>{confirmPanel}</td>
+          </tr>
+        )}
+      </>
     );
   }
 
@@ -282,9 +390,13 @@ function AccountEntry({
         {statusPill}
       </div>
       <div className="mt-2 flex flex-col items-start gap-1">
-        {statusButton}
+        <div className="flex flex-wrap gap-1">
+          {statusButton}
+          {deleteButton}
+        </div>
         {messageLine}
       </div>
+      {confirming && confirmPanel}
     </div>
   );
 }

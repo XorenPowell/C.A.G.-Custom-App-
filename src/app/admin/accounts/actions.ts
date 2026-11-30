@@ -102,3 +102,48 @@ export async function setStatus(profileId: string, status: string): Promise<Acti
   revalidatePath("/admin/accounts");
   return { error: null, ok: status === "active" ? "Account reactivated." : "Account deactivated." };
 }
+
+/**
+ * Permanently deletes a login. The profile row goes with it (cascade), along
+ * with that person's signed agreements, customer details, push tokens and
+ * module grants. Jobs and worker records stay; they only lose the link to
+ * the login. The caller must type the account's email to confirm.
+ */
+export async function deleteAccount(profileId: string, typedEmail: string): Promise<ActionResult> {
+  const guard = await localAdminOrError();
+  if ("error" in guard) return { error: guard.error };
+  if (profileId === guard.me.id) {
+    return { error: "You cannot delete your own account." };
+  }
+
+  const admin = createAdminClient();
+  const { data: target, error: readError } = await admin
+    .from("profiles")
+    .select("email, role")
+    .eq("id", profileId)
+    .maybeSingle();
+  if (readError) return { error: readError.message };
+  if (!target) return { error: "Account not found." };
+
+  if ((typedEmail ?? "").trim().toLowerCase() !== (target.email ?? "").toLowerCase()) {
+    return { error: "The email you typed does not match this account." };
+  }
+
+  if (target.role === "local_admin") {
+    const { count, error: countError } = await admin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "local_admin")
+      .eq("status", "active");
+    if (countError) return { error: countError.message };
+    if ((count ?? 0) <= 1) {
+      return { error: "This is the only active Local Admin. Make another Local Admin first." };
+    }
+  }
+
+  const { error } = await admin.auth.admin.deleteUser(profileId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin/accounts");
+  return { error: null, ok: `Deleted ${target.email ?? "the account"}.` };
+}
