@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getMyProfile } from "@/lib/profile";
 import { homeFor } from "@/lib/roles";
 import { signOut } from "@/app/actions/auth";
+import JobQuestionnaire from "./JobQuestionnaire";
 
 export default async function CustomerHomePage() {
   const profile = await getMyProfile();
@@ -25,8 +26,9 @@ export default async function CustomerHomePage() {
         Signed in as {profile.full_name}
       </p>
 
+      <JobQuestionnaire />
 
-      <form action={signOut}>
+      <form action={signOut} style={{ marginTop: "24px" }}>
         <button
           type="submit"
           style={{
