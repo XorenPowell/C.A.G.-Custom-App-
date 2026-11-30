@@ -10,18 +10,24 @@ export type ListKind =
   | "conversation_outcome"
   | "contact_role";
 
+// V2 adds Assigning, Queued, On the way, Working and Rejected (migration 039).
 export const JOB_STATUSES = [
   "Inquiry",
+  "Assigning",
+  "Queued",
   "Quoted",
   "Booked",
+  "On the way",
+  "Working",
   "Completed",
   "Cancelled",
   "Lost",
+  "Rejected",
 ] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
 /** Terminal: the job is finished or dead and needs no scheduled next step. */
-export const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Lost"] as const;
+export const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Lost", "Rejected"] as const;
 
 export function isJobOpen(status: string): boolean {
   return !(CLOSED_JOB_STATUSES as readonly string[]).includes(status);

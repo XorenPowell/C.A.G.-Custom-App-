@@ -1,28 +1,36 @@
 import { router } from 'expo-router';
-import { Btn, Chip, Eyebrow, H1, P, Row, Screen } from '../../../ui';
-import { ago, useStore } from '../../../store';
+import { Btn, Card, Chip, Eyebrow, H1, P, Row, Screen } from '../../../ui';
+import { D, QueueRow } from '../../../dispatch-data';
+import { useLive } from '../../../lib/live';
+import { C } from '../../../theme';
 
-/** The work queue: every next action across jobs and partnerships, in time order (canvas 2.11.2). */
+const when = (iso: string) => {
+  const m = Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
+  if (Math.abs(m) < 60) return m <= 0 ? `${-m} min ago` : `in ${m} min`;
+  const h = Math.round(m / 60);
+  if (Math.abs(h) < 24) return h <= 0 ? `${-h} h ago` : `in ${h} h`;
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+
+/** The work queue: every next action across jobs and partnerships, in time order (canvas 2.11.2). Live. */
 export default function DispatcherQueue() {
-  const { s } = useStore();
-  const items = [
-    ...s.jobs
-      .filter((j) => j.nextAction && !['Completed', 'Cancelled', 'Lost', 'Rejected'].includes(j.status) || (j.status === 'Completed' && j.nextAction))
-      .map((j) => ({ key: j.id, at: j.nextAction!.at, title: `${j.nextAction!.kind} · ${j.payer.name || j.number}`, sub: `${j.number} · ${j.service} · ${j.nextAction!.note}`, go: () => router.push(`/dispatcher/job/${j.id}`) })),
-    ...s.partnerships.map((p) => ({ key: p.id, at: p.nextAction.at, title: `${p.nextAction.kind} · ${p.name}`, sub: `Partnership · ${p.nextAction.note}`, go: () => router.push('/dispatcher/field') })),
-  ].sort((a, b) => a.at - b.at);
+  const qy = useLive(D.queue, [], 10000);
+  const rows = (qy.data ?? []).filter((r) => r.due_at);
   const now = Date.now();
-  const overdue = items.filter((i) => i.at < now);
-  const later = items.filter((i) => i.at >= now);
+  const due = rows.filter((r) => new Date(r.due_at).getTime() <= now);
+  const later = rows.filter((r) => new Date(r.due_at).getTime() > now);
+  const open = (r: QueueRow) => (r.source === 'job' || r.source === 'checklist' ? router.push(`/dispatcher/job/${r.ref_id}`) : undefined);
+  const title = (r: QueueRow) => `${r.kind ? r.kind.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Action'}${r.label ? ` · ${r.label}` : ''}`;
   return (
     <Screen>
       <H1>Work queue</H1>
       <Btn label="+ New job" onPress={() => router.push('/dispatcher/new-job')} />
-      <Eyebrow>{`Due now · ${overdue.length}`}</Eyebrow>
-      {overdue.length === 0 && <P>Nothing overdue.</P>}
-      {overdue.map((i) => <Row key={i.key} tone="red" title={i.title} sub={i.sub} right={<Chip label={ago(i.at)} tone="red" />} onPress={i.go} />)}
+      {qy.error ? <Card style={{ borderWidth: 1, borderColor: C.red }}><P color={C.red}>{`Couldn’t load the queue: ${qy.error}`}</P><Btn small kind="secondary" label="Try again" onPress={qy.reload} /></Card> : null}
+      <Eyebrow>{`Due now · ${due.length}`}</Eyebrow>
+      {!qy.loading && !qy.error && due.length === 0 && <P>Nothing due.</P>}
+      {due.map((r, i) => <Row key={r.source + r.ref_id + i} tone="red" title={title(r)} sub={`${r.source === 'checklist' ? 'Checklist' : r.source} · ${r.note ?? ''}`} right={<Chip label={when(r.due_at)} tone="red" />} onPress={() => open(r)} />)}
       <Eyebrow>Coming up</Eyebrow>
-      {later.map((i) => <Row key={i.key} title={i.title} sub={i.sub} right={<Chip label={ago(i.at)} />} onPress={i.go} />)}
+      {later.map((r, i) => <Row key={r.source + r.ref_id + i} title={title(r)} sub={`${r.source} · ${r.note ?? ''}`} right={<Chip label={when(r.due_at)} />} onPress={() => open(r)} />)}
     </Screen>
   );
 }

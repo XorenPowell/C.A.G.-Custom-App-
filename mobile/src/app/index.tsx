@@ -1,46 +1,59 @@
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { router } from 'expo-router';
 import { Btn, Card, Eyebrow, Field, Gap, H1, P, Screen } from '../ui';
-import { Role, useStore } from '../store';
+import { useStore } from '../store';
+import { homeFor, useAuth } from '../lib/auth';
 import { C } from '../theme';
 
-const HOME: Record<Role, string> = {
-  customer: '/customer',
-  worker: '/worker',
-  dispatcher: '/dispatcher',
-  local_admin: '/admin',
-};
-
+/** The one sign-in screen for every role (canvas 3.1.1). */
 export default function SignIn() {
+  const { session, profile, loading, signIn, signOut } = useAuth();
   const { a } = useStore();
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
-  const go = (r: Role) => {
-    a.signIn(r);
-    router.replace(HOME[r] as never);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  // Already signed in: go straight to that role's home.
+  useEffect(() => {
+    if (!loading && session && profile) {
+      if (profile.status !== 'active') setErr('This account is deactivated. Ask your Local Admin.');
+      else router.replace(homeFor(profile.role) as never);
+    }
+  }, [loading, session, profile]);
+
+  const submit = async () => {
+    setBusy(true);
+    setErr(null);
+    const e = await signIn(email, pw);
+    setBusy(false);
+    if (e) setErr(e);
   };
+
+  if (loading) return <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.lime} /></View>;
+
   return (
     <Screen>
       <Gap h={24} />
       <H1>Call A Guy</H1>
       <P>One sign-in for customers, workers and staff.</P>
       <Gap />
-      <Field label="Email or phone" value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="you@example.com" />
+      <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="you@example.com" />
       <Field label="Password" value={pw} onChangeText={setPw} secure placeholder="••••••••" />
-      <Btn label="Sign in" onPress={() => go('customer')} />
-      <Btn kind="secondary" label="Create a customer account" onPress={() => router.push('/signup')} />
-      <Btn kind="secondary" label="Request a job without an account" onPress={() => router.push('/customer/request?guest=1' as never)} />
+      {err ? <P color={C.red}>{err}</P> : null}
+      {session && !profile ? <P color={C.red}>Signed in, but this login has no profile yet. Ask your Local Admin.</P> : null}
+      <Btn label={busy ? 'Signing in…' : 'Sign in'} disabled={busy || !email || !pw} onPress={submit} />
+      {session ? <Btn kind="secondary" label="Sign out" onPress={signOut} /> : null}
+      <Btn kind="secondary" label="Create a customer account (mockup)" onPress={() => router.push('/signup')} />
 
       <Gap h={12} />
       <Card style={{ borderWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
-        <Eyebrow>Mockup · sign in as</Eyebrow>
-        <P>Pick a role to walk the workflow. "Switch role" on each profile tab brings you back here; the data is shared, so a job you request as the customer shows up for the dispatcher.</P>
+        <Eyebrow>Mockup only · not wired to the database yet</Eyebrow>
+        <P>The worker and dispatcher sides use your real Supabase data. These two still run on demo data.</P>
         <View style={{ gap: 8 }}>
-          <Btn small label="Customer · Mary Lopez" onPress={() => go('customer')} />
-          <Btn small label="Worker · Xoren Powell" onPress={() => go('worker')} />
-          <Btn small label="Dispatcher · Alex Rivera" onPress={() => go('dispatcher')} />
-          <Btn small label="Local Admin · Taylor M." onPress={() => go('local_admin')} />
+          <Btn small label="Customer · Mary Lopez" onPress={() => { a.signIn('customer'); router.replace('/customer'); }} />
+          <Btn small label="Local Admin · Taylor M." onPress={() => { a.signIn('local_admin'); router.replace('/admin'); }} />
         </View>
       </Card>
     </Screen>

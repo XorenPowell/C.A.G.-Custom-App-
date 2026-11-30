@@ -22,6 +22,11 @@ const STATUS_TONE: Record<string, string> = {
   Completed: "border-[var(--color-good)] text-[var(--color-good)]",
   Cancelled: "border-[var(--color-danger)] text-[var(--color-danger)]",
   Lost: "border-[var(--color-danger)] text-[var(--color-danger)]",
+  Assigning: "border-[var(--color-accent)] text-[var(--color-accent)]",
+  Queued: "border-[var(--color-warn)] text-[var(--color-warn)]",
+  "On the way": "border-[var(--color-warn)] text-[var(--color-warn)]",
+  Working: "border-[var(--color-warn)] text-[var(--color-warn)]",
+  Rejected: "border-[var(--color-danger)] text-[var(--color-danger)]",
 };
 
 function buildHref(sp: Record<string, string | undefined>, next: Record<string, string>) {

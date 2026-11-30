@@ -1,32 +1,34 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { Btn, Card, Eyebrow, H2, KV, P, Row, Screen } from '../../../ui';
-import { clock, money, useStore } from '../../../store';
+import { D } from '../../../dispatch-data';
+import { useLive } from '../../../lib/live';
+import { useAuth } from '../../../lib/auth';
 
 export default function DispatcherMore() {
-  const { s, a } = useStore();
+  const { profile, signOut } = useAuth();
+  const jobs = useLive(D.jobs, []);
   const [clockedIn, setClockedIn] = useState<number | null>(null);
-  const done = s.jobs.filter((j) => j.status === 'Completed');
-  const noInvoice = done.filter((j) => !j.squareLink);
-  const commission = done.reduce((t, j) => t + (Number(j.amountPaid || j.fixedTotal || 0) * Number(s.settings.commission)) / 100, 0);
+  const done = (jobs.data ?? []).filter((j) => j.status === 'Completed');
   return (
     <Screen title="More">
       <Card>
-        <Eyebrow>Time clock</Eyebrow>
-        <H2>{clockedIn ? `Clocked in at ${clock(clockedIn)}` : 'Clocked out'}</H2>
+        <Eyebrow>Signed in</Eyebrow>
+        <KV k={profile?.full_name ?? ''} v={profile?.role === 'local_admin' ? 'Local Admin' : 'Dispatcher'} />
+      </Card>
+      <Card>
+        <Eyebrow>Time clock (mockup)</Eyebrow>
+        <H2>{clockedIn ? `Clocked in at ${new Date(clockedIn).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : 'Clocked out'}</H2>
         <Btn label={clockedIn ? 'Clock out' : 'Clock in'} onPress={() => setClockedIn(clockedIn ? null : Date.now())} />
       </Card>
       <Card>
-        <Eyebrow>Money (my jobs)</Eyebrow>
-        <KV k="Commission, completed jobs" v={money(commission)} />
-        <KV k="Completed with no Square link" v={String(noInvoice.length)} color={noInvoice.length ? '#FF7878' : undefined} />
+        <Eyebrow>Jobs</Eyebrow>
+        <KV k="Completed (last 300 jobs)" v={String(done.length)} />
       </Card>
-      {noInvoice.map((j) => <Row key={j.id} tone="red" title={`${j.number} · ${j.payer.name}`} sub="Completed — paste the Square invoice link" onPress={() => router.push(`/dispatcher/job/${j.id}`)} />)}
-      <Row title="Reports" sub="The reports the Local Admin gave you (mockup)" />
-      <Row title="Roster" sub={`${s.workers.length} workers`} />
-      <P>Reports, roster, visits, cards and face-to-face come in the next pass.</P>
-      <Btn kind="secondary" label="Reset mock data" onPress={() => a.reset()} />
-      <Btn kind="secondary" label="Switch role (mockup)" onPress={() => { a.signOut(); router.replace('/'); }} />
+      <Row title="Field, reports, roster" sub="Field sales still runs on demo data in the phone app; the browser app has the live versions." />
+      {profile?.role === 'local_admin' ? <Btn kind="secondary" label="Local Admin screens (mockup)" onPress={() => router.push('/admin')} /> : null}
+      <P>Signing out returns to the sign-in screen.</P>
+      <Btn kind="secondary" label="Sign out" onPress={async () => { await signOut(); router.replace('/'); }} />
     </Screen>
   );
 }

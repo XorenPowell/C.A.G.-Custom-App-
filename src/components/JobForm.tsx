@@ -281,7 +281,7 @@ export default function JobForm({
   // Once a job is Booked, its confirmed arrival is fixed and stays fixed
   // through Completed/Cancelled/Lost — candidate windows only make sense
   // pre-Booked (Inquiry, Quoted).
-  const isBookedOrLater = form.status !== "Inquiry" && form.status !== "Quoted";
+  const isBookedOrLater = !["Inquiry", "Assigning", "Queued", "Quoted"].includes(form.status);
 
   const payoutOverridden = form.total_worker_payout_override.trim() !== "";
   const netTotalWorkerPayout = netWorkerPay(totals.totalWorkerPayout, settings.transfer_fee_percent);
