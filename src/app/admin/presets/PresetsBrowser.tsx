@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   createPreset,
   deletePreset,
@@ -10,7 +10,18 @@ import {
   type ActionResult,
 } from "./actions";
 
-export type ModuleRow = { key: string; label: string };
+export type ModuleRow = {
+  key: string;
+  label: string;
+  sort_order: number;
+  group_key: string | null;
+};
+export type GroupRow = {
+  key: string;
+  label: string;
+  sort_order: number;
+  roles: string[];
+};
 export type PresetRow = {
   id: string;
   name: string;
@@ -26,18 +37,68 @@ const ROLES = [
   { key: "dispatcher", label: "Dispatcher" },
 ] as const;
 
+// Same display names as the Roles panel, used for the group role tags.
+const ROLE_LABELS: Record<string, string> = {
+  customer: "Customer",
+  worker: "Worker",
+  dispatcher: "Dispatcher",
+  local_admin: "Local Admin",
+};
+
 type Editor = { mode: "new" } | { mode: "edit"; presetId: string };
+
+type Section = {
+  key: string;
+  label: string;
+  roles: string[];
+  modules: ModuleRow[];
+};
 
 function byName(a: PresetRow, b: PresetRow) {
   return a.name.localeCompare(b.name);
 }
 
+// A checkbox that shows the indeterminate state (DOM property only).
+function GroupCheckbox({
+  checked,
+  indeterminate,
+  disabled,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  indeterminate: boolean;
+  disabled: boolean;
+  onChange: () => void;
+  label: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate, checked]);
+  return (
+    <label className="flex items-center gap-1.5 text-sm">
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        aria-label={label}
+      />
+      All
+    </label>
+  );
+}
+
 export default function PresetsBrowser({
   modules,
+  groups,
   presets,
   rolePresets,
 }: {
   modules: ModuleRow[];
+  groups: GroupRow[];
   presets: PresetRow[];
   rolePresets: RoleRow[];
 }) {
@@ -94,6 +155,43 @@ export default function PresetsBrowser({
     setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
+  // Sections in group order, then modules with no (known) group under "Other".
+  const sections: Section[] = [];
+  const groupKeys = new Set(groups.map((g) => g.key));
+  for (const g of [...groups].sort((a, b) => a.sort_order - b.sort_order)) {
+    const mods = modules
+      .filter((m) => m.group_key === g.key)
+      .sort((a, b) => a.sort_order - b.sort_order);
+    if (mods.length > 0)
+      sections.push({
+        key: g.key,
+        label: g.label,
+        roles: g.roles ?? [],
+        modules: mods,
+      });
+  }
+  const otherMods = modules
+    .filter((m) => !m.group_key || !groupKeys.has(m.group_key))
+    .sort((a, b) => a.sort_order - b.sort_order);
+  if (otherMods.length > 0) {
+    sections.push({
+      key: "__other",
+      label: "Other",
+      roles: [],
+      modules: otherMods,
+    });
+  }
+
+  // Turns every module in the group on, or off when all are already on.
+  function toggleGroup(keys: string[]) {
+    const allOn = keys.every((k) => selected.includes(k));
+    setSelected((prev) =>
+      allOn
+        ? prev.filter((k) => !keys.includes(k))
+        : [...prev, ...keys.filter((k) => !prev.includes(k))],
+    );
+  }
+
   function save() {
     if (!editor) return;
     const target = editor;
@@ -128,7 +226,12 @@ export default function PresetsBrowser({
         prev
           .map((p) =>
             p.id === target.presetId
-              ? { ...p, name: trimmedName, description: trimmedDescription, moduleKeys: keys }
+              ? {
+                  ...p,
+                  name: trimmedName,
+                  description: trimmedDescription,
+                  moduleKeys: keys,
+                }
               : p,
           )
           .sort(byName),
@@ -264,18 +367,48 @@ export default function PresetsBrowser({
 
               <fieldset className="field">
                 <legend className="label">Modules</legend>
-                <div className="grid grid-cols-1 gap-2">
-                  {modules.map((m) => (
-                    <label key={m.key} className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(m.key)}
-                        disabled={editorPending}
-                        onChange={() => toggleModule(m.key)}
-                      />
-                      {m.label}
-                    </label>
-                  ))}
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {sections.map((s) => {
+                    const keys = s.modules.map((m) => m.key);
+                    const onCount = keys.filter((k) => selected.includes(k)).length;
+                    return (
+                      <div
+                        key={s.key}
+                        className="rounded-[var(--radius-btn)] border border-[var(--color-line)] p-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-sm">{s.label}</span>
+                            {s.roles.map((r) => (
+                              <span key={r} className="pill shrink-0 text-xs">
+                                {ROLE_LABELS[r] ?? r}
+                              </span>
+                            ))}
+                          </div>
+                          <GroupCheckbox
+                            checked={onCount === keys.length}
+                            indeterminate={onCount > 0 && onCount < keys.length}
+                            disabled={editorPending}
+                            onChange={() => toggleGroup(keys)}
+                            label={`All ${s.label} modules`}
+                          />
+                        </div>
+                        <div className="mt-2 flex flex-col gap-2">
+                          {s.modules.map((m) => (
+                            <label key={m.key} className="flex items-center gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={selected.includes(m.key)}
+                                disabled={editorPending}
+                                onChange={() => toggleModule(m.key)}
+                              />
+                              {m.label}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </fieldset>
             </div>
