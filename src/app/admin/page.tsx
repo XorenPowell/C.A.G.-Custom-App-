@@ -3,15 +3,6 @@ import { redirect } from "next/navigation";
 import { getMyProfile } from "@/lib/profile";
 import { signOut } from "@/app/actions/auth";
 
-const COMING_NEXT = [
-  "Settings lists",
-  "Rates and payouts",
-  "Rating rules",
-  "Module access",
-  "Audit log",
-  "Message templates",
-];
-
 export default async function AdminHubPage() {
   const profile = await getMyProfile();
   if (!profile) redirect("/login");
@@ -27,13 +18,6 @@ export default async function AdminHubPage() {
           <div className="font-heading text-base font-bold">Accounts</div>
           <p className="muted mt-1 text-sm">Create logins, set roles, deactivate.</p>
         </Link>
-
-        {COMING_NEXT.map((title) => (
-          <div key={title} className="card card-pad opacity-60" aria-disabled="true">
-            <div className="font-heading text-base font-bold">{title}</div>
-            <p className="muted mt-1 text-sm">Coming next</p>
-          </div>
-        ))}
       </div>
 
       <form action={signOut} className="mt-4">

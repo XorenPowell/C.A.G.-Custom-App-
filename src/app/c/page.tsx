@@ -25,16 +25,6 @@ export default async function CustomerHomePage() {
         Signed in as {profile.full_name}
       </p>
 
-      <div
-        style={{
-          background: "#1b1d21",
-          borderRadius: "18px",
-          padding: "16px",
-          marginBottom: "16px",
-        }}
-      >
-        Your jobs and quotes come next.
-      </div>
 
       <form action={signOut}>
         <button
