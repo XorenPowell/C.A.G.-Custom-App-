@@ -1,88 +1,165 @@
 -- =====================================================================
--- 055 — dispatcher ownership (first slice)
--- Each dispatcher sees only the work they own:
---   * jobs and everything attached to a job   -> jobs.owner_dispatcher_id
---   * partnerships and contacts               -> owner_id (new)
---   * activities and campaign placements      -> the partnership or job they belong to
--- Local Admin still sees everything. The roster (entities and the rest of the
--- worker records) stays global and is NOT changed here. Records that already
--- exist are given to the contact@ account, which produced them.
+-- 055 — dispatch books (ownership by container, not by row)
+-- A dispatch book is a container with one owner (a dispatcher's login).
+-- Jobs, partnerships and contacts each point at a book. Everything attached
+-- to a job or partnership follows that book. So:
+--   * a dispatcher sees the records in books they own;
+--   * moving one record = change its book (only between books you own);
+--   * transferring a whole book = change its owner (Local Admin only);
+--   * a dispatcher gets a book automatically when the role is set;
+--   * a Local Admin sees every book.
+-- The roster (entities and the rest of the worker records) stays global.
+-- Existing records go into a "Main book" owned by contact@, which produced them.
 -- Not in this slice (later): visit days and stops, face-to-face records, time
 -- entries, card receipts, scheduled actions, and reports.
 -- Safe to re-run.
 -- =====================================================================
 
--- ---------- owner columns ---------------------------------------------
-alter table partnerships add column if not exists owner_id uuid references profiles(id) on delete set null;
-comment on column partnerships.owner_id is 'The dispatcher who owns this partnership. Only the owner (and a Local Admin) sees it.';
+-- ---------- the books ---------------------------------------------------
+create table if not exists dispatch_books (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null,
+  -- The login that owns everything in this book. Null = nobody (Local Admin only).
+  owner_id    uuid references profiles(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+comment on table dispatch_books is 'A container for one dispatcher''s work (jobs, partnerships, contacts). Ownership sits here, not on each record.';
 
-alter table contacts add column if not exists owner_id uuid references profiles(id) on delete set null;
-comment on column contacts.owner_id is 'The dispatcher who owns this contact. Only the owner (and a Local Admin) sees it.';
+drop trigger if exists dispatch_books_updated_at on dispatch_books;
+create trigger dispatch_books_updated_at before update on dispatch_books
+  for each row execute function set_updated_at();
 
--- ---------- new rows belong to whoever creates them -------------------
-create or replace function set_record_owner() returns trigger
-language plpgsql set search_path = public as $$
+alter table dispatch_books enable row level security;
+drop policy if exists dispatch_books_read on dispatch_books;
+create policy dispatch_books_read on dispatch_books
+  for select to authenticated
+  using (is_local_admin() or (is_staff() and owner_id = auth.uid()));
+drop policy if exists dispatch_books_admin_write on dispatch_books;
+create policy dispatch_books_admin_write on dispatch_books
+  for all to authenticated
+  using (is_local_admin()) with check (is_local_admin());
+
+-- ---------- book pointers on the records ------------------------------
+alter table jobs         add column if not exists book_id uuid references dispatch_books(id) on delete set null;
+alter table partnerships add column if not exists book_id uuid references dispatch_books(id) on delete set null;
+alter table contacts     add column if not exists book_id uuid references dispatch_books(id) on delete set null;
+create index if not exists jobs_book_idx         on jobs (book_id);
+create index if not exists partnerships_book_idx on partnerships (book_id);
+create index if not exists contacts_book_idx     on contacts (book_id);
+
+-- ---------- helpers (security definer: no policy recursion) -----------
+create or replace function my_book_access(p_book uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select is_local_admin() or exists (
+    select 1 from dispatch_books b where b.id = p_book and b.owner_id = auth.uid()
+  );
+$$;
+comment on function my_book_access(uuid) is 'True when the signed-in account is a Local Admin or owns this book.';
+
+create or replace function my_job_access(p_job uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select is_local_admin() or exists (
+    select 1 from jobs j
+      join dispatch_books b on b.id = j.book_id
+     where j.id = p_job and b.owner_id = auth.uid()
+  );
+$$;
+comment on function my_job_access(uuid) is 'True when the signed-in account may use this job: it is in a book they own.';
+
+create or replace function my_partnership_access(p_partnership uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select is_local_admin() or exists (
+    select 1 from partnerships p
+      join dispatch_books b on b.id = p.book_id
+     where p.id = p_partnership and b.owner_id = auth.uid()
+  );
+$$;
+comment on function my_partnership_access(uuid) is 'True when the signed-in account may use this partnership: it is in a book they own.';
+
+create or replace function my_first_book() returns uuid
+language sql stable security definer set search_path = public as $$
+  select id from dispatch_books where owner_id = auth.uid() order by created_at limit 1;
+$$;
+comment on function my_first_book() is 'The signed-in account''s own book, used as the default for new records.';
+
+-- ---------- new records land in the creator's book --------------------
+create or replace function set_record_book() returns trigger
+language plpgsql security definer set search_path = public as $$
 begin
-  if tg_table_name = 'jobs' then
-    if new.owner_dispatcher_id is null then new.owner_dispatcher_id := auth.uid(); end if;
-  else
-    if new.owner_id is null then new.owner_id := auth.uid(); end if;
+  if new.book_id is null then
+    new.book_id := my_first_book();
   end if;
   return new;
 end;
 $$;
 
-drop trigger if exists jobs_set_owner on jobs;
-create trigger jobs_set_owner before insert on jobs
-  for each row execute function set_record_owner();
+drop trigger if exists jobs_set_book on jobs;
+create trigger jobs_set_book before insert on jobs
+  for each row execute function set_record_book();
+drop trigger if exists partnerships_set_book on partnerships;
+create trigger partnerships_set_book before insert on partnerships
+  for each row execute function set_record_book();
+drop trigger if exists contacts_set_book on contacts;
+create trigger contacts_set_book before insert on contacts
+  for each row execute function set_record_book();
 
-drop trigger if exists partnerships_set_owner on partnerships;
-create trigger partnerships_set_owner before insert on partnerships
-  for each row execute function set_record_owner();
-
-drop trigger if exists contacts_set_owner on contacts;
-create trigger contacts_set_owner before insert on contacts
-  for each row execute function set_record_owner();
-
--- ---------- access helpers (security definer: no policy recursion) -----
-create or replace function my_job_access(p_job uuid) returns boolean
-language sql stable security definer set search_path = public as $$
-  select is_local_admin() or exists (
-    select 1 from jobs j where j.id = p_job and j.owner_dispatcher_id = auth.uid()
-  );
+-- ---------- a dispatcher always has a book ----------------------------
+create or replace function ensure_dispatcher_book() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.role = 'dispatcher' and not exists (
+       select 1 from dispatch_books where owner_id = new.id
+     ) then
+    insert into dispatch_books (name, owner_id)
+    values (coalesce(nullif(new.full_name, ''), 'Dispatch book') || '''s book', new.id);
+  end if;
+  return new;
+end;
 $$;
-comment on function my_job_access(uuid) is 'True when the signed-in account is a Local Admin or owns this job.';
 
-create or replace function my_partnership_access(p_partnership uuid) returns boolean
-language sql stable security definer set search_path = public as $$
-  select is_local_admin() or exists (
-    select 1 from partnerships p where p.id = p_partnership and p.owner_id = auth.uid()
-  );
-$$;
-comment on function my_partnership_access(uuid) is 'True when the signed-in account is a Local Admin or owns this partnership.';
+drop trigger if exists profiles_ensure_book on profiles;
+create trigger profiles_ensure_book after insert or update of role on profiles
+  for each row execute function ensure_dispatcher_book();
 
--- ---------- backfill: existing records go to contact@ ------------------
+-- ---------- backfill --------------------------------------------------
 do $$
 declare
-  v_owner uuid := (select id from profiles where lower(email) = 'contact@callaguychicago.com');
+  v_contact uuid := (select id from profiles where lower(email) = 'contact@callaguychicago.com');
+  v_main    uuid;
 begin
-  if v_owner is null then
-    raise notice 'No profile for contact@callaguychicago.com; nothing was assigned.';
+  -- Existing dispatcher logins get a book.
+  insert into dispatch_books (name, owner_id)
+  select coalesce(nullif(p.full_name, ''), 'Dispatch') || '''s book', p.id
+    from profiles p
+   where p.role = 'dispatcher'
+     and not exists (select 1 from dispatch_books b where b.owner_id = p.id);
+
+  -- Existing records go into the Main book owned by contact@.
+  if v_contact is null then
+    raise notice 'No profile for contact@callaguychicago.com; existing records were not moved into a book.';
     return;
   end if;
-  update jobs set owner_dispatcher_id = v_owner where owner_dispatcher_id is null;
-  update partnerships set owner_id = v_owner where owner_id is null;
-  update contacts set owner_id = v_owner where owner_id is null;
+
+  select id into v_main from dispatch_books where owner_id = v_contact order by created_at limit 1;
+  if v_main is null then
+    insert into dispatch_books (name, owner_id) values ('Main book', v_contact) returning id into v_main;
+  end if;
+
+  update jobs         set book_id = v_main where book_id is null;
+  update partnerships set book_id = v_main where book_id is null;
+  update contacts     set book_id = v_main where book_id is null;
 end $$;
 
--- ---------- policies: jobs and everything on a job --------------------
+-- ---------- policies: jobs and everything on a job -------------------
 drop policy if exists jobs_staff_all on jobs;
 drop policy if exists jobs_authenticated_all on jobs;
 drop policy if exists jobs_owner_all on jobs;
-create policy jobs_owner_all on jobs
+drop policy if exists jobs_book_all on jobs;
+create policy jobs_book_all on jobs
   for all to authenticated
-  using (is_staff() and my_job_access(id))
-  with check (is_staff() and my_job_access(id));
+  using (is_staff() and my_book_access(book_id))
+  with check (is_staff() and my_book_access(book_id));
 
 do $$
 declare t text;
@@ -101,22 +178,22 @@ begin
   end loop;
 end $$;
 
--- ---------- policies: partnerships, contacts, activity, placements -----
+-- ---------- policies: partnerships, contacts, activity, placements ----
 drop policy if exists partnerships_staff_all on partnerships;
 drop policy if exists partnerships_authenticated_all on partnerships;
-drop policy if exists partnerships_owner_all on partnerships;
-create policy partnerships_owner_all on partnerships
+drop policy if exists partnerships_book_all on partnerships;
+create policy partnerships_book_all on partnerships
   for all to authenticated
-  using (is_staff() and my_partnership_access(id))
-  with check (is_staff() and my_partnership_access(id));
+  using (is_staff() and my_book_access(book_id))
+  with check (is_staff() and my_book_access(book_id));
 
 drop policy if exists contacts_staff_all on contacts;
 drop policy if exists contacts_authenticated_all on contacts;
-drop policy if exists contacts_owner_all on contacts;
-create policy contacts_owner_all on contacts
+drop policy if exists contacts_book_all on contacts;
+create policy contacts_book_all on contacts
   for all to authenticated
-  using (is_staff() and (is_local_admin() or owner_id = auth.uid()))
-  with check (is_staff() and (is_local_admin() or owner_id = auth.uid()));
+  using (is_staff() and my_book_access(book_id))
+  with check (is_staff() and my_book_access(book_id));
 
 drop policy if exists activity_staff_all on activity;
 drop policy if exists activity_authenticated_all on activity;
