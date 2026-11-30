@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { canReach, homeFor, moduleFor, type Role } from "@/lib/roles";
+import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE } from "@/lib/device";
 
 /**
  * Refreshes the Supabase session on every request, then routes by role.
@@ -43,7 +44,9 @@ export async function proxy(request: NextRequest) {
   // the version probe are public — the probe has to be reachable without a
   // session to be useful for checking what is deployed.
   const path = request.nextUrl.pathname;
-  const isPublic = path === "/login" || path === "/api/version";
+  // /request is the guest request form: open to anyone, signed in or not.
+  const isPublic =
+    path === "/login" || path === "/api/version" || path === "/request" || path.startsWith("/request/");
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
@@ -104,6 +107,17 @@ export async function proxy(request: NextRequest) {
         return NextResponse.redirect(url);
       }
     }
+  }
+
+  // Every visitor gets a device token. It has no personal data; it lets a guest
+  // find their own requests again on this device.
+  if (!request.cookies.get(DEVICE_COOKIE)) {
+    response.cookies.set(DEVICE_COOKIE, crypto.randomUUID(), {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: DEVICE_COOKIE_MAX_AGE,
+    });
   }
 
   return response;

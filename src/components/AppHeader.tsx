@@ -15,6 +15,8 @@ export default function AppHeader({
 }) {
   const pathname = usePathname();
   if (pathname === "/login") return null;
+  // Guests have no staff header.
+  if (pathname === "/request" || pathname.startsWith("/request/")) return null;
   // Worker and customer screens have their own header.
   if (
     pathname === "/w" ||
