@@ -9,7 +9,8 @@
 --   * a dispatcher gets a book automatically when the role is set;
 --   * a Local Admin sees every book.
 -- The roster (entities and the rest of the worker records) stays global.
--- Existing records go into a "Main book" owned by contact@, which produced them.
+-- Existing records go into the one dispatcher's book (if there is exactly one
+-- dispatcher login). Local Admin (contact@) keeps seeing everything.
 -- Not in this slice (later): visit days and stops, face-to-face records, time
 -- entries, card receipts, scheduled actions, and reports.
 -- Safe to re-run.
@@ -125,8 +126,9 @@ create trigger profiles_ensure_book after insert or update of role on profiles
 -- ---------- backfill --------------------------------------------------
 do $$
 declare
-  v_contact uuid := (select id from profiles where lower(email) = 'contact@callaguychicago.com');
-  v_main    uuid;
+  v_dispatchers int;
+  v_owner       uuid;
+  v_book        uuid;
 begin
   -- Existing dispatcher logins get a book.
   insert into dispatch_books (name, owner_id)
@@ -135,20 +137,21 @@ begin
    where p.role = 'dispatcher'
      and not exists (select 1 from dispatch_books b where b.owner_id = p.id);
 
-  -- Existing records go into the Main book owned by contact@.
-  if v_contact is null then
-    raise notice 'No profile for contact@callaguychicago.com; existing records were not moved into a book.';
+  -- Existing jobs, partnerships and contacts go to the one dispatcher's book.
+  -- If there is not exactly one dispatcher, nothing is assigned: those records
+  -- stay visible to Local Admin only until the owner is set.
+  select count(*) into v_dispatchers from profiles where role = 'dispatcher';
+  if v_dispatchers <> 1 then
+    raise notice 'Found % dispatcher logins; existing records were not assigned to a book.', v_dispatchers;
     return;
   end if;
 
-  select id into v_main from dispatch_books where owner_id = v_contact order by created_at limit 1;
-  if v_main is null then
-    insert into dispatch_books (name, owner_id) values ('Main book', v_contact) returning id into v_main;
-  end if;
+  select id into v_owner from profiles where role = 'dispatcher';
+  select id into v_book from dispatch_books where owner_id = v_owner order by created_at limit 1;
 
-  update jobs         set book_id = v_main where book_id is null;
-  update partnerships set book_id = v_main where book_id is null;
-  update contacts     set book_id = v_main where book_id is null;
+  update jobs         set book_id = v_book where book_id is null;
+  update partnerships set book_id = v_book where book_id is null;
+  update contacts     set book_id = v_book where book_id is null;
 end $$;
 
 -- ---------- policies: jobs and everything on a job -------------------
