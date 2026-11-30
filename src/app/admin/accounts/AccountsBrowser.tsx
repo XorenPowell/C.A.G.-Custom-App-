@@ -1,0 +1,290 @@
+"use client";
+
+import { useActionState, useState, useTransition } from "react";
+import { createAccount, setRole, setStatus, type ActionResult } from "./actions";
+
+type Profile = {
+  id: string;
+  role: string;
+  status: string;
+  full_name: string;
+  email: string | null;
+  created_at: string;
+};
+
+const ROLE_OPTIONS = [
+  { value: "customer", label: "Customer" },
+  { value: "worker", label: "Worker" },
+  { value: "dispatcher", label: "Dispatcher" },
+  { value: "local_admin", label: "Local Admin" },
+];
+
+const ROLE_FILTERS = [{ value: "all", label: "All" }, ...ROLE_OPTIONS];
+
+export default function AccountsBrowser({
+  profiles,
+  meId,
+}: {
+  profiles: Profile[];
+  meId: string;
+}) {
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+
+  const q = query.trim().toLowerCase();
+  const visible = profiles.filter((p) => {
+    if (roleFilter !== "all" && p.role !== roleFilter) return false;
+    if (!q) return true;
+    return p.full_name.toLowerCase().includes(q) || (p.email ?? "").toLowerCase().includes(q);
+  });
+
+  return (
+    <div className="grid items-start gap-4 md:grid-cols-2">
+      <NewAccountCard />
+
+      <section className="card">
+        <div className="section-title">Accounts</div>
+        <div className="card-pad">
+          <input
+            type="search"
+            aria-label="Search name or email"
+            placeholder="Search name or email"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="input"
+          />
+
+          <div className="mt-2 flex gap-1.5 overflow-x-auto whitespace-nowrap pb-1">
+            {ROLE_FILTERS.map((r) => {
+              const active = roleFilter === r.value;
+              return (
+                <button
+                  key={r.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setRoleFilter(r.value)}
+                  className={`pill shrink-0 ${active ? "pill-active" : ""}`}
+                >
+                  {r.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {visible.length === 0 ? (
+            <p className="muted mt-3 text-sm">No accounts match.</p>
+          ) : (
+            <>
+              <div className="mt-3 hidden overflow-x-auto md:block">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((p) => (
+                      <AccountEntry key={p.id} profile={p} isMe={p.id === meId} variant="row" />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="mt-3 space-y-2 md:hidden">
+                {visible.map((p) => (
+                  <AccountEntry key={p.id} profile={p} isMe={p.id === meId} variant="card" />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function NewAccountCard() {
+  const initial: ActionResult = { error: null };
+  const [state, formAction, pending] = useActionState(createAccount, initial);
+
+  return (
+    <section className="card">
+      <div className="section-title">New account</div>
+      <form action={formAction} className="card-pad">
+        <div className="field">
+          <label className="label" htmlFor="acc-email">
+            Email
+          </label>
+          <input id="acc-email" name="email" type="email" required className="input" />
+        </div>
+
+        <div className="field mt-2">
+          <label className="label" htmlFor="acc-name">
+            Full name
+          </label>
+          <input id="acc-name" name="full_name" type="text" required className="input" />
+        </div>
+
+        <div className="field mt-2">
+          <label className="label" htmlFor="acc-role">
+            Role
+          </label>
+          <select id="acc-role" name="role" defaultValue="customer" className="select">
+            {ROLE_OPTIONS.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="field mt-2">
+          <label className="label" htmlFor="acc-password">
+            Temporary password
+          </label>
+          <input
+            id="acc-password"
+            name="password"
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            className="input"
+          />
+          <p className="muted mt-1 text-xs">They will be asked to change it.</p>
+        </div>
+
+        {state.error && (
+          <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
+            {state.error}
+          </p>
+        )}
+        {state.ok && <p className="mt-3 text-sm text-[var(--color-good)]">{state.ok}</p>}
+
+        <button type="submit" className="btn btn-primary btn-sm mt-3" disabled={pending}>
+          Create account
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function AccountEntry({
+  profile,
+  isMe,
+  variant,
+}: {
+  profile: Profile;
+  isMe: boolean;
+  variant: "row" | "card";
+}) {
+  const [role, setLocalRole] = useState(profile.role);
+  const [status, setLocalStatus] = useState(profile.status);
+  const [message, setMessage] = useState<ActionResult | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const deactivated = status === "deactivated";
+  const nextStatus = deactivated ? "active" : "deactivated";
+  const blockedSelf = isMe && !deactivated;
+
+  function changeRole(next: string) {
+    const previous = role;
+    setLocalRole(next);
+    setMessage(null);
+    startTransition(async () => {
+      const result = await setRole(profile.id, next);
+      if (result.error) setLocalRole(previous);
+      setMessage(result);
+    });
+  }
+
+  function changeStatus() {
+    const previous = status;
+    setLocalStatus(nextStatus);
+    setMessage(null);
+    startTransition(async () => {
+      const result = await setStatus(profile.id, nextStatus);
+      if (result.error) setLocalStatus(previous);
+      setMessage(result);
+    });
+  }
+
+  const roleSelect = (
+    <select
+      aria-label={`Role for ${profile.full_name}`}
+      value={role}
+      disabled={pending}
+      onChange={(e) => changeRole(e.target.value)}
+      className="select text-sm"
+    >
+      {ROLE_OPTIONS.map((r) => (
+        <option key={r.value} value={r.value}>
+          {r.label}
+        </option>
+      ))}
+    </select>
+  );
+
+  const statusPill = deactivated ? (
+    <span className="badge muted">Deactivated</span>
+  ) : (
+    <span className="badge">Active</span>
+  );
+
+  const statusButton = (
+    <button
+      type="button"
+      onClick={changeStatus}
+      disabled={pending || blockedSelf}
+      title={blockedSelf ? "You cannot deactivate your own account." : undefined}
+      className="btn btn-sm"
+    >
+      {deactivated ? "Reactivate" : "Deactivate"}
+    </button>
+  );
+
+  const messageLine = message && (
+    <p
+      role={message.error ? "alert" : undefined}
+      className={`text-xs ${message.error ? "text-[var(--color-danger)]" : "text-[var(--color-good)]"}`}
+    >
+      {message.error ?? message.ok}
+    </p>
+  );
+
+  if (variant === "row") {
+    return (
+      <tr>
+        <td>{profile.full_name}</td>
+        <td className="break-all">{profile.email ?? "-"}</td>
+        <td>{roleSelect}</td>
+        <td>{statusPill}</td>
+        <td>
+          <div className="flex flex-col items-start gap-1">
+            {statusButton}
+            {messageLine}
+          </div>
+        </td>
+      </tr>
+    );
+  }
+
+  return (
+    <div className="row-repeat">
+      <div className="font-bold">{profile.full_name}</div>
+      <div className="muted break-all text-xs">{profile.email ?? "-"}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {roleSelect}
+        {statusPill}
+      </div>
+      <div className="mt-2 flex flex-col items-start gap-1">
+        {statusButton}
+        {messageLine}
+      </div>
+    </div>
+  );
+}

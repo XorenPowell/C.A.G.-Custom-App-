@@ -1,20 +1,39 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getMyProfile } from "@/lib/profile";
 import { signOut } from "@/app/actions/auth";
 
-export default async function LocalAdminHomePage() {
+const COMING_NEXT = [
+  "Settings lists",
+  "Rates and payouts",
+  "Rating rules",
+  "Module access",
+  "Audit log",
+  "Message templates",
+];
+
+export default async function AdminHubPage() {
   const profile = await getMyProfile();
   if (!profile) redirect("/login");
   if (profile.role !== "local_admin") redirect("/");
 
   return (
     <section className="mx-auto max-w-6xl px-4 pt-5">
-      <h1 className="font-heading text-2xl font-bold md:text-3xl">Local Admin</h1>
-      <p className="muted mt-1 text-sm">Signed in as {profile.full_name}</p>
+      <h1 className="font-heading text-2xl font-bold md:text-3xl">Admin</h1>
+      <p className="muted mt-1 text-sm">Highest-level settings for the business.</p>
 
-      <div className="card card-pad mt-4">
-        <div className="label">Admin</div>
-        <p className="muted text-sm">Accounts, rates, payouts and settings come next.</p>
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <Link href="/admin/accounts" className="card card-pad block">
+          <div className="font-heading text-base font-bold">Accounts</div>
+          <p className="muted mt-1 text-sm">Create logins, set roles, deactivate.</p>
+        </Link>
+
+        {COMING_NEXT.map((title) => (
+          <div key={title} className="card card-pad opacity-60" aria-disabled="true">
+            <div className="font-heading text-base font-bold">{title}</div>
+            <p className="muted mt-1 text-sm">Coming next</p>
+          </div>
+        ))}
       </div>
 
       <form action={signOut} className="mt-4">
