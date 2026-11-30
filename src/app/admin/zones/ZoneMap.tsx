@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveZone } from "./actions";
+import { deleteZone, reassignZone, saveZone } from "./actions";
 
 // Leaflet touches `window` when it loads, so it is imported inside an effect
 // (client only), never at the top of this module's render path.
@@ -57,6 +57,14 @@ export default function ZoneMap({
   const [label, setLabel] = useState("");
   const [message, setMessage] = useState<Message | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [zoneList, setZoneList] = useState<ZoneRow[]>(zones);
+  const [listMessage, setListMessage] = useState<string | null>(null);
+
+  // Keep the local list in step with the server whenever router.refresh()
+  // brings fresh zones in.
+  useEffect(() => {
+    setZoneList(zones);
+  }, [zones]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -148,7 +156,7 @@ export default function ZoneMap({
 
     group.clearLayers();
     const ownerByBook = new Map(books.map((b) => [b.id, b.owner_name]));
-    zones.forEach((z) => {
+    zoneList.forEach((z) => {
       const owner = ownerByBook.get(z.book_id) ?? "unknown dispatcher";
       const ring: [number, number][] = z.points.map((p) => [p.lat, p.lng]);
       L.polygon(ring, {
@@ -166,9 +174,9 @@ export default function ZoneMap({
         )
         .addTo(group);
     });
-  }, [zones, books, mapReady]);
+  }, [zoneList, books, mapReady]);
 
-  const existingZone = zones.find((z) => z.book_id === bookId);
+  const existingZone = zoneList.find((z) => z.book_id === bookId);
   const canSave =
     !pending &&
     bookId !== "" &&
@@ -178,7 +186,7 @@ export default function ZoneMap({
   function chooseBook(id: string) {
     setBookId(id);
     setMessage(null);
-    const existing = zones.find((z) => z.book_id === id);
+    const existing = zoneList.find((z) => z.book_id === id);
     setLabel(existing ? existing.label : "");
   }
 
@@ -209,8 +217,15 @@ export default function ZoneMap({
     });
   }
 
-  const ownerName = (id: string) =>
-    books.find((b) => b.id === id)?.owner_name ?? "unknown dispatcher";
+  function removeZone(id: string) {
+    setZoneList((prev) => prev.filter((z) => z.id !== id));
+  }
+
+  function moveZone(id: string, bookId: string) {
+    setZoneList((prev) =>
+      prev.map((z) => (z.id === id ? { ...z, book_id: bookId } : z)),
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -307,22 +322,188 @@ export default function ZoneMap({
 
       <div>
         <h2 className="font-heading text-base font-bold">Saved zones</h2>
-        {zones.length === 0 ? (
+        {listMessage && (
+          <p
+            role="status"
+            className="mt-2 rounded-md border border-green-300 bg-green-50 p-2 text-sm text-green-700"
+          >
+            {listMessage}
+          </p>
+        )}
+        {zoneList.length === 0 ? (
           <p className="muted mt-1 text-sm">No zones drawn yet.</p>
         ) : (
           <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {zones.map((z) => (
-              <div key={z.id} className="card card-pad">
-                <div className="font-heading text-base font-bold">{z.label}</div>
-                <div className="muted mt-1 text-sm">{ownerName(z.book_id)}</div>
-                <div className="muted mt-1 text-xs">
-                  {z.points.length} points
-                </div>
-              </div>
+            {zoneList.map((z) => (
+              <ZoneCard
+                key={z.id}
+                zone={z}
+                books={books}
+                onDeleted={removeZone}
+                onMoved={moveZone}
+                onNotice={setListMessage}
+              />
             ))}
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function ZoneCard({
+  zone,
+  books,
+  onDeleted,
+  onMoved,
+  onNotice,
+}: {
+  zone: ZoneRow;
+  books: BookOption[];
+  onDeleted: (id: string) => void;
+  onMoved: (id: string, bookId: string) => void;
+  onNotice: (text: string) => void;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [confirming, setConfirming] = useState(false);
+  const [target, setTarget] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const owner =
+    books.find((b) => b.id === zone.book_id)?.owner_name ?? "unknown dispatcher";
+  const moveOptions = books.filter((b) => b.id !== zone.book_id);
+
+  function confirmDelete() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await deleteZone(zone.id);
+        if (res.error) {
+          setError(res.error);
+          return;
+        }
+        onDeleted(zone.id);
+        onNotice(res.ok ?? "Zone deleted.");
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not delete the zone.");
+      }
+    });
+  }
+
+  function move() {
+    if (pending || target === "") return;
+    const bookId = target;
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await reassignZone(zone.id, bookId);
+        if (res.error) {
+          setError(res.error);
+          return;
+        }
+        onMoved(zone.id, bookId);
+        onNotice(res.ok ?? "Zone moved to the new dispatcher.");
+        setTarget("");
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not move the zone.");
+      }
+    });
+  }
+
+  return (
+    <div className="card card-pad space-y-2">
+      <div className="font-heading text-base font-bold">{zone.label}</div>
+      <div className="muted text-sm">{owner}</div>
+      <div className="muted text-xs">{zone.points.length} points</div>
+
+      {confirming ? (
+        <div className="space-y-2 rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-700">
+          <p>
+            Delete the {zone.label} zone for {owner}? The area goes back to
+            unassigned.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={confirmDelete}
+              disabled={pending}
+            >
+              {pending ? "Deleting..." : "Delete zone"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setConfirming(false)}
+              disabled={pending}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-sm btn-danger"
+            onClick={() => {
+              setError(null);
+              setConfirming(true);
+            }}
+            disabled={pending}
+          >
+            Delete
+          </button>
+        </div>
+      )}
+
+      {moveOptions.length > 0 ? (
+        <div>
+          <label htmlFor={`move-${zone.id}`} className="label">
+            Move to
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <select
+              id={`move-${zone.id}`}
+              className="w-full rounded-md border px-3 py-2 text-sm sm:w-auto sm:flex-1"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              disabled={pending}
+            >
+              <option value="" disabled>
+                Choose a dispatcher
+              </option>
+              {moveOptions.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {`${b.name} (${b.owner_name})`}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={move}
+              disabled={pending || target === ""}
+            >
+              Move
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="muted text-xs">No other dispatcher to move this zone to.</p>
+      )}
+
+      {error && (
+        <p
+          role="alert"
+          className="rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-700"
+        >
+          {error}
+        </p>
+      )}
     </div>
   );
 }
