@@ -28,3 +28,14 @@ export async function getMyProfile(): Promise<MyProfile | null> {
   if (error) throw new Error(`Could not read profile: ${error.message}`);
   return (data as MyProfile | null) ?? null;
 }
+
+/**
+ * The module keys the signed-in account may use, from the database (my_modules,
+ * migration 050). A Local Admin gets every module. Empty when signed out.
+ */
+export async function getMyModules(): Promise<string[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_modules");
+  if (error) throw new Error(`Could not read modules: ${error.message}`);
+  return (data as string[] | null) ?? [];
+}

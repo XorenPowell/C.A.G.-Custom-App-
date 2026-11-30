@@ -18,6 +18,10 @@ export default async function AdminHubPage() {
           <div className="font-heading text-base font-bold">Accounts</div>
           <p className="muted mt-1 text-sm">Create logins, set roles, deactivate.</p>
         </Link>
+        <Link href="/admin/presets" className="card card-pad block">
+          <div className="font-heading text-base font-bold">Presets</div>
+          <p className="muted mt-1 text-sm">Modules each role can use.</p>
+        </Link>
       </div>
 
       <form action={signOut} className="mt-4">

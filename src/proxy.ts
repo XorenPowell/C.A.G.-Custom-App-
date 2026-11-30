@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { canReach, homeFor, type Role } from "@/lib/roles";
+import { canReach, homeFor, moduleFor, type Role } from "@/lib/roles";
 
 /**
  * Refreshes the Supabase session on every request, then routes by role.
@@ -88,6 +88,22 @@ export async function proxy(request: NextRequest) {
     url.pathname = homeFor(role);
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  // Staff routes behind a module (Jobs, Roster, Reports...): a dispatcher
+  // whose preset lacks the module is sent home. Local Admin has every module.
+  if (role && role === "dispatcher" && !isPublic) {
+    const needed = moduleFor(path);
+    if (needed) {
+      const { data: modules } = await supabase.rpc("my_modules");
+      const allowed = (modules as string[] | null) ?? [];
+      if (!allowed.includes(needed)) {
+        const url = request.nextUrl.clone();
+        url.pathname = homeFor(role);
+        url.search = "";
+        return NextResponse.redirect(url);
+      }
+    }
   }
 
   return response;

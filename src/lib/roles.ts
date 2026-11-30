@@ -16,6 +16,27 @@ function under(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(prefix + "/");
 }
 
+/** Staff routes and the module each one needs. Home (/) needs no module. */
+const MODULE_ROUTES: { prefix: string; module: string }[] = [
+  { prefix: "/jobs", module: "jobs" },
+  { prefix: "/partnerships", module: "partnerships" },
+  { prefix: "/contacts", module: "contacts" },
+  { prefix: "/visits", module: "visits" },
+  { prefix: "/campaigns", module: "campaigns" },
+  { prefix: "/cards", module: "cards" },
+  { prefix: "/roster", module: "roster" },
+  { prefix: "/face-to-face", module: "face_to_face" },
+  { prefix: "/reports", module: "reports" },
+  { prefix: "/time-clock", module: "time_clock" },
+  { prefix: "/settings", module: "settings" },
+];
+
+/** The module key a path needs, or null when the path needs none. */
+export function moduleFor(pathname: string): string | null {
+  const hit = MODULE_ROUTES.find((r) => under(pathname, r.prefix));
+  return hit ? hit.module : null;
+}
+
 /**
  * Whether a role may open this path.
  * - /w/... is the worker side only.

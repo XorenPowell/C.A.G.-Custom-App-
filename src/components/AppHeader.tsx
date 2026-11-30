@@ -6,7 +6,13 @@ import AppNav from "@/components/AppNav";
 import { signOut } from "@/app/actions/auth";
 
 /** Brand, persistent nav and sign-out. Rendered once by the root layout. */
-export default function AppHeader({ isLocalAdmin = false }: { isLocalAdmin?: boolean }) {
+export default function AppHeader({
+  isLocalAdmin = false,
+  modules = [],
+}: {
+  isLocalAdmin?: boolean;
+  modules?: string[];
+}) {
   const pathname = usePathname();
   if (pathname === "/login") return null;
   // Worker and customer screens have their own header.
@@ -28,7 +34,7 @@ export default function AppHeader({ isLocalAdmin = false }: { isLocalAdmin?: boo
         >
           C.A.G.
         </Link>
-        <AppNav isLocalAdmin={isLocalAdmin} />
+        <AppNav isLocalAdmin={isLocalAdmin} modules={modules} />
         <form action={signOut} className="ml-auto shrink-0">
           <button type="submit" className="btn btn-sm">
             Sign out

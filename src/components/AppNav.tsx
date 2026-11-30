@@ -11,24 +11,35 @@ import { usePathname } from "next/navigation";
  * round trip happens constantly. Scrolls sideways rather than wrapping, so it
  * stays one line on a phone.
  */
-const ITEMS = [
-  { href: "/", label: "Home" },
-  { href: "/jobs", label: "Jobs" },
-  { href: "/partnerships", label: "Partnerships" },
-  { href: "/contacts", label: "Contacts" },
-  { href: "/visits", label: "Visits" },
-  { href: "/campaigns", label: "SAFC" },
-  { href: "/cards", label: "Cards" },
-  { href: "/roster", label: "Roster" },
-  { href: "/face-to-face", label: "F2F" },
-  { href: "/reports", label: "Reports" },
-  { href: "/time-clock", label: "Clock" },
-  { href: "/settings", label: "Settings" },
+// `module` is the permission key (app_modules, migration 050). Null means
+// every signed-in staff member sees it.
+const ITEMS: { href: string; label: string; module: string | null }[] = [
+  { href: "/", label: "Home", module: null },
+  { href: "/jobs", label: "Jobs", module: "jobs" },
+  { href: "/partnerships", label: "Partnerships", module: "partnerships" },
+  { href: "/contacts", label: "Contacts", module: "contacts" },
+  { href: "/visits", label: "Visits", module: "visits" },
+  { href: "/campaigns", label: "SAFC", module: "campaigns" },
+  { href: "/cards", label: "Cards", module: "cards" },
+  { href: "/roster", label: "Roster", module: "roster" },
+  { href: "/face-to-face", label: "F2F", module: "face_to_face" },
+  { href: "/reports", label: "Reports", module: "reports" },
+  { href: "/time-clock", label: "Clock", module: "time_clock" },
+  { href: "/settings", label: "Settings", module: "settings" },
 ];
 
-export default function AppNav({ isLocalAdmin = false }: { isLocalAdmin?: boolean }) {
+export default function AppNav({
+  isLocalAdmin = false,
+  modules = [],
+}: {
+  isLocalAdmin?: boolean;
+  modules?: string[];
+}) {
   const pathname = usePathname();
-  const items = isLocalAdmin ? [...ITEMS, { href: "/admin", label: "Admin" }] : ITEMS;
+  const visible = ITEMS.filter((i) => i.module === null || modules.includes(i.module));
+  const items = isLocalAdmin
+    ? [...visible, { href: "/admin", label: "Admin", module: null }]
+    : visible;
 
   // Longest matching prefix wins, so /partnerships/<id> lights Partnerships
   // without / lighting up on every page.
