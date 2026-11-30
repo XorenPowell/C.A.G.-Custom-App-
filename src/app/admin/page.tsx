@@ -22,6 +22,10 @@ export default async function AdminHubPage() {
           <div className="font-heading text-base font-bold">Presets</div>
           <p className="muted mt-1 text-sm">Modules each role can use.</p>
         </Link>
+        <Link href="/admin/zones" className="card card-pad block">
+          <div className="font-heading text-base font-bold">Zones</div>
+          <p className="muted mt-1 text-sm">Draw each dispatcher's area on the map.</p>
+        </Link>
       </div>
 
       <form action={signOut} className="mt-4">
