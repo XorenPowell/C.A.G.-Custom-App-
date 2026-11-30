@@ -42,7 +42,7 @@ export default function AppNav() {
   return (
     <nav
       aria-label="Main"
-      className="-mx-3 flex gap-1 overflow-x-auto px-3 md:mx-0 md:px-0 [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="-mx-3 flex min-w-0 flex-1 gap-1 overflow-x-auto px-3 md:mx-0 md:px-0 [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {ITEMS.map((item) => {
         const on = activeHref === item.href;
