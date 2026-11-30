@@ -41,7 +41,7 @@ export default function AccountsBrowser({
   });
 
   return (
-    <div className="grid items-start gap-4 md:grid-cols-2">
+    <div className="space-y-4">
       <NewAccountCard />
 
       <section className="card">
@@ -234,15 +234,20 @@ function AccountEntry({
     });
   }
 
+  // If the stored role is not one of the known options, add it so the select can still show it.
+  const roleChoices = ROLE_OPTIONS.some((r) => r.value === role)
+    ? ROLE_OPTIONS
+    : [...ROLE_OPTIONS, { value: role, label: role }];
+
   const roleSelect = (
     <select
       aria-label={`Role for ${profile.full_name}`}
       value={role}
       disabled={pending}
       onChange={(e) => changeRole(e.target.value)}
-      className="select text-sm"
+      className="select min-w-[9rem] text-sm"
     >
-      {ROLE_OPTIONS.map((r) => (
+      {roleChoices.map((r) => (
         <option key={r.value} value={r.value}>
           {r.label}
         </option>
@@ -359,7 +364,11 @@ function AccountEntry({
       <>
         <tr>
           <td>{profile.full_name}</td>
-          <td className="break-all">{profile.email ?? "-"}</td>
+          <td className="max-w-[24rem]">
+            <div className="truncate whitespace-nowrap" title={profile.email ?? undefined}>
+              {profile.email ?? "-"}
+            </div>
+          </td>
           <td>{roleSelect}</td>
           <td>{statusPill}</td>
           <td>
@@ -384,7 +393,9 @@ function AccountEntry({
   return (
     <div className="row-repeat">
       <div className="font-bold">{profile.full_name}</div>
-      <div className="muted break-all text-xs">{profile.email ?? "-"}</div>
+      <div className="muted truncate text-xs" title={profile.email ?? undefined}>
+        {profile.email ?? "-"}
+      </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {roleSelect}
         {statusPill}
