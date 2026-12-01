@@ -1,0 +1,336 @@
+<!--
+  CALL A GUY CHICAGO — job questionnaire for the Wix site.
+
+  This block only draws the form. The questions, options and wording come
+  from the app's Local Admin settings (Admin > Request form), and answers are
+  sent back to the app. Paste the whole file into a Wix "HTML embed" element.
+  Changes made in the app show here on the next page load; nothing to re-paste.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
+<style>
+  /* Transparent on purpose: the Wix page behind it shows through. */
+  .cag-rf {
+    --ink: #0F2A12;
+    --ink-soft: #3E5641;
+    --line: #0F2A12;
+    --lime: #CDEB7B;
+    --lime-soft: #EEF7D6;
+    --card: #FBFCF8;
+    --go: #178A3E;
+    --go-hover: #127234;
+    --error: #A3261B;
+    --radius: 6px;
+    --font: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font);
+    color: var(--ink);
+    background: transparent;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 0 24px;
+  }
+  .cag-rf *, .cag-rf *::before, .cag-rf *::after { box-sizing: border-box; }
+  .cag-rf .card {
+    max-width: 560px; margin: 0 auto;
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px 20px 24px;
+  }
+  @media (min-width: 600px) { .cag-rf .card { padding: 28px 36px 36px; } }
+  .cag-rf .topbar { display: flex; align-items: center; justify-content: space-between; min-height: 40px; margin-bottom: 18px; }
+  .cag-rf .back { background: none; border: 0; padding: 10px 4px; font: 600 14px/1 var(--font); color: var(--ink); cursor: pointer; }
+  .cag-rf .back[hidden] { visibility: hidden; }
+  .cag-rf .brand { font: 600 11px/1 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+  .cag-rf .q { font: 800 clamp(26px, 6.4vw, 34px)/1.08 var(--font); letter-spacing: -0.025em; margin: 0 0 8px; }
+  .cag-rf .hint { margin: 0 0 18px; font-size: 15px; line-height: 1.45; color: var(--ink-soft); }
+  .cag-rf .field {
+    width: 100%; font: 500 18px/1.35 var(--font); color: var(--ink);
+    background: var(--card); border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent);
+    border-radius: var(--radius); padding: 12px; outline: none;
+  }
+  .cag-rf .field:focus { border-color: var(--go); }
+  .cag-rf textarea.field { resize: vertical; min-height: 110px; }
+  .cag-rf .sublabel { display: block; margin: 0 0 6px; font: 600 11px/1 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+  .cag-rf .row { margin-bottom: 12px; }
+  .cag-rf .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cag-rf .slot { padding: 14px 0; border-top: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent); }
+  .cag-rf .slot:first-child { border-top: 0; padding-top: 0; }
+  .cag-rf .link { background: none; border: 0; padding: 6px 2px; font: 600 13px/1 var(--font); color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
+  .cag-rf .add {
+    min-height: 44px; padding: 10px 14px; background: none; color: var(--ink);
+    border: 1.5px dashed color-mix(in srgb, var(--ink) 40%, transparent); border-radius: var(--radius);
+    font: 600 15px/1 var(--font); cursor: pointer;
+  }
+  .cag-rf .add:hover { background: var(--lime-soft); }
+  .cag-rf .choice-btn {
+    display: block; width: 100%; text-align: left; min-height: 52px; padding: 10px 14px; margin-bottom: 10px;
+    font: 600 16px/1.25 var(--font); color: var(--ink); background: var(--card);
+    border: 1.5px solid color-mix(in srgb, var(--ink) 28%, transparent); border-radius: var(--radius); cursor: pointer;
+  }
+  .cag-rf .choice-btn[aria-pressed="true"] { background: var(--lime-soft); border-color: var(--ink); }
+  .cag-rf .ok {
+    width: 100%; min-height: 48px; margin-top: 22px; padding: 14px 22px;
+    font: 600 16px/1 var(--font); color: #fff; background: var(--go);
+    border: 0; border-radius: var(--radius); cursor: pointer;
+  }
+  .cag-rf .ok:hover { background: var(--go-hover); }
+  .cag-rf .ok:disabled { opacity: .7; cursor: default; }
+  .cag-rf .error { margin: 12px 0 0; font-size: 14px; font-weight: 500; color: var(--error); }
+  .cag-rf .done-mark {
+    width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--lime); margin-bottom: 18px; font-size: 24px;
+  }
+  .cag-rf .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+</style>
+
+<div class="cag-rf" id="cag-rf">
+  <div class="card">
+    <div class="topbar">
+      <button class="back" id="cag-back" type="button" hidden>← Back</button>
+      <span class="brand">Call A Guy Chicago</span>
+    </div>
+    <div id="cag-body">
+      <p class="hint" role="status">Loading…</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const API = "https://app.callaguychicago.com/api/request-form";
+  const root = document.getElementById("cag-body");
+  const backBtn = document.getElementById("cag-back");
+
+  const pad = n => String(n).padStart(2, "0");
+  const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const timeLabel = m => { const h = Math.floor(m / 60); return `${h % 12 || 12}:${pad(m % 60)} ${h < 12 ? "AM" : "PM"}`; };
+  const TIME_OPTIONS = [];
+  for (let m = 6 * 60; m <= 22 * 60; m += 30) TIME_OPTIONS.push({ value: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, text: timeLabel(m) });
+
+  function timeSelect(placeholder) {
+    const s = el("select", "field");
+    const ph = el("option", null, placeholder); ph.value = ""; ph.disabled = true; ph.selected = true;
+    s.appendChild(ph);
+    TIME_OPTIONS.forEach(o => { const op = el("option", null, o.text); op.value = o.value; s.appendChild(op); });
+    return s;
+  }
+  function dateInput() { const d = el("input", "field"); d.type = "date"; d.min = todayISO(); return d; }
+  function labeled(text, control) { const w = el("div", "row"); w.append(el("label", "sublabel", text), control); return w; }
+
+  let FORM = null;
+  let steps = [];      // { q, node, collect(), check() }
+  let index = 0;
+  let history = [];
+  let sent = false;
+
+  function build(q) {
+    const node = el("div");
+    let collect = () => null, check = () => "";
+    const wrap = el("div");
+    if (q.type === "text" || q.type === "longtext") {
+      const input = q.type === "longtext" ? el("textarea", "field") : el("input", "field");
+      if (q.type === "text") input.type = "text";
+      if (q.placeholder) input.placeholder = q.placeholder;
+      wrap.appendChild(input);
+      collect = () => input.value.trim();
+      check = () => (input.value.trim() || q.required === false ? "" : "Please answer this one.");
+      setTimeout(() => input.focus(), 50);
+    } else if (q.type === "choice") {
+      let picked = "";
+      (q.options || []).forEach(opt => {
+        const b = el("button", "choice-btn", opt.label); b.type = "button"; b.setAttribute("aria-pressed", "false");
+        b.addEventListener("click", () => {
+          picked = opt.label;
+          wrap.querySelectorAll(".choice-btn").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+        });
+        wrap.appendChild(b);
+      });
+      collect = () => picked;
+      check = () => (picked ? "" : "Pick one to continue.");
+    } else if (q.type === "schedule") {
+      const list = el("div");
+      const addRow = () => {
+        const row = el("div", "slot");
+        const d = dateInput(), from = timeSelect("Earliest"), to = timeSelect("Latest");
+        const remove = el("button", "link", "Remove"); remove.type = "button";
+        remove.addEventListener("click", () => row.remove());
+        row.append(labeled("Date", d), el("div", "grid2"));
+        const g = row.querySelector(".grid2");
+        g.append(labeled("Earliest", from), labeled("Latest", to));
+        if (list.children.length) row.appendChild(remove);
+        row._get = () => ({ date: d.value, from: from.value, to: to.value });
+        list.appendChild(row);
+      };
+      addRow();
+      const add = el("button", "add", q.addLabel || "Add another day"); add.type = "button";
+      add.addEventListener("click", addRow);
+      wrap.append(list, add);
+      collect = () => [...list.children].map(r => r._get());
+      check = () => {
+        const rows = collect();
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i], pre = rows.length > 1 ? `Day ${i + 1}: ` : "";
+          if (!r.date) return `${pre}Pick a day.`;
+          if (r.date < todayISO()) return `${pre}Pick a day that hasn't passed.`;
+          if (!r.from || !r.to) return `${pre}Pick an earliest and latest arrival time.`;
+          if (toMin(r.to) <= toMin(r.from)) return `${pre}The latest time needs to be after the earliest.`;
+        }
+        return "";
+      };
+    } else if (q.type === "datetime") {
+      const grid = el("div", "grid2");
+      const d = dateInput(), t = timeSelect("Pick a time");
+      grid.append(labeled("Day", d), labeled("Time", t));
+      wrap.appendChild(grid);
+      collect = () => ({ date: d.value, time: t.value });
+      check = () => {
+        if (!d.value) return "Pick a day.";
+        if (d.value < todayISO()) return "Pick a day that hasn't passed.";
+        if (!t.value) return "Pick a time.";
+        return "";
+      };
+    } else if (q.type === "addresses") {
+      const list = el("div");
+      const addRow = (first) => {
+        const row = el("div", "row");
+        row.style.display = "flex"; row.style.gap = "8px";
+        const input = el("input", "field"); input.placeholder = q.placeholder || "Street address, city";
+        input.setAttribute("aria-label", "Address");
+        row.appendChild(input);
+        if (!first) {
+          const rm = el("button", "link", "Remove"); rm.type = "button";
+          rm.addEventListener("click", () => row.remove());
+          row.appendChild(rm);
+        }
+        list.appendChild(row);
+      };
+      addRow(true);
+      const add = el("button", "add", q.addLabel || "Add another address"); add.type = "button";
+      add.addEventListener("click", () => addRow(false));
+      wrap.append(list, add);
+      collect = () => [...list.querySelectorAll("input")].map(i => i.value.trim()).filter(Boolean);
+      check = () => (collect().length ? "" : "Add at least one address.");
+    } else if (q.type === "fields") {
+      const inputs = {};
+      (q.fields || []).forEach(f => {
+        const input = el("input", "field");
+        input.type = f.type === "phone" ? "tel" : "text";
+        if (f.placeholder) input.placeholder = f.placeholder;
+        inputs[f.id] = { input, f };
+        wrap.appendChild(labeled(f.label || "", input));
+      });
+      collect = () => { const o = {}; Object.entries(inputs).forEach(([k, v]) => o[k] = v.input.value.trim()); return o; };
+      check = () => {
+        for (const [k, v] of Object.entries(inputs)) {
+          const val = v.input.value.trim();
+          if (!val) return `Enter your ${(v.f.label || "answer").toLowerCase()}.`;
+          if (v.f.type === "phone" && val.replace(/\D/g, "").length < 10) return "Enter a 10-digit phone number.";
+        }
+        return "";
+      };
+    } else {
+      wrap.appendChild(el("p", "hint", "This question type is not supported yet."));
+    }
+    node.append(el("h2", "q", q.question || ""));
+    if (q.hint) node.appendChild(el("p", "hint", q.hint));
+    node.appendChild(wrap);
+    return { q, node, collect, check };
+  }
+
+  function show(i) {
+    root.innerHTML = "";
+    const s = steps[i];
+    root.appendChild(s.node);
+    const err = el("p", "error"); err.setAttribute("role", "alert"); root.appendChild(err);
+    const ok = el("button", "ok", i === steps.length - 1 ? (FORM.submitLabel || "Send request") : "OK");
+    ok.type = "button";
+    ok.addEventListener("click", () => next(err, ok));
+    root.appendChild(ok);
+    backBtn.hidden = history.length === 0;
+    index = i;
+  }
+
+  async function next(err, ok) {
+    const s = steps[index];
+    const msg = s.check();
+    if (msg) { err.textContent = msg; return; }
+    err.textContent = "";
+    if (index < steps.length - 1) {
+      // Skip a "Call time" question when the customer chose Text.
+      let to = index + 1;
+      while (to < steps.length && steps[to].q.showIf && !matches(steps[to].q.showIf)) to++;
+      if (to >= steps.length) return submit(err, ok);
+      history.push(index);
+      return show(to);
+    }
+    return submit(err, ok);
+  }
+
+  function answersById() {
+    const out = {};
+    steps.forEach(s => out[s.q.id] = s.collect());
+    return out;
+  }
+  function matches(cond) {
+    const a = answersById()[cond.question];
+    return a === cond.answer;
+  }
+
+  function doneTextFor(answers) {
+    for (const q of FORM.questions) {
+      if (q.type !== "choice") continue;
+      const picked = answers[q.id];
+      const opt = (q.options || []).find(o => o.label === picked && o.doneMessage);
+      if (opt) return opt.doneMessage;
+    }
+    return FORM.doneMessage || "";
+  }
+
+  async function submit(err, ok) {
+    if (sent) return;
+    ok.disabled = true; ok.textContent = "Sending…";
+    const answers = answersById();
+    try {
+      const res = await fetch(API, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ answers })
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body.error) throw new Error(body.error || "send");
+      sent = true;
+      const first = ((answers.contact && answers.contact.name) || "").split(" ")[0];
+      root.innerHTML = "";
+      const mark = el("div", "done-mark", "✓");
+      const template = FORM.doneTitle || "Thanks.";
+      const title = first ? template.replace("{name}", first) : template.replace(/,?\s*\{name\}/, "");
+      root.append(mark, el("h2", "q", title), el("p", "hint", doneTextFor(answers)));
+      backBtn.hidden = true;
+    } catch (e) {
+      ok.disabled = false; ok.textContent = FORM.submitLabel || "Send request";
+      err.textContent = `That didn't go through: ${e.message || "check your connection and try again"}.`;
+    }
+  }
+
+  backBtn.addEventListener("click", () => { if (history.length) show(history.pop()); });
+
+  (async () => {
+    try {
+      const res = await fetch(API, { credentials: "include" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      FORM = await res.json();
+      steps = FORM.questions.map(build);
+      // Start on the first question that applies.
+      show(0);
+    } catch (e) {
+      root.innerHTML = "";
+      root.appendChild(el("p", "error", `The request form could not load (${e.message}). Please try again later.`));
+    }
+  })();
+})();
+</script>
