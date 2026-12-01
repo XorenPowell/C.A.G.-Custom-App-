@@ -9,7 +9,8 @@ export type Role = "customer" | "worker" | "dispatcher" | "local_admin";
 export function homeFor(role: Role): string {
   if (role === "worker") return "/w";
   if (role === "customer") return "/c";
-  return "/"; // dispatcher and local_admin: the staff app
+  if (role === "local_admin") return "/admin";
+  return "/"; // dispatcher: the staff home
 }
 
 function under(pathname: string, prefix: string): boolean {
