@@ -3,7 +3,6 @@ import Link from "next/link";
 // The Accounts & permissions tools, one click apart. Shown above every /admin
 // page, so the Local Admin can move between them from anywhere in the module.
 const TOOLS = [
-  { href: "/admin", label: "Overview" },
   { href: "/admin/accounts", label: "Accounts" },
   { href: "/admin/presets", label: "Presets" },
   { href: "/admin/zones", label: "Zones" },
