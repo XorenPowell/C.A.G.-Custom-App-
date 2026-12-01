@@ -37,8 +37,9 @@ export default function AppNav({
 }) {
   const pathname = usePathname();
   const visible = ITEMS.filter((i) => i.module === null || modules.includes(i.module));
+  // The Local Admin's Home is the admin home (/admin), not the dispatcher's.
   const items = isLocalAdmin
-    ? [...visible, { href: "/admin", label: "Accounts & permissions", module: null }]
+    ? visible.map((i) => (i.href === "/" ? { ...i, href: "/admin" } : i))
     : visible;
 
   // Longest matching prefix wins, so /partnerships/<id> lights Partnerships

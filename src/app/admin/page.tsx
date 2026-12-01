@@ -41,7 +41,7 @@ export default async function AdminHubPage() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 pt-5">
-      <h1 className="font-heading text-2xl font-bold md:text-3xl">Admin home</h1>
+      <h1 className="font-heading text-2xl font-bold md:text-3xl">Home</h1>
       <p className="muted mt-1 text-sm">Highest-level settings for the business.</p>
 
       <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
