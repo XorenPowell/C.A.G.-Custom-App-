@@ -297,7 +297,6 @@
     try {
       const res = await fetch(API, {
         method: "POST",
-        credentials: "include",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ answers })
       });
@@ -321,7 +320,7 @@
 
   (async () => {
     try {
-      const res = await fetch(API, { credentials: "include" });
+      const res = await fetch(API);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       FORM = await res.json();
       steps = FORM.questions.map(build);

@@ -1,31 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { submitRequest } from "@/app/request/actions";
+import { geocodeAddress } from "@/lib/geocode";
 import { parseRequestForm, REQUIRED_IDS } from "@/lib/request-form";
 
 // The job questionnaire's API, used by the Wix block (wix/request-form.html).
 // GET returns the questions the Local Admin set. POST saves a finished form.
-// Only the Wix site may call it from a browser.
+//
+// Anyone may call it. Requests made here are anonymous: no cookie is read or
+// set, so a Wix page (which runs on its own domain) can use it. Accounts are
+// linked to these requests later by phone number or email, not by a device.
 
-const ALLOWED_ORIGINS = ["https://callaguychicago.com", "https://www.callaguychicago.com"];
-
-function corsHeaders(origin: string | null): Record<string, string> {
-  const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+function corsHeaders(): Record<string, string> {
   return {
-    "Access-Control-Allow-Origin": allow,
-    "Access-Control-Allow-Credentials": "true",
+    "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Accept",
-    Vary: "Origin",
   };
 }
 
-export async function OPTIONS(req: NextRequest) {
-  return new NextResponse(null, { status: 204, headers: corsHeaders(req.headers.get("origin")) });
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: corsHeaders() });
 }
 
-export async function GET(req: NextRequest) {
-  const headers = corsHeaders(req.headers.get("origin"));
+export async function GET() {
+  const headers = corsHeaders();
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_request_form");
   if (error) {
@@ -46,7 +44,7 @@ const chicagoToday = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
 
 export async function POST(req: NextRequest) {
-  const headers = corsHeaders(req.headers.get("origin"));
+  const headers = corsHeaders();
   const fail = (message: string, status = 400) =>
     NextResponse.json({ error: message }, { status, headers });
 
@@ -121,26 +119,36 @@ export async function POST(req: NextRequest) {
     answers["Call time"] = `${call.date} ${call.time}`;
   }
 
-  const result = await submitRequest({
-    name,
-    phone,
-    email: "",
-    serviceCategoryId: serviceId,
-    answers,
-    stops,
-    date: days[0].date,
-    window: "Specific",
-    time: days[0].from,
-    parking: "",
-    access: "",
-    rules: "",
-    gate: "",
-    description: job,
-    onsiteSame: true,
-    onsiteName: "",
-    onsitePhone: "",
+  // Geocode the first address only: it decides the zone. Null is fine, and the
+  // request then waits for the Local Admin.
+  const point = await geocodeAddress(stops[0]);
+
+  // No device token: the database needs one for a guest, so each anonymous
+  // request gets its own random token that nothing else holds.
+  const { data, error } = await supabase.rpc("submit_request", {
+    p_name: name,
+    p_phone: phone,
+    p_email: "",
+    p_service_category_id: serviceId,
+    p_answers: answers,
+    p_stops: stops,
+    p_date: days[0].date,
+    p_window: "Specific",
+    p_time: days[0].from,
+    p_parking: "",
+    p_access: "",
+    p_rules: "",
+    p_flags: {},
+    p_description: job,
+    p_onsite_same: true,
+    p_onsite_name: "",
+    p_onsite_phone: "",
+    p_guest_token: crypto.randomUUID(),
+    p_lat: point ? point.latitude : null,
+    p_lng: point ? point.longitude : null,
   });
 
-  if (result.error) return fail(`That didn't go through: ${result.error}`, 500);
-  return NextResponse.json({ ok: true, jobNumber: result.jobNumber ?? null }, { headers });
+  if (error) return fail(`That didn't go through: ${error.message}`, 500);
+  const jobNumber = (data as { job_number?: string } | null)?.job_number ?? null;
+  return NextResponse.json({ ok: true, jobNumber }, { headers });
 }
