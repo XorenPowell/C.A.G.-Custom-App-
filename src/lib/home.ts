@@ -54,6 +54,51 @@ export async function getBookedToday(): Promise<BookedTodayTicket[]> {
   }));
 }
 
+export type NewRequestTicket = {
+  id: string;
+  job_id: string;
+  customer_name: string | null;
+  customer_phone: string | null;
+  service_category_id: string | null;
+  address: string | null;
+  /** When the request came in, as an ISO instant. */
+  received_at: string;
+};
+
+/**
+ * Requests that came in and are waiting for a quote (status Inquiry). RLS
+ * already limits this to the signed-in dispatcher's book, and the Local Admin
+ * sees all of them, including unassigned ones.
+ */
+export async function getNewRequests(): Promise<NewRequestTicket[]> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("id, job_id, customer_name, customer_phone, service_category_id, addresses, created_at")
+    .eq("status", "Inquiry")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+
+  return ((data ?? []) as {
+    id: string;
+    job_id: string;
+    customer_name: string | null;
+    customer_phone: string | null;
+    service_category_id: string | null;
+    addresses: string[];
+    created_at: string;
+  }[]).map((r) => ({
+    id: r.id,
+    job_id: r.job_id,
+    customer_name: r.customer_name,
+    customer_phone: r.customer_phone,
+    service_category_id: r.service_category_id,
+    address: r.addresses?.[0] ?? null,
+    received_at: r.created_at,
+  }));
+}
+
 /* =====================================================================
  * Work queue
  *

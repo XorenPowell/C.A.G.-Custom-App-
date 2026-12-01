@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { getDashboard } from "@/lib/dashboard";
-import { getBookedToday, getWorkQueue } from "@/lib/home";
+import { getBookedToday, getNewRequests, getWorkQueue } from "@/lib/home";
 import WorkQueue from "@/components/WorkQueue";
 import QueueDate from "@/components/QueueDate";
 import type { QueueItem } from "@/lib/home";
 import { getLists, getSettings, lookup, nameMap } from "@/lib/data";
 import { getUser } from "@/lib/supabase/server";
-import { payPeriodRange, todayISO } from "@/lib/dates";
+import { chicagoTimeLabel, payPeriodRange, todayISO } from "@/lib/dates";
 import { money, timeDisplay } from "@/lib/format";
 
 
@@ -51,7 +51,11 @@ export default async function HomePage({
   const [lists, settings, user] = await Promise.all([getLists(), getSettings(), getUser()]);
   const names = nameMap(lists);
 
-  const [bookedToday, queue] = await Promise.all([getBookedToday(), getWorkQueue(sp.due)]);
+  const [bookedToday, queue, newRequests] = await Promise.all([
+    getBookedToday(),
+    getWorkQueue(sp.due),
+    getNewRequests(),
+  ]);
 
   // Next payout survives the cull because it is a fixed weekly cycle, not a
   // range the Reports screen can show without being reconfigured each time.
@@ -87,8 +91,44 @@ export default async function HomePage({
         </p>
       </section>
 
-      {/* ---------- booked today: full-bleed, always today, ignores the range above ---------- */}
-      <section className="mx-auto mt-4 max-w-6xl px-4">
+      {/* ---------- new requests and booked today, side by side on desktop ---------- */}
+      <section className="mx-auto mt-4 grid max-w-6xl gap-4 px-4 md:grid-cols-2">
+        <div className="card card-pad">
+          <div className="mb-3 flex items-center gap-2">
+            <h2 className="font-heading flex-1 text-sm font-semibold uppercase tracking-wide">
+              New requests
+            </h2>
+            <span className="badge border-[var(--pill-border)] bg-[var(--pill-bg)] text-[var(--text)]">
+              {newRequests.length}
+            </span>
+          </div>
+
+          {newRequests.length === 0 ? (
+            <p className="muted text-sm">No new requests.</p>
+          ) : (
+            <ul className="divide-y divide-[var(--border)]">
+              {newRequests.map((r) => (
+                <li key={r.id}>
+                  <Link href={`/jobs/${r.id}`} className="flex flex-col gap-0.5 py-2.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="font-heading font-semibold">
+                        {r.customer_name || r.job_id}
+                      </span>
+                      <span className="shrink-0 text-xs text-[var(--text-faint)]">
+                        {chicagoTimeLabel(r.received_at)}
+                      </span>
+                    </div>
+                    <div className="truncate text-sm text-[var(--text-muted)]">
+                      {lookup(names, r.service_category_id)} · {r.address || "No address"}
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* booked today: always today, ignores the range above */}
         <div className="card card-pad">
           <div className="mb-3 flex items-center gap-2">
             <span className="relative flex size-2.5">
