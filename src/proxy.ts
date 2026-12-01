@@ -46,7 +46,11 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   // /request is the guest request form: open to anyone, signed in or not.
   const isPublic =
-    path === "/login" || path === "/api/version" || path === "/request" || path.startsWith("/request/");
+    path === "/login" ||
+    path === "/api/version" ||
+    path === "/api/request-form" ||
+    path === "/request" ||
+    path.startsWith("/request/");
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
