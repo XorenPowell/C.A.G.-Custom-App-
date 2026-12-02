@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { getDashboard } from "@/lib/dashboard";
-import { getBookedToday, getDispatchBookOptions, getNewRequests, getWorkQueue } from "@/lib/home";
+import { getBookedToday, getNewRequests, getWorkQueue } from "@/lib/home";
 import { getMyProfile } from "@/lib/profile";
-import AssignInquiry from "@/components/AssignInquiry";
+import { redirect } from "next/navigation";
 import WorkQueue from "@/components/WorkQueue";
 import QueueDate from "@/components/QueueDate";
 import type { QueueItem } from "@/lib/home";
@@ -53,15 +53,14 @@ export default async function HomePage({
   const [lists, settings, user] = await Promise.all([getLists(), getSettings(), getUser()]);
   const names = nameMap(lists);
 
+  // The Local Admin's home is the admin home (/admin). This page is the dispatcher's.
   const myProfile = await getMyProfile();
-  const isAdmin = myProfile?.role === "local_admin";
+  if (myProfile?.role === "local_admin") redirect("/admin");
 
-  const [bookedToday, queue, newRequests, dispatchBooks] = await Promise.all([
+  const [bookedToday, queue, newRequests] = await Promise.all([
     getBookedToday(),
     getWorkQueue(sp.due),
-    // The Local Admin sees only requests no zone picked up; dispatchers see their own.
-    getNewRequests({ unassignedOnly: isAdmin }),
-    isAdmin ? getDispatchBookOptions() : Promise.resolve([]),
+    getNewRequests(),
   ]);
 
   // Next payout survives the cull because it is a fixed weekly cycle, not a
@@ -103,7 +102,7 @@ export default async function HomePage({
         <div className="card card-pad">
           <div className="mb-3 flex items-center gap-2">
             <h2 className="font-heading flex-1 text-sm font-semibold uppercase tracking-wide">
-              {isAdmin ? "Unassigned inquiries" : "New requests"}
+              New requests
             </h2>
             <span className="badge border-[var(--pill-border)] bg-[var(--pill-bg)] text-[var(--text)]">
               {newRequests.length}
@@ -135,17 +134,9 @@ export default async function HomePage({
                 );
                 return (
                   <li key={r.id} className="py-2.5">
-                    {isAdmin ? (
-                      // The Local Admin does not work jobs: no link, just the assign control.
-                      <div className="flex flex-col gap-0.5">
-                        {summary}
-                        <AssignInquiry jobId={r.id} books={dispatchBooks} />
-                      </div>
-                    ) : (
-                      <Link href={`/jobs/${r.id}`} className="flex flex-col gap-0.5">
-                        {summary}
-                      </Link>
-                    )}
+                    <Link href={`/jobs/${r.id}`} className="flex flex-col gap-0.5">
+                      {summary}
+                    </Link>
                   </li>
                 );
               })}

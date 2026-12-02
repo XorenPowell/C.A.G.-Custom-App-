@@ -128,8 +128,11 @@ function NewAccountCard() {
   const [state, formAction, pending] = useActionState(createAccount, initial);
 
   return (
-    <section className="card">
-      <div className="section-title">New account</div>
+    <details className="card group">
+      <summary className="section-title flex cursor-pointer list-none items-center justify-between gap-2">
+        <span>New account</span>
+        <span aria-hidden="true" className="text-[var(--text-faint)] group-open:rotate-180">▾</span>
+      </summary>
       <form action={formAction} className="card-pad">
         <div className="field">
           <label className="label" htmlFor="acc-email">
@@ -185,7 +188,7 @@ function NewAccountCard() {
           Create account
         </button>
       </form>
-    </section>
+    </details>
   );
 }
 

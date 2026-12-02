@@ -2,16 +2,43 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getMyProfile } from "@/lib/profile";
 import { signOut } from "@/app/actions/auth";
+import { getLists } from "@/lib/data";
+import { lookup, nameMap } from "@/lib/lists";
+import { getDispatchBookOptions, getNewRequests } from "@/lib/home";
+import UnassignedInquiries from "@/components/UnassignedInquiries";
 
+// The Local Admin's home. Unassigned website requests first, then the settings.
 export default async function AdminHubPage() {
   const profile = await getMyProfile();
   if (!profile) redirect("/login");
   if (profile.role !== "local_admin") redirect("/");
 
+  const [lists, requests, books] = await Promise.all([
+    getLists(),
+    getNewRequests({ unassignedOnly: true }),
+    getDispatchBookOptions(),
+  ]);
+  const names = nameMap(lists);
+
   return (
     <section className="mx-auto max-w-6xl px-4 pt-5">
       <h1 className="font-heading text-2xl font-bold md:text-3xl">Home</h1>
       <p className="muted mt-1 text-sm">Highest-level settings for the business.</p>
+
+      <div className="mt-4">
+        <UnassignedInquiries
+          books={books}
+          rows={requests.map((r) => ({
+            id: r.id,
+            job_id: r.job_id,
+            customer_name: r.customer_name,
+            description: r.description,
+            address: r.address,
+            service: lookup(names, r.service_category_id),
+            received_at: r.received_at,
+          }))}
+        />
+      </div>
 
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <Link href="/admin/accounts" className="card card-pad block">
@@ -28,7 +55,7 @@ export default async function AdminHubPage() {
         </Link>
         <Link href="/admin/zones" className="card card-pad block">
           <div className="font-heading text-base font-bold">Zones</div>
-          <p className="muted mt-1 text-sm">Draw each dispatcher's area on the map.</p>
+          <p className="muted mt-1 text-sm">Draw each dispatcher&apos;s area on the map.</p>
         </Link>
       </div>
 
