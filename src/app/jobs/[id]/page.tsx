@@ -24,6 +24,8 @@ import JobPhotoUpload from "@/components/JobPhotoUpload";
 import StartReview from "@/components/StartReview";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import { getJobStatuses, getStatusMoves } from "@/lib/job-statuses";
+import CrewAssign, { type CrewOffer } from "@/components/CrewAssign";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function JobDetailPage({
   params,
@@ -56,6 +58,7 @@ export default async function JobDetailPage({
   // problem to flag in red.
   const jobOpen = isJobOpen(job.status);
   const assigned = job.job_workers
+    .filter((w) => !w.released_at)
     .map((w) => {
       const e = entities.find((entity) => entity.id === w.entity_id);
       if (!e) return null;
@@ -85,7 +88,23 @@ export default async function JobDetailPage({
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
-  const [statusRows, statusMoves] = await Promise.all([getJobStatuses(), getStatusMoves()]);
+  const supabase = await createClient();
+  const [statusRows, statusMoves, poolRes, offersRes] = await Promise.all([
+    getJobStatuses(),
+    getStatusMoves(),
+    supabase.from("job_pool").select("entity_id, position").eq("job_id", id).order("position"),
+    supabase
+      .from("job_offers")
+      .select("id, entity_id, position, outcome, offered_at, expires_at, created_at")
+      .eq("job_id", id)
+      .order("position"),
+  ]);
+  const crewLoadError = poolRes.error ?? offersRes.error;
+  // Only the latest run of offers: one run is inserted at once, so it shares created_at.
+  const allOffers = (offersRes.data ?? []) as (CrewOffer & { created_at: string })[];
+  const latestRun = allOffers.reduce((m, o) => (o.created_at > m ? o.created_at : m), "");
+  const offers = allOffers.filter((o) => o.created_at === latestRun);
+  const seatsTaken = job.job_workers.filter((w) => !w.released_at).length;
   const currentIsClosed = statusRows.find((r) => r.code === job.status)?.is_closed ?? false;
   const labelFor = Object.fromEntries(statusRows.map((r) => [r.code, r.staff_label]));
 
@@ -126,6 +145,27 @@ export default async function JobDetailPage({
           moves={statusMoves}
           labelFor={labelFor}
         />
+
+        <Section collapsible title={`Assign crew (${seatsTaken} of ${job.seats_needed})`}>
+          {crewLoadError ? (
+            <p role="alert" className="text-sm text-[var(--color-danger)]">
+              Could not load the offers: {crewLoadError.message}
+            </p>
+          ) : (
+            <CrewAssign
+              jobId={job.id}
+              status={job.status}
+              seatsNeeded={job.seats_needed}
+              seatsTaken={seatsTaken}
+              queuedAt={job.queued_at}
+              pool={(poolRes.data ?? []).map((p) => p.entity_id as string)}
+              offers={offers}
+              workers={entities
+                .filter((e) => e.status === "Active")
+                .map((e) => ({ id: e.id, name: e.entity_name }))}
+            />
+          )}
+        </Section>
 
         {/* Jobs leak the same way partnerships do: a deposit paid, then two
             weeks of silence before the work starts. Same card, same rules. */}

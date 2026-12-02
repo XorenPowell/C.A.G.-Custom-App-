@@ -17,9 +17,9 @@ import {
   TextInput,
 } from "@/components/Form";
 import { saveJob, type JobPayload } from "@/app/actions/jobs";
+import { assignWorker, removeWorker } from "@/app/actions/crew";
 import { optionsFor, type Lists } from "@/lib/lists";
 import { calculatedWorkerPay, effectiveWorkerPay, jobTotals, netWorkerPay } from "@/lib/calc";
-import { rateFor } from "@/lib/entity-filters";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
 import {
   CUSTOMER_TYPES,
@@ -27,6 +27,7 @@ import {
   type EntityFull,
   type JobFull,
   type JobStatus,
+  type JobWorker,
   type Settings,
 } from "@/lib/types";
 
@@ -36,6 +37,8 @@ type WindowState = { date: string; start_time: string; end_time: string };
 
 type WorkerState = {
   key: string;
+  /** The seat's row id. */
+  id: string;
   entity_id: string | null;
   entity_name: string;
   regular_hours: string;
@@ -52,6 +55,31 @@ type WorkerState = {
 };
 
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+
+function toWorkerState(w: JobWorker, entities: EntityFull[]): WorkerState {
+  return {
+    key: w.id,
+    id: w.id,
+    entity_id: w.entity_id,
+    entity_name: w.entity_id
+      ? (entities.find((e) => e.id === w.entity_id)?.entity_name ?? "Removed entity")
+      : "Unassigned",
+    regular_hours: str(w.regular_hours),
+    regular_rate: str(w.regular_rate),
+    travel_hours: str(w.travel_hours),
+    travel_rate: str(w.travel_rate),
+    other_hours: str(w.other_hours),
+    other_rate: str(w.other_rate),
+    total_pay_override: str(w.total_pay_override),
+    pay_type: w.pay_type ?? "hourly",
+    flat_pay: str(w.flat_pay),
+    is_leader: w.is_leader,
+    fees: (w.job_worker_fees ?? [])
+      .slice()
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((f) => ({ description: f.description ?? "", amount: str(f.amount) })),
+  };
+}
 
 /** Collapsed-summary text for an arrival window's <summary>, e.g. "Thu, Sep 24, 6:00 AM – 8:00 AM". */
 function windowSummary(w: WindowState): string {
@@ -162,28 +190,12 @@ export default function JobForm({
     setStatusMsg(null);
   }
 
+  // Seats still on the job, in order. A seat given back (released) is not shown.
   const [workers, setWorkers] = useState<WorkerState[]>(
-    (job?.job_workers ?? []).map((w, i) => ({
-      key: `w${i}`,
-      entity_id: w.entity_id,
-      entity_name: w.entity_id
-        ? (entities.find((e) => e.id === w.entity_id)?.entity_name ?? "Removed entity")
-        : "Unassigned",
-      regular_hours: str(w.regular_hours),
-      regular_rate: str(w.regular_rate),
-      travel_hours: str(w.travel_hours),
-      travel_rate: str(w.travel_rate),
-      other_hours: str(w.other_hours),
-      other_rate: str(w.other_rate),
-      total_pay_override: str(w.total_pay_override),
-      pay_type: w.pay_type ?? "hourly",
-      flat_pay: str(w.flat_pay),
-      is_leader: w.is_leader,
-      fees: (w.job_worker_fees ?? []).map((f) => ({
-        description: f.description ?? "",
-        amount: str(f.amount),
-      })),
-    })),
+    (job?.job_workers ?? [])
+      .filter((w) => !w.released_at)
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((w) => toWorkerState(w, entities)),
   );
 
   const [otherCosts, setOtherCosts] = useState<FeeState[]>(
@@ -226,33 +238,37 @@ export default function JobForm({
    * written back to the profile.
    */
   function addWorker(entity: EntityFull) {
-    const rate = rateFor(entity, form.service_category_id || null);
-    const quotedFlat = form.quote_type === "fixed" && form.quote_fixed_total.trim() !== "";
-    const quotedHourly = form.quote_type === "estimate" && form.quote_hourly_rate.trim() !== "";
-    setWorkers((prev) => [
-      ...prev,
-      {
-        key: `w${Date.now()}${prev.length}`,
-        entity_id: entity.id,
-        entity_name: entity.entity_name,
-        regular_hours: quotedHourly ? form.quote_est_hours || form.quote_min_hours : "",
-        regular_rate: quotedHourly ? form.quote_hourly_rate : str(rate?.regular_rate ?? ""),
-        travel_hours: "",
-        travel_rate: str(rate?.travel_rate ?? ""),
-        other_hours: "", // per-job catch-all, always blank on autofill
-        other_rate: str(rate?.other_rate ?? ""),
-        total_pay_override: "",
-        pay_type: quotedFlat ? "flat" : "hourly",
-        flat_pay: quotedFlat ? form.quote_fixed_total : "",
-        is_leader: false,
-        fees: entity.entity_fees.map((f) => ({
-          description: f.fee_name ?? f.description ?? "",
-          amount: str(f.amount),
-        })),
-      },
-    ]);
+    if (!job) return;
     setPickerOpen(false);
-    setStatusMsg(null);
+    start(async () => {
+      setError(null);
+      setStatusMsg(null);
+      const res = await assignWorker(job.id, entity.id);
+      if (res.error || !res.seat) {
+        setError(res.error ?? "Could not add the worker.");
+        return;
+      }
+      const seat = res.seat;
+      setWorkers((prev) => [...prev, toWorkerState(seat, entities)]);
+      router.refresh();
+    });
+  }
+
+  /** Takes the worker off the job straight away (not on Save). */
+  function removeWorkerRow(index: number) {
+    if (!job) return;
+    const w = workers[index];
+    start(async () => {
+      setError(null);
+      setStatusMsg(null);
+      const res = await removeWorker(job.id, w.id);
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      setWorkers((prev) => prev.filter((x) => x.id !== w.id));
+      router.refresh();
+    });
   }
 
   function patchWorker(index: number, next: Partial<WorkerState>) {
@@ -344,6 +360,7 @@ export default function JobForm({
         quote_min_hours: form.quote_min_hours || null,
         quote_est_hours: form.quote_est_hours || null,
         workers: workers.map((w) => ({
+          id: w.id,
           entity_id: w.entity_id,
           regular_hours: w.regular_hours,
           regular_rate: w.regular_rate,
@@ -649,6 +666,8 @@ export default function JobForm({
           <button
             type="button"
             className="btn btn-sm btn-primary"
+            disabled={!job || pending}
+            title={job ? undefined : "Save the job first"}
             onClick={() => setPickerOpen(true)}
           >
             + Add worker
@@ -731,7 +750,8 @@ export default function JobForm({
                 <button
                   type="button"
                   className="btn btn-sm btn-danger"
-                  onClick={() => setWorkers((prev) => prev.filter((_, j) => j !== i))}
+                  disabled={pending}
+                  onClick={() => removeWorkerRow(i)}
                 >
                   Remove
                 </button>

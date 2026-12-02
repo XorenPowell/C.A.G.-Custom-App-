@@ -329,6 +329,8 @@ export type Job = {
   quote_hourly_rate: number | null;
   quote_min_hours: number | null;
   quote_est_hours: number | null;
+  /** Set while the job is on the open board (Quote accepted, seats open). */
+  queued_at: string | null;
   /** Trigger-maintained: stamped the moment status becomes Completed, cleared if it moves back out. */
   completed_at: string | null;
   created_at: string;
@@ -356,6 +358,10 @@ export type JobWorker = {
   /** hourly = hours × rate; flat = flat_pay. Fees are added either way. */
   pay_type: "hourly" | "flat";
   flat_pay: number | null;
+  /** Set when the seat was given back or the worker taken off after the job started. Not on the crew. */
+  released_at: string | null;
+  /** How the seat was filled: offer, queue (open board), manual (hand pick) or vendor. */
+  assigned_via: "offer" | "queue" | "manual" | "vendor" | null;
   /** Whose phone/name a template uses for {{poc_name}}/{{poc_phone}} when no specific recipient is targeted. */
   is_leader: boolean;
   sort_order: number;

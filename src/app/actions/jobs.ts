@@ -13,6 +13,8 @@ import {
 import type { CustomerType } from "@/lib/types";
 
 export type JobWorkerPayload = {
+  /** The seat's row. Seats are added and removed through assign_worker / remove_worker, never here. */
+  id: string;
   entity_id: string | null;
   regular_hours: number | string;
   regular_rate: number | string;
@@ -130,16 +132,13 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
     jobId = data.id as string;
   }
 
-  // Workers are rewritten wholesale; their fees cascade with them.
-  const del = await supabase.from("job_workers").delete().eq("job_id", jobId);
-  if (del.error) return fail(del.error.message);
-
+  // Each seat's pay and leader flag are updated in place. Who is on the job
+  // changes only through assign_worker / remove_worker (migration 067), so a
+  // save never deletes a seat and its slides.
   for (const [index, w] of payload.workers.entries()) {
     const { data, error } = await supabase
       .from("job_workers")
-      .insert({
-        job_id: jobId,
-        entity_id: w.entity_id || null,
+      .update({
         regular_hours: toNum(w.regular_hours),
         regular_rate: toNum(w.regular_rate),
         travel_hours: toNum(w.travel_hours),
@@ -152,10 +151,15 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
         is_leader: w.is_leader,
         sort_order: index,
       })
+      .eq("id", w.id)
+      .eq("job_id", jobId)
       .select("id")
       .single();
 
     if (error) return fail(error.message);
+
+    const delFees = await supabase.from("job_worker_fees").delete().eq("job_worker_id", data.id);
+    if (delFees.error) return fail(delFees.error.message);
 
     const fees = w.fees.filter((f) => orNull(f.description) || toNum(f.amount) !== 0);
     if (fees.length) {
