@@ -52,6 +52,12 @@ export default function LoginForm({ next }: { next: string }) {
       <button type="submit" className="btn btn-primary w-full" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </button>
+
+      <p className="muted mt-4 text-sm">
+        <a className="link" href="/login">
+          Customer: sign in with phone number
+        </a>
+      </p>
     </form>
   );
 }
