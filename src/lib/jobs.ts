@@ -50,6 +50,7 @@ export type JobFilters = {
   zone?: string;
   entity?: string;
   partnership?: string;
+  archived?: string;
   sort?: string;
   dir?: string;
   page?: string;
@@ -131,6 +132,8 @@ export async function getJobList(f: JobFilters): Promise<JobListResult> {
   // every inquiry and quote behind a dropdown, which made the list look
   // like it had lost them.
   if (f.status) query = query.eq("status", f.status);
+  // Archived jobs are hidden unless the box is ticked.
+  if (f.archived !== "1") query = query.neq("status", "Archived");
   if (f.category) query = query.eq("service_category_id", f.category);
   if (f.source) query = query.eq("inquiry_source_id", f.source);
   if (f.zone) query = query.eq("zone_id", f.zone);

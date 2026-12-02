@@ -29,7 +29,10 @@ export default function JobStatusActions({
   const [reason, setReason] = useState("");
 
   const available = moves.filter(
-    (m) => m.from_status === currentStatus || (m.from_status === "*" && !currentIsClosed),
+    (m) =>
+      m.from_status === currentStatus ||
+      m.from_status === "@" ||
+      (m.from_status === "*" && !currentIsClosed),
   );
 
   function run(actionKey: string, needsReason: boolean) {

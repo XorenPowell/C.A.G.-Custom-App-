@@ -1,6 +1,6 @@
 import Link from "next/link";
 import TopBar from "@/components/TopBar";
-import FilterBar, { FilterSelect, FilterText } from "@/components/FilterBar";
+import FilterBar, { FilterCheckbox, FilterSelect, FilterText } from "@/components/FilterBar";
 import { getJobList, SORT_FIELDS } from "@/lib/jobs";
 import { getEntitiesFull } from "@/lib/entities";
 import { getPartnerships } from "@/lib/partnerships";
@@ -139,6 +139,7 @@ export default async function JobsPage({
             value={sp.partnership ?? ""}
             options={partnerships.map((p) => ({ id: p.id, name: p.business_name }))}
           />
+          <FilterCheckbox name="archived" label="Show archived" checked={sp.archived === "1"} />
           <FilterSelect
             name="sort"
             label="Sort by"

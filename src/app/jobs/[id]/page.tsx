@@ -7,6 +7,7 @@ import ActivityTrail from "@/components/ActivityTrail";
 import LogContact from "@/components/LogContact";
 import NextActionCard from "@/components/NextActionCard";
 import DeleteJobButton from "./DeleteJobButton";
+import { getMyProfile } from "@/lib/profile";
 import { getJob, getJobFinancialsOne } from "@/lib/jobs";
 import { getJobActivity } from "@/lib/activity";
 import { getScheduledForJob } from "@/lib/scheduled";
@@ -27,6 +28,8 @@ export default async function JobDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const me = await getMyProfile();
+  const isLocalAdmin = me?.role === "local_admin";
   const [job, lists, entities, partnerships, settings, templates, financials, activity] =
     await Promise.all([
       getJob(id),
@@ -210,7 +213,7 @@ export default async function JobDetailPage({
           partnershipReferralId={partnershipReferralId(lists)}
         />
 
-        <DeleteJobButton id={job.id} jobId={job.job_id} />
+        {isLocalAdmin && <DeleteJobButton id={job.id} jobId={job.job_id} />}
       </main>
     </>
   );

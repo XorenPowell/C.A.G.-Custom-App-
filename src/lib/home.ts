@@ -213,7 +213,8 @@ export async function getWorkQueue(asOf?: string): Promise<WorkQueue> {
       .select("id, business_name, follow_up_at, follow_up_note, follow_up_kind, last_contact, status_id"),
     supabase
       .from("jobs")
-      .select("id, job_id, customer_name, customer_phone, status, follow_up_at, follow_up_note, follow_up_kind"),
+      .select("id, job_id, customer_name, customer_phone, status, follow_up_at, follow_up_note, follow_up_kind")
+      .neq("status", "Archived"),
     supabase
       .from("campaign_placements")
       .select("id, partnership_id, location, cards_left, placed_on, last_restock_on, restock_interval_days, partnerships(business_name)")
