@@ -1,50 +1,98 @@
-import { redirect } from "next/navigation";
-import { getMyProfile } from "@/lib/profile";
-import { homeFor } from "@/lib/roles";
-import { signOut } from "@/app/actions/auth";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { dateLongDisplayNoYear, instantDisplay, timeDisplay } from "@/lib/format";
+import TakePass from "./TakePass";
+import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "./worker-jobs";
 
+function JobCard({ j, action }: { j: WorkerJobRow; action?: React.ReactNode }) {
+  const pay = payLine(j);
+  return (
+    <li className="card card-pad">
+      <Link href={`/w/jobs/${j.job_id}`} className="block">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="font-heading font-semibold">{j.title || j.service || j.job_number}</span>
+          <span className="shrink-0 text-xs text-[var(--text-faint)]">{j.job_number}</span>
+        </div>
+        <div className="mt-1 text-sm">
+          {j.worker_status}
+          {j.zone ? ` · ${j.zone}` : ""}
+          {` · ${j.seats_taken} of ${j.seats_needed} seats`}
+        </div>
+        {j.job_date && (
+          <div className="muted text-sm">
+            {dateLongDisplayNoYear(j.job_date)}
+            {j.arrival_time ? ` · ${timeDisplay(j.arrival_time)}` : ""}
+          </div>
+        )}
+        {pay && <div className="mono text-sm">{pay}</div>}
+        {j.offer_outcome === "offered" && !j.on_crew && j.expires_at && (
+          <div className="muted text-xs">Offer open until {instantDisplay(j.expires_at)}</div>
+        )}
+      </Link>
+      {action}
+    </li>
+  );
+}
+
+// The worker's home: offers to me, the open board, and the jobs I am on.
 export default async function WorkerHomePage() {
-  const profile = await getMyProfile();
-  if (!profile) redirect("/login");
-  if (profile.role !== "worker") redirect(homeFor(profile.role));
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("v_worker_jobs")
+    .select(WORKER_LIST_COLUMNS)
+    .order("job_date", { ascending: true, nullsFirst: false });
+
+  if (error) {
+    return (
+      <p role="alert" className="card card-pad text-sm text-[var(--color-danger)]">
+        Could not load your jobs: {error.message}
+      </p>
+    );
+  }
+
+  const rows = (data ?? []) as unknown as WorkerJobRow[];
+  const offers = rows.filter((j) => !j.on_crew && j.offer_outcome === "offered");
+  const board = rows.filter((j) => !j.on_crew && j.worker_status === "Open board");
+  const mine = rows.filter((j) => j.on_crew);
 
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        background: "#0e0f12",
-        color: "#f5f7fa",
-        fontSize: "16px",
-        padding: "16px",
-        boxSizing: "border-box",
-        overflowX: "hidden",
-      }}
-    >
-      <h1 style={{ fontSize: "24px", fontWeight: 700, margin: "0 0 4px" }}>Worker</h1>
-      <p style={{ color: "#99a1ad", margin: "0 0 16px" }}>
-        Signed in as {profile.full_name}
-      </p>
+    <div className="space-y-6">
+      {offers.length > 0 && (
+        <section>
+          <h2 className="font-heading mb-2 text-lg font-bold">Offers</h2>
+          <ul className="space-y-3">
+            {offers.map((j) => (
+              <JobCard key={j.job_id} j={j} action={<TakePass jobId={j.job_id} canPass />} />
+            ))}
+          </ul>
+        </section>
+      )}
 
+      <section>
+        <h2 className="font-heading mb-2 text-lg font-bold">Open board</h2>
+        {board.length === 0 ? (
+          <p className="muted text-sm">No open jobs.</p>
+        ) : (
+          <ul className="space-y-3">
+            {board.map((j) => (
+              <JobCard key={j.job_id} j={j} action={<TakePass jobId={j.job_id} canPass={false} />} />
+            ))}
+          </ul>
+        )}
+      </section>
 
-      <form action={signOut}>
-        <button
-          type="submit"
-          style={{
-            display: "block",
-            width: "100%",
-            height: "48px",
-            background: "#ccff00",
-            color: "#0e0f12",
-            border: "none",
-            borderRadius: "12px",
-            fontWeight: 600,
-            fontSize: "16px",
-            cursor: "pointer",
-          }}
-        >
-          Sign out
-        </button>
-      </form>
-    </main>
+      <section>
+        <h2 className="font-heading mb-2 text-lg font-bold">My jobs</h2>
+        {mine.length === 0 ? (
+          <p className="muted text-sm">You are not on any jobs.</p>
+        ) : (
+          <ul className="space-y-3">
+            {mine.map((j) => (
+              <JobCard key={j.job_id} j={j} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }

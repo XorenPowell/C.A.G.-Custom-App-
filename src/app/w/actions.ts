@@ -1,0 +1,135 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getMyProfile } from "@/lib/profile";
+
+// What a worker does on their phone. The database checks every step
+// (take_offer, pass_offer, give_back_job, the slide and photo rules) and moves
+// the job's status; these only pass the request on.
+
+export type WorkerResult = { error: string | null; message?: string };
+
+const MAX_BYTES = 10 * 1024 * 1024;
+const PHOTO_KINDS = ["before", "stop", "after", "damage", "other"] as const;
+const SLIDES = ["online", "arrive", "complete"] as const;
+
+async function workerOnly(): Promise<string | null> {
+  const me = await getMyProfile();
+  if (!me || me.status !== "active" || me.role !== "worker") return "Only workers can do this.";
+  return null;
+}
+
+function refresh(jobId: string) {
+  revalidatePath("/w");
+  revalidatePath(`/w/jobs/${jobId}`);
+}
+
+/** My seat on this job, or null when I am not on its crew. */
+async function mySeat(jobId: string): Promise<{ seat: string | null; error: string | null }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("v_worker_jobs")
+    .select("my_job_worker_id")
+    .eq("job_id", jobId)
+    .maybeSingle();
+  if (error) return { seat: null, error: error.message };
+  return { seat: (data?.my_job_worker_id as string | null) ?? null, error: null };
+}
+
+/** Take a seat: from my offer, or from the open board. */
+export async function takeJob(jobId: string): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("take_offer", { p_job: jobId });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  if (data === "already_gone") return { error: "This job is no longer open to you." };
+  return { error: null, message: "You're on this job." };
+}
+
+export async function passOffer(jobId: string): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("pass_offer", { p_job: jobId });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null };
+}
+
+export async function giveBackSeat(jobId: string, note: string): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("give_back_job", {
+    p_job: jobId,
+    p_note: note.trim() === "" ? null : note.trim(),
+  });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null };
+}
+
+/** On the way (online), Arrived (arrive) or Complete (complete). */
+export async function slide(jobId: string, kind: string): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  if (!(SLIDES as readonly string[]).includes(kind)) return { error: "Unknown step." };
+
+  const { seat, error: seatError } = await mySeat(jobId);
+  if (seatError) return { error: seatError };
+  if (!seat) return { error: "You are not on this job." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("job_slides").insert({
+    job_worker_id: seat,
+    kind,
+    occurred_at: new Date().toISOString(),
+  });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null };
+}
+
+/** Photos from my seat. The first Before photo moves an On the way job to Working. */
+export async function uploadMyPhotos(jobId: string, formData: FormData): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+
+  const kindRaw = String(formData.get("kind") ?? "other");
+  const kind = (PHOTO_KINDS as readonly string[]).includes(kindRaw) ? kindRaw : "other";
+  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length === 0) return { error: "Choose at least one photo." };
+  for (const f of files) {
+    if (!f.type.startsWith("image/")) return { error: `${f.name} is not an image.` };
+    if (f.size > MAX_BYTES) return { error: `${f.name} is larger than 10 MB.` };
+  }
+
+  const { seat, error: seatError } = await mySeat(jobId);
+  if (seatError) return { error: seatError };
+  if (!seat) return { error: "You are not on this job." };
+
+  const supabase = await createClient();
+  let added = 0;
+  for (const f of files) {
+    const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
+    const path = `${jobId}/${crypto.randomUUID()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage
+      .from("job-photos")
+      .upload(path, f, { contentType: f.type, upsert: false });
+    if (uploadError) return { error: `${f.name}: ${uploadError.message}` };
+
+    const { error: rowError } = await supabase.from("job_photos").insert({
+      job_id: jobId,
+      job_worker_id: seat,
+      kind,
+      storage_path: path,
+    });
+    if (rowError) return { error: `${f.name}: ${rowError.message}` };
+    added += 1;
+  }
+  refresh(jobId);
+  return { error: null, message: `Added ${added} photo${added === 1 ? "" : "s"}.` };
+}
