@@ -1,52 +1,29 @@
-import { redirect } from "next/navigation";
-import { getMyProfile } from "@/lib/profile";
-import { homeFor } from "@/lib/roles";
-import { signOut } from "@/app/actions/auth";
-import JobQuestionnaire from "./JobQuestionnaire";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import Questionnaire, { type QuestionnaireService } from "@/app/request/Questionnaire";
 
+// The customer's Home is the same request form as the website. The layout
+// already checks that the signed-in account is a customer.
 export default async function CustomerHomePage() {
-  const profile = await getMyProfile();
-  if (!profile) redirect("/login");
-  if (profile.role !== "customer") redirect(homeFor(profile.role));
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("list_items")
+    .select("id, name")
+    .eq("kind", "service_category")
+    .order("sort_order");
 
-  return (
-    <main
-      style={{
-        minHeight: "100vh",
-        background: "#0e0f12",
-        color: "#f5f7fa",
-        fontSize: "16px",
-        padding: "16px",
-        boxSizing: "border-box",
-        overflowX: "hidden",
-      }}
-    >
-      <h1 style={{ fontSize: "24px", fontWeight: 700, margin: "0 0 4px" }}>Customer</h1>
-      <p style={{ color: "#99a1ad", margin: "0 0 16px" }}>
-        Signed in as {profile.full_name}
-      </p>
+  if (error) {
+    return (
+      <div className="card card-pad border-[var(--color-danger)]">
+        <p role="alert" className="font-semibold text-[var(--color-danger)]">
+          Could not load the request form: {error.message}
+        </p>
+        <Link href="/c" className="btn btn-primary mt-4 min-h-12 w-full">
+          Try again
+        </Link>
+      </div>
+    );
+  }
 
-      <JobQuestionnaire />
-
-      <form action={signOut} style={{ marginTop: "24px" }}>
-        <button
-          type="submit"
-          style={{
-            display: "block",
-            width: "100%",
-            height: "48px",
-            background: "#ccff00",
-            color: "#0e0f12",
-            border: "none",
-            borderRadius: "12px",
-            fontWeight: 600,
-            fontSize: "16px",
-            cursor: "pointer",
-          }}
-        >
-          Sign out
-        </button>
-      </form>
-    </main>
-  );
+  return <Questionnaire services={(data ?? []) as QuestionnaireService[]} />;
 }
