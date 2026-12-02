@@ -28,11 +28,13 @@ export default function JobStatusActions({
   const [reasonFor, setReasonFor] = useState<string | null>(null);
   const [reason, setReason] = useState("");
 
+  // A move onto the status the job already has (Archive on an archived job) is not offered.
   const available = moves.filter(
     (m) =>
-      m.from_status === currentStatus ||
-      m.from_status === "@" ||
-      (m.from_status === "*" && !currentIsClosed),
+      m.to_status !== currentStatus &&
+      (m.from_status === currentStatus ||
+        m.from_status === "@" ||
+        (m.from_status === "*" && !currentIsClosed)),
   );
 
   function run(actionKey: string, needsReason: boolean) {

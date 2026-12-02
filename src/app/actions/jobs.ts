@@ -95,7 +95,6 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
       payload.estimated_duration_minutes === null
         ? null
         : toInt(payload.estimated_duration_minutes),
-    addresses: payload.addresses.map((a) => a.trim()).filter(Boolean),
     total_invoice_paid: toNum(payload.total_invoice_paid),
     pos_fee_percent: toNum(payload.pos_fee_percent),
     total_worker_payout_override: toNullableNum(payload.total_worker_payout_override),
@@ -130,6 +129,19 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
       .single();
     if (error) return fail(error.message);
     jobId = data.id as string;
+  }
+
+  // Stops: job_stops is the source of truth (the worker's stops read it); a
+  // trigger keeps jobs.addresses in step. Rewritten in order on each save.
+  // Slides and photos hold the stop's position, not a link, so they survive.
+  const delStops = await supabase.from("job_stops").delete().eq("job_id", jobId);
+  if (delStops.error) return fail(delStops.error.message);
+  const stops = payload.addresses.map((a) => a.trim()).filter(Boolean);
+  if (stops.length) {
+    const { error: stopError } = await supabase
+      .from("job_stops")
+      .insert(stops.map((address, position) => ({ job_id: jobId, position, address })));
+    if (stopError) return fail(stopError.message);
   }
 
   // Each seat's pay and leader flag are updated in place. Who is on the job

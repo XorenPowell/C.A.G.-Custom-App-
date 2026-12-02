@@ -18,6 +18,7 @@ export type WorkerJobRow = {
   expires_at: string | null;
   seats_needed: number;
   seats_taken: number;
+  stop_count: number;
   estimated_pay: number | null;
   quote_type: "fixed" | "estimate" | null;
   quote_hourly_rate: number | null;
@@ -28,7 +29,7 @@ export type WorkerJobRow = {
 
 export const WORKER_LIST_COLUMNS =
   "job_id, job_number, title, service, zone, status, worker_status, job_date, arrival_time, on_crew, " +
-  "my_job_worker_id, offer_outcome, expires_at, seats_needed, seats_taken, estimated_pay, quote_type, " +
+  "my_job_worker_id, offer_outcome, expires_at, seats_needed, seats_taken, stop_count, estimated_pay, quote_type, " +
   "quote_hourly_rate, quote_min_hours, quote_est_hours, transfer_fee_percent";
 
 /** What the worker is paid, after the transfer fee, and how. */

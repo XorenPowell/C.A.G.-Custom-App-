@@ -12,7 +12,7 @@ export type WorkerResult = { error: string | null; message?: string };
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const PHOTO_KINDS = ["before", "stop", "after", "damage", "other"] as const;
-const SLIDES = ["online", "arrive", "complete"] as const;
+const SLIDES = ["online", "arrive", "leave", "complete"] as const;
 
 async function workerOnly(): Promise<string | null> {
   const me = await getMyProfile();
@@ -72,8 +72,16 @@ export async function giveBackSeat(jobId: string, note: string): Promise<WorkerR
   return { error: null };
 }
 
-/** On the way (online), Arrived (arrive) or Complete (complete). */
-export async function slide(jobId: string, kind: string): Promise<WorkerResult> {
+/**
+ * On the way (online), Arrived (arrive), Left (leave) or Complete (complete).
+ * stopPosition is the stop (job_stops.position) for Arrived and Left on an
+ * hourly job with stops; null otherwise.
+ */
+export async function slide(
+  jobId: string,
+  kind: string,
+  stopPosition: number | null = null,
+): Promise<WorkerResult> {
   const denied = await workerOnly();
   if (denied) return { error: denied };
   if (!(SLIDES as readonly string[]).includes(kind)) return { error: "Unknown step." };
@@ -86,6 +94,7 @@ export async function slide(jobId: string, kind: string): Promise<WorkerResult> 
   const { error } = await supabase.from("job_slides").insert({
     job_worker_id: seat,
     kind,
+    stop_position: stopPosition,
     occurred_at: new Date().toISOString(),
   });
   if (error) return { error: error.message };
@@ -100,6 +109,9 @@ export async function uploadMyPhotos(jobId: string, formData: FormData): Promise
 
   const kindRaw = String(formData.get("kind") ?? "other");
   const kind = (PHOTO_KINDS as readonly string[]).includes(kindRaw) ? kindRaw : "other";
+  const stopRaw = String(formData.get("stop_position") ?? "");
+  const stopPosition = stopRaw === "" ? null : Number(stopRaw);
+  if (stopPosition !== null && !Number.isInteger(stopPosition)) return { error: "Unknown stop." };
   const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) return { error: "Choose at least one photo." };
   for (const f of files) {
@@ -125,6 +137,7 @@ export async function uploadMyPhotos(jobId: string, formData: FormData): Promise
       job_id: jobId,
       job_worker_id: seat,
       kind,
+      stop_position: stopPosition,
       storage_path: path,
     });
     if (rowError) return { error: `${f.name}: ${rowError.message}` };

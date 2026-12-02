@@ -12,32 +12,72 @@ const PHOTO_KINDS: [string, string][] = [
   ["other", "Other"],
 ];
 
+export type DoneSlide = { kind: string; stop_position: number | null };
+
+/** The next step for this worker: which button to show. */
+type Next =
+  | { kind: "online" }
+  | { kind: "arrive"; stop: number | null }
+  | { kind: "leave"; stop: number }
+  | { kind: "complete" }
+  | { kind: "done" };
+
 /**
- * The worker's buttons on a job they are crewing: On the way, Arrived,
- * photos, Complete, and Give back my seat before the job starts.
+ * Flat pay, or no stops: On the way → Arrived → Complete.
+ * Hourly with stops: On the way → Arrived at stop 1 → Left stop 1 → … →
+ * Arrived at the last stop → Complete.
+ */
+function nextStep(done: DoneSlide[], byStop: boolean, stopCount: number): Next {
+  const has = (kind: string, stop: number | null = null) =>
+    done.some((s) => s.kind === kind && (stop === null || s.stop_position === stop));
+  if (has("complete")) return { kind: "done" };
+  if (!has("online")) return { kind: "online" };
+  if (!byStop) return has("arrive") ? { kind: "complete" } : { kind: "arrive", stop: null };
+  for (let i = 0; i < stopCount; i++) {
+    if (!has("arrive", i)) return { kind: "arrive", stop: i };
+    if (i < stopCount - 1 && !has("leave", i)) return { kind: "leave", stop: i };
+  }
+  return { kind: "complete" };
+}
+
+/**
+ * The worker's buttons on a job they are crewing: the next step, photos
+ * (tagged to a stop on an hourly job with stops), and Give back my seat
+ * before the job starts.
  */
 export default function WorkerJobActions({
   jobId,
   status,
   done,
+  stops,
+  byStop,
 }: {
   jobId: string;
   status: string;
   /** Slides this worker has already pressed. */
-  done: string[];
+  done: DoneSlide[];
+  /** One label per stop, in order (index = job_stops.position). */
+  stops: string[];
+  /** Hourly with stops: Arrived and Left for each stop. */
+  byStop: boolean;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [photoKind, setPhotoKind] = useState(done.includes("arrive") ? "after" : "before");
   const [note, setNote] = useState("");
 
+  const next = nextStep(done, byStop, stops.length);
+  const arrivedAny = done.some((s) => s.kind === "arrive");
+  const [photoKind, setPhotoKind] = useState(arrivedAny ? "after" : "before");
+  // The stop the worker is at, or last left: the default tag for a photo.
+  const atStop = Math.max(0, ...done.filter((s) => s.kind === "arrive" && s.stop_position !== null).map((s) => s.stop_position as number));
+  const [photoStop, setPhotoStop] = useState(String(atStop));
+
   const started = ["On the way", "Working", "Pending balance", "Completed"].includes(status);
-  const canGoOnline = ["Booked", "On the way", "Working"].includes(status) && !done.includes("online");
-  const canArrive = done.includes("online") && !done.includes("arrive");
-  const canComplete = done.includes("arrive") && !done.includes("complete");
+  const canGoOnline = next.kind === "online" && ["Booked", "On the way", "Working"].includes(status);
+  const stopLabel = (i: number) => stops[i] ?? `Stop ${i + 1}`;
 
   function run(fn: () => Promise<{ error: string | null; message?: string }>) {
     start(async () => {
@@ -61,19 +101,24 @@ export default function WorkerJobActions({
             On the way
           </button>
         )}
-        {canArrive && (
-          <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => slide(jobId, "arrive"))}>
-            Arrived
+        {next.kind === "arrive" && (
+          <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => slide(jobId, "arrive", next.stop))}>
+            {next.stop === null ? "Arrived" : `Arrived at ${stopLabel(next.stop)}`}
           </button>
         )}
-        {canComplete && (
+        {next.kind === "leave" && (
+          <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => slide(jobId, "leave", next.stop))}>
+            Left {stopLabel(next.stop)}
+          </button>
+        )}
+        {next.kind === "complete" && (
           <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => slide(jobId, "complete"))}>
             Complete
           </button>
         )}
       </div>
 
-      {done.includes("online") && (
+      {done.some((s) => s.kind === "online") && (
         <form
           className="card card-pad space-y-2"
           action={(fd) => {
@@ -100,6 +145,16 @@ export default function WorkerJobActions({
               ))}
             </select>
           </div>
+          {byStop && (
+            <div className="field">
+              <label className="label" htmlFor="w-photo-stop">Stop</label>
+              <select id="w-photo-stop" name="stop_position" className="select" value={photoStop} onChange={(e) => setPhotoStop(e.target.value)} disabled={pending}>
+                {stops.map((label, i) => (
+                  <option key={i} value={String(i)}>{label}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <button type="submit" className="btn w-full" disabled={pending}>Upload</button>
         </form>
       )}

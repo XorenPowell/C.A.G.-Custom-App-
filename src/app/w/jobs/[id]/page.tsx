@@ -59,12 +59,12 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
   if (!data) notFound();
   const j = data as unknown as Detail;
 
-  let slides: { kind: string; occurred_at: string }[] = [];
+  let slides: { kind: string; occurred_at: string; stop_position: number | null }[] = [];
   let slideError: string | null = null;
   if (j.my_job_worker_id) {
     const res = await supabase
       .from("job_slides")
-      .select("kind, occurred_at")
+      .select("kind, occurred_at, stop_position")
       .eq("job_worker_id", j.my_job_worker_id)
       .order("occurred_at");
     slides = res.data ?? [];
@@ -72,6 +72,12 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
   }
 
   const pay = payLine(j);
+  // Hourly jobs with stops are tracked stop by stop. A flat job is just Arrived, then Complete.
+  const stopLabels = Array.from({ length: j.stop_count }, (_, i) => {
+    const address = j.revealed ? j.stop_addresses?.[i] : null;
+    return address ? `Stop ${i + 1}: ${address}` : `Stop ${i + 1}`;
+  });
+  const byStop = j.quote_type !== "fixed" && j.stop_count > 0;
 
   return (
     <div className="space-y-4">
@@ -156,13 +162,22 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
           {slides.length > 0 && (
             <div className="card card-pad text-sm">
               {slides.map((s, i) => (
-                <Row key={i} label={SLIDE_LABEL[s.kind] ?? s.kind}>
+                <Row
+                  key={i}
+                  label={`${SLIDE_LABEL[s.kind] ?? s.kind}${s.stop_position !== null ? ` · stop ${s.stop_position + 1}` : ""}`}
+                >
                   {instantDisplay(s.occurred_at)}
                 </Row>
               ))}
             </div>
           )}
-          <WorkerJobActions jobId={j.job_id} status={j.status} done={slides.map((s) => s.kind)} />
+          <WorkerJobActions
+            jobId={j.job_id}
+            status={j.status}
+            done={slides.map((s) => ({ kind: s.kind, stop_position: s.stop_position }))}
+            stops={stopLabels}
+            byStop={byStop}
+          />
           <div>
             <span className="label">My photos</span>
             <JobPhotoGallery jobId={j.job_id} />
