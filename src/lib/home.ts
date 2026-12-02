@@ -60,6 +60,8 @@ export type NewRequestTicket = {
   customer_name: string | null;
   customer_phone: string | null;
   service_category_id: string | null;
+  /** What the customer needs done, in their words (jobs.customer_description). */
+  description: string | null;
   address: string | null;
   /** When the request came in, as an ISO instant. */
   received_at: string;
@@ -75,7 +77,7 @@ export async function getNewRequests(): Promise<NewRequestTicket[]> {
 
   const { data, error } = await supabase
     .from("jobs")
-    .select("id, job_id, customer_name, customer_phone, service_category_id, addresses, created_at")
+    .select("id, job_id, customer_name, customer_phone, service_category_id, customer_description, addresses, created_at")
     .eq("status", "Inquiry")
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
@@ -86,6 +88,7 @@ export async function getNewRequests(): Promise<NewRequestTicket[]> {
     customer_name: string | null;
     customer_phone: string | null;
     service_category_id: string | null;
+    customer_description: string | null;
     addresses: string[];
     created_at: string;
   }[]).map((r) => ({
@@ -94,6 +97,7 @@ export async function getNewRequests(): Promise<NewRequestTicket[]> {
     customer_name: r.customer_name,
     customer_phone: r.customer_phone,
     service_category_id: r.service_category_id,
+    description: r.customer_description,
     address: r.addresses?.[0] ?? null,
     received_at: r.created_at,
   }));

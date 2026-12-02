@@ -118,8 +118,11 @@ export default async function HomePage({
                         {chicagoTimeLabel(r.received_at)}
                       </span>
                     </div>
-                    <div className="truncate text-sm text-[var(--text-muted)]">
-                      {lookup(names, r.service_category_id)} · {r.address || "No address"}
+                    <div className="line-clamp-2 text-sm text-[var(--text-muted)]">
+                      {r.description || lookup(names, r.service_category_id)}
+                    </div>
+                    <div className="truncate text-xs text-[var(--text-faint)]">
+                      {r.address || "No address"}
                     </div>
                   </Link>
                 </li>
