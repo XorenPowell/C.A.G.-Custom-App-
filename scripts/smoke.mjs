@@ -74,7 +74,7 @@ const ROUTES = [
   "/roster", "/roster/new", `/roster/${ids.entity}`, `/roster/${ids.entity}/edit`,
   "/reports", "/time-clock", "/face-to-face",
   "/settings", "/settings/values", "/settings/templates", "/settings/equipment",
-  "/settings/zones", "/settings/appearance", "/settings/face-to-face", "/settings/calendar",
+  "/settings/zones", "/settings/appearance", "/settings/face-to-face", 
   "/settings/lists/service_category", "/settings/lists/contact_role",
   "/settings/lists/partnership_status", "/settings/lists/partnership_tier",
 ];

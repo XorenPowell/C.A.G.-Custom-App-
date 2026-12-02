@@ -13,7 +13,7 @@ import {
   phoneDisplay,
   timeDisplay,
 } from "@/lib/format";
-import { JOB_STATUSES } from "@/lib/types";
+import { getJobStatuses } from "@/lib/job-statuses";
 
 const STATUS_TONE: Record<string, string> = {
   Inquiry: "border-[var(--color-line)] text-[var(--color-muted)]",
@@ -22,8 +22,12 @@ const STATUS_TONE: Record<string, string> = {
   Completed: "border-[var(--color-good)] text-[var(--color-good)]",
   Cancelled: "border-[var(--color-danger)] text-[var(--color-danger)]",
   Lost: "border-[var(--color-danger)] text-[var(--color-danger)]",
-  Assigning: "border-[var(--color-accent)] text-[var(--color-accent)]",
-  Queued: "border-[var(--color-warn)] text-[var(--color-warn)]",
+  "Pending review": "border-[var(--color-accent)] text-[var(--color-accent)]",
+  "Being reviewed": "border-[var(--color-accent)] text-[var(--color-accent)]",
+  "Quote accepted": "border-[var(--color-accent)] text-[var(--color-accent)]",
+  Assigned: "border-[var(--color-accent)] text-[var(--color-accent)]",
+  "Pending deposit": "border-[var(--color-warn)] text-[var(--color-warn)]",
+  "Pending balance": "border-[var(--color-warn)] text-[var(--color-warn)]",
   "On the way": "border-[var(--color-warn)] text-[var(--color-warn)]",
   Working: "border-[var(--color-warn)] text-[var(--color-warn)]",
   Rejected: "border-[var(--color-danger)] text-[var(--color-danger)]",
@@ -43,6 +47,7 @@ export default async function JobsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
+  const jobStatuses = await getJobStatuses();
   const [lists, result, entities, partnerships] = await Promise.all([
     getLists(),
     getJobList(sp),
@@ -105,7 +110,7 @@ export default async function JobsPage({
             name="status"
             label="Status"
             value={sp.status ?? ""}
-            options={JOB_STATUSES.map((s) => ({ id: s, name: s }))}
+            options={jobStatuses.map((s) => ({ id: s.code, name: s.staff_label }))}
           />
           <FilterText name="from" label="Invoiced from" value={sp.from ?? ""} type="date" />
           <FilterText name="to" label="Invoiced to" value={sp.to ?? ""} type="date" />

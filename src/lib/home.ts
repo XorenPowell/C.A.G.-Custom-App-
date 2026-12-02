@@ -114,7 +114,7 @@ export async function getNewRequests(
   let query = supabase
     .from("jobs")
     .select("id, job_id, customer_name, customer_phone, service_category_id, customer_description, addresses, created_at")
-    .eq("status", "Inquiry");
+    .eq("status", "Pending review");
   if (options.unassignedOnly) query = query.is("book_id", null);
   const { data, error } = await query.order("created_at", { ascending: false });
   if (error) throw new Error(error.message);

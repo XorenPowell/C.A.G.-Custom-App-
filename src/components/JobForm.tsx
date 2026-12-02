@@ -23,7 +23,6 @@ import { rateFor } from "@/lib/entity-filters";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
 import {
   CUSTOMER_TYPES,
-  JOB_STATUSES,
   type CustomerType,
   type EntityFull,
   type JobFull,
@@ -97,7 +96,7 @@ export default function JobForm({
     inquiry_source_id: job?.inquiry_source_id ?? "",
     partnership_id: job?.partnership_id ?? "",
     zone_id: job?.zone_id ?? "",
-    status: (job?.status ?? "Inquiry") as JobStatus,
+    status: (job?.status ?? "Pending review") as JobStatus,
     date_of_invoice: job?.date_of_invoice ?? "",
     confirmed_arrival_date: job?.confirmed_arrival_date ?? "",
     confirmed_arrival_time: job?.confirmed_arrival_time?.slice(0, 5) ?? "",
@@ -286,7 +285,7 @@ export default function JobForm({
   // Once a job is Booked, its confirmed arrival is fixed and stays fixed
   // through Completed/Cancelled/Lost — candidate windows only make sense
   // pre-Booked (Inquiry, Quoted).
-  const isBookedOrLater = !["Inquiry", "Assigning", "Queued", "Quoted"].includes(form.status);
+  const isBookedOrLater = !["Pending review", "Being reviewed", "Quoted", "Quote accepted", "Assigned", "Pending deposit"].includes(form.status);
 
   const payoutOverridden = form.total_worker_payout_override.trim() !== "";
   const netTotalWorkerPayout = netWorkerPay(totals.totalWorkerPayout, settings.transfer_fee_percent);
@@ -306,7 +305,6 @@ export default function JobForm({
         inquiry_source_id: form.inquiry_source_id || null,
         partnership_id: showPartnership ? form.partnership_id || null : null,
         zone_id: form.zone_id || null,
-        status: form.status,
         date_of_invoice: form.date_of_invoice || null,
         arrival_windows: windows.map((w) => ({
           date: w.date || null,
@@ -343,8 +341,7 @@ export default function JobForm({
         setError(res.error ?? "Save failed.");
         return;
       }
-      if (res.warning) setStatusMsg(`Saved. ${res.warning}`);
-      else setStatusMsg("Saved.");
+      setStatusMsg("Saved.");
 
       if (!job) {
         router.push(`/jobs/${res.id}`);
@@ -460,17 +457,6 @@ export default function JobForm({
             ))}
           </Select>
 
-          <Select
-            label="Status"
-            value={form.status}
-            onChange={(e) => patch({ status: e.target.value as JobStatus })}
-          >
-            {JOB_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
 
         </div>
 

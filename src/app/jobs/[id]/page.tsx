@@ -18,6 +18,8 @@ import { getPartnerships } from "@/lib/partnerships";
 import { getLists, getSettings, getTemplates, lookup, nameMap, partnershipReferralId } from "@/lib/data";
 import { effectiveWorkerPay, netWorkerPay } from "@/lib/calc";
 import { instantDisplay } from "@/lib/format";
+import JobStatusActions from "@/components/JobStatusActions";
+import { getJobStatuses, getStatusMoves } from "@/lib/job-statuses";
 
 export default async function JobDetailPage({
   params,
@@ -74,6 +76,10 @@ export default async function JobDetailPage({
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
+  const [statusRows, statusMoves] = await Promise.all([getJobStatuses(), getStatusMoves()]);
+  const currentIsClosed = statusRows.find((r) => r.code === job.status)?.is_closed ?? false;
+  const labelFor = Object.fromEntries(statusRows.map((r) => [r.code, r.staff_label]));
+
   return (
     <>
       <TopBar title={job.job_id} back="/jobs" backLabel="Jobs" />
@@ -101,6 +107,14 @@ export default async function JobDetailPage({
             </span>
           )}
         </div>
+
+        <JobStatusActions
+          jobId={job.id}
+          currentStatus={job.status}
+          currentIsClosed={currentIsClosed}
+          moves={statusMoves}
+          labelFor={labelFor}
+        />
 
         {/* Jobs leak the same way partnerships do: a deposit paid, then two
             weeks of silence before the work starts. Same card, same rules. */}

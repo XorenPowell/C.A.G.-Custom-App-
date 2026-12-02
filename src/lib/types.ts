@@ -10,23 +10,12 @@ export type ListKind =
   | "conversation_outcome"
   | "contact_role";
 
-// V2 adds Assigning, Queued, On the way, Working and Rejected (migration 039).
-export const JOB_STATUSES = [
-  "Inquiry",
-  "Assigning",
-  "Queued",
-  "Quoted",
-  "Booked",
-  "On the way",
-  "Working",
-  "Completed",
-  "Cancelled",
-  "Lost",
-  "Rejected",
-] as const;
-export type JobStatus = (typeof JOB_STATUSES)[number];
+// The status list, labels and closed flags live in the job_statuses table
+// (migration 062), and the app reads them from there (src/lib/job-statuses.ts).
+// These codes are only the names the app compares a status against.
+export type JobStatus = string;
 
-/** Terminal: the job is finished or dead and needs no scheduled next step. */
+/** Closed: the job is finished or ended and needs no scheduled next step. */
 export const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Lost", "Rejected"] as const;
 
 export function isJobOpen(status: string): boolean {
@@ -320,7 +309,6 @@ export type Job = {
   notes: string | null;
   /** Separate from notes — meant for message templates via {{details}}. */
   details: string | null;
-  google_calendar_event_id: string | null;
   /** When the dispatcher needs to call this lead back. Null means it doesn't show up anywhere. */
   follow_up_at: string | null;
   /** Why — chasing a deposit and confirming arrival are different calls. */
