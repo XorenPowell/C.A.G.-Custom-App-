@@ -3,7 +3,9 @@
 import { useActionState } from "react";
 import {
   checkPhone,
+  confirmPhoneReset,
   createPhoneAccount,
+  requestPhoneReset,
   signInWithPhone,
   verifyPhoneCode,
   type PhoneStep,
@@ -17,15 +19,25 @@ export default function PhoneSignIn() {
   const [passwordState, passwordAction, passwordPending] = useActionState(signInWithPhone, START);
   const [createState, createAction, createPending] = useActionState(createPhoneAccount, START);
   const [codeState, codeAction, codePending] = useActionState(verifyPhoneCode, START);
+  const [resetState, resetAction, resetPending] = useActionState(requestPhoneReset, START);
+  const [resetConfirmState, resetConfirmAction, resetConfirmPending] = useActionState(
+    confirmPhoneReset,
+    START,
+  );
 
   // Steps: phone → password (existing) or create → code (new account).
+  // A forgotten password goes: password → reset code → new password.
   const phone = phoneState.phone ?? "";
-  let step: "phone" | "password" | "create" | "code" = "phone";
+  let step: "phone" | "password" | "create" | "code" | "reset" = "phone";
   if (createState.sent || codeState.phone) step = "code";
+  else if (resetState.sent || resetConfirmState.phone) step = "reset";
   else if (phoneState.exists === true) step = "password";
   else if (phoneState.exists === false) step = "create";
 
-  const error = [phoneState, passwordState, createState, codeState].find((s) => s.error)?.error ?? null;
+  const error =
+    [phoneState, passwordState, createState, codeState, resetState, resetConfirmState].find(
+      (s) => s.error,
+    )?.error ?? null;
 
   return (
     <div className="card card-pad w-full max-w-sm">
@@ -70,6 +82,52 @@ export default function PhoneSignIn() {
             />
           </div>
           <Submit pending={passwordPending} label="Sign in" />
+          <button
+            type="submit"
+            formAction={resetAction}
+            className="link mt-3 text-sm"
+            disabled={resetPending}
+          >
+            {resetPending ? "Sending code…" : "Forgot password? Text me a code"}
+          </button>
+        </form>
+      )}
+
+      {step === "reset" && (
+        <form action={resetConfirmAction}>
+          <input type="hidden" name="phone" value={resetState.phone ?? resetConfirmState.phone ?? ""} />
+          <p className="muted mb-3 text-sm">
+            Enter the code we texted to your phone, then a new password.
+          </p>
+          <div className="field">
+            <label className="label" htmlFor="reset-code">
+              Code
+            </label>
+            <input
+              id="reset-code"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              required
+              className="input"
+            />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="reset-password">
+              New password
+            </label>
+            <input
+              id="reset-password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              className="input"
+            />
+          </div>
+          <Submit pending={resetConfirmPending} label="Save new password" />
         </form>
       )}
 

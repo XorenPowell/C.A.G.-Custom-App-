@@ -81,6 +81,47 @@ export async function verifyPhoneCode(_prev: PhoneStep, formData: FormData): Pro
   return { error: null };
 }
 
+/** Forgot password, step 1: text a code to a phone that already has an account. */
+export async function requestPhoneReset(_prev: PhoneStep, formData: FormData): Promise<PhoneStep> {
+  const phone = normalizePhone(String(formData.get("phone") ?? ""));
+  if (!phone) return { error: "Enter the phone number on your account." };
+
+  const supabase = await createClient();
+  const { data: exists, error: lookupError } = await supabase.rpc("phone_has_account", { p_phone: phone });
+  if (lookupError) return { error: lookupError.message };
+  if (exists !== true) return { error: "No account uses that phone number." };
+
+  // shouldCreateUser: false, so this only ever texts an existing account.
+  const { error } = await supabase.auth.signInWithOtp({
+    phone,
+    options: { shouldCreateUser: false },
+  });
+  if (error) return { error: error.message, phone };
+  return { error: null, phone, sent: true };
+}
+
+/** Forgot password, step 2: check the code, then save the new password. */
+export async function confirmPhoneReset(_prev: PhoneStep, formData: FormData): Promise<PhoneStep> {
+  const phone = String(formData.get("phone") ?? "");
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  const password = String(formData.get("password") ?? "");
+  if (code.length !== 6) return { error: "Enter the 6-digit code.", phone, sent: true };
+  if (password.length < 8) {
+    return { error: "Use at least 8 characters for the new password.", phone, sent: true };
+  }
+
+  const supabase = await createClient();
+  const { error: verifyError } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
+  if (verifyError) return { error: verifyError.message, phone, sent: true };
+
+  const { error: updateError } = await supabase.auth.updateUser({ password });
+  if (updateError) return { error: updateError.message, phone, sent: true };
+
+  await afterSignIn();
+  await routeAfterSignIn();
+  return { error: null };
+}
+
 /** Requests sent from this device as a guest now belong to this account. */
 async function afterSignIn() {
   const supabase = await createClient();
