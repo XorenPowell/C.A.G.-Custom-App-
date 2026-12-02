@@ -321,6 +321,14 @@ export type Job = {
    * restores them.
    */
   direct_to_worker: boolean;
+  /** How many entities (seats) the job needs. */
+  seats_needed: number;
+  /** Quoted pay per entity: fixed = flat price, estimate = hourly. Null until set. */
+  quote_type: "fixed" | "estimate" | null;
+  quote_fixed_total: number | null;
+  quote_hourly_rate: number | null;
+  quote_min_hours: number | null;
+  quote_est_hours: number | null;
   /** Trigger-maintained: stamped the moment status becomes Completed, cleared if it moves back out. */
   completed_at: string | null;
   created_at: string;
@@ -345,6 +353,9 @@ export type JobWorker = {
   other_hours: number;
   other_rate: number;
   total_pay_override: number | null;
+  /** hourly = hours × rate; flat = flat_pay. Fees are added either way. */
+  pay_type: "hourly" | "flat";
+  flat_pay: number | null;
   /** Whose phone/name a template uses for {{poc_name}}/{{poc_phone}} when no specific recipient is targeted. */
   is_leader: boolean;
   sort_order: number;

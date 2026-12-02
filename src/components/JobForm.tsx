@@ -45,6 +45,8 @@ type WorkerState = {
   other_hours: string;
   other_rate: string;
   total_pay_override: string;
+  pay_type: "hourly" | "flat";
+  flat_pay: string;
   is_leader: boolean;
   fees: FeeState[];
 };
@@ -107,6 +109,12 @@ export default function JobForm({
     invoice_ref: job?.invoice_ref ?? "",
     notes: job?.notes ?? "",
     details: job?.details ?? "",
+    seats_needed: str(job?.seats_needed ?? 1),
+    quote_type: (job?.quote_type ?? "") as "fixed" | "estimate" | "",
+    quote_fixed_total: str(job?.quote_fixed_total),
+    quote_hourly_rate: str(job?.quote_hourly_rate),
+    quote_min_hours: str(job?.quote_min_hours),
+    quote_est_hours: str(job?.quote_est_hours),
   });
 
   const [addresses, setAddresses] = useState<string[]>(
@@ -168,6 +176,8 @@ export default function JobForm({
       other_hours: str(w.other_hours),
       other_rate: str(w.other_rate),
       total_pay_override: str(w.total_pay_override),
+      pay_type: w.pay_type ?? "hourly",
+      flat_pay: str(w.flat_pay),
       is_leader: w.is_leader,
       fees: (w.job_worker_fees ?? []).map((f) => ({
         description: f.description ?? "",
@@ -209,25 +219,31 @@ export default function JobForm({
   }
 
   /**
-   * Autofill on add: rates come from the entity's row for this job's service
-   * category, and standing fees are pre-loaded. Everything stays editable and
-   * nothing is ever written back to the profile.
+   * Autofill on add: when the job has a quoted pay per entity, the seat starts
+   * with that (flat, or hourly rate and estimated hours). Otherwise rates come
+   * from the entity's row for this job's service category. Standing fees are
+   * pre-loaded either way. Everything stays editable and nothing is ever
+   * written back to the profile.
    */
   function addWorker(entity: EntityFull) {
     const rate = rateFor(entity, form.service_category_id || null);
+    const quotedFlat = form.quote_type === "fixed" && form.quote_fixed_total.trim() !== "";
+    const quotedHourly = form.quote_type === "estimate" && form.quote_hourly_rate.trim() !== "";
     setWorkers((prev) => [
       ...prev,
       {
         key: `w${Date.now()}${prev.length}`,
         entity_id: entity.id,
         entity_name: entity.entity_name,
-        regular_hours: "",
-        regular_rate: str(rate?.regular_rate ?? ""),
+        regular_hours: quotedHourly ? form.quote_est_hours || form.quote_min_hours : "",
+        regular_rate: quotedHourly ? form.quote_hourly_rate : str(rate?.regular_rate ?? ""),
         travel_hours: "",
         travel_rate: str(rate?.travel_rate ?? ""),
         other_hours: "", // per-job catch-all, always blank on autofill
         other_rate: str(rate?.other_rate ?? ""),
         total_pay_override: "",
+        pay_type: quotedFlat ? "flat" : "hourly",
+        flat_pay: quotedFlat ? form.quote_fixed_total : "",
         is_leader: false,
         fees: entity.entity_fees.map((f) => ({
           description: f.fee_name ?? f.description ?? "",
@@ -321,6 +337,12 @@ export default function JobForm({
         invoice_ref: form.invoice_ref,
         notes: form.notes,
         details: form.details,
+        seats_needed: form.seats_needed,
+        quote_type: form.quote_type || null,
+        quote_fixed_total: form.quote_fixed_total || null,
+        quote_hourly_rate: form.quote_hourly_rate || null,
+        quote_min_hours: form.quote_min_hours || null,
+        quote_est_hours: form.quote_est_hours || null,
         workers: workers.map((w) => ({
           entity_id: w.entity_id,
           regular_hours: w.regular_hours,
@@ -330,6 +352,8 @@ export default function JobForm({
           other_hours: w.other_hours,
           other_rate: w.other_rate,
           total_pay_override: w.total_pay_override || null,
+          pay_type: w.pay_type,
+          flat_pay: w.flat_pay || null,
           is_leader: w.is_leader,
           fees: w.fees,
         })),
@@ -631,6 +655,58 @@ export default function JobForm({
           </button>
         }
       >
+        {/* Quoted pay per entity: each new seat starts with it. */}
+        <div className="row-repeat mb-3">
+          <span className="mb-2 block font-bold">Quoted pay per entity</span>
+          <div className="grid grid-cols-2 gap-x-3">
+            <NumberInput
+              label="Seats needed"
+              step="1"
+              min="1"
+              max="10"
+              value={form.seats_needed}
+              onChange={(e) => patch({ seats_needed: e.target.value })}
+            />
+            <Select
+              label="Pay type"
+              value={form.quote_type}
+              onChange={(e) => patch({ quote_type: e.target.value as "fixed" | "estimate" | "" })}
+            >
+              <option value="">Not set</option>
+              <option value="estimate">Hourly</option>
+              <option value="fixed">Flat</option>
+            </Select>
+            {form.quote_type === "fixed" && (
+              <MoneyInput
+                label="Flat pay"
+                value={form.quote_fixed_total}
+                onChange={(e) => patch({ quote_fixed_total: e.target.value })}
+              />
+            )}
+            {form.quote_type === "estimate" && (
+              <>
+                <MoneyInput
+                  label="Hourly rate"
+                  value={form.quote_hourly_rate}
+                  onChange={(e) => patch({ quote_hourly_rate: e.target.value })}
+                />
+                <NumberInput
+                  label="Minimum hrs"
+                  step="0.25"
+                  value={form.quote_min_hours}
+                  onChange={(e) => patch({ quote_min_hours: e.target.value })}
+                />
+                <NumberInput
+                  label="Estimated hrs"
+                  step="0.25"
+                  value={form.quote_est_hours}
+                  onChange={(e) => patch({ quote_est_hours: e.target.value })}
+                />
+              </>
+            )}
+          </div>
+        </div>
+
         {workers.length === 0 && (
           <p className="muted text-sm">No workers assigned.</p>
         )}
@@ -671,6 +747,24 @@ export default function JobForm({
                 Leader
               </label>
 
+              <Select
+                label="Pay type"
+                value={w.pay_type}
+                onChange={(e) => patchWorker(i, { pay_type: e.target.value as "hourly" | "flat" })}
+              >
+                <option value="hourly">Hourly</option>
+                <option value="flat">Flat</option>
+              </Select>
+
+              {w.pay_type === "flat" && (
+                <MoneyInput
+                  label="Flat pay"
+                  value={w.flat_pay}
+                  onChange={(e) => patchWorker(i, { flat_pay: e.target.value })}
+                />
+              )}
+
+              {w.pay_type === "hourly" && (
               <div className="grid grid-cols-2 gap-x-3">
                 <NumberInput
                   label="Regular hrs"
@@ -706,6 +800,7 @@ export default function JobForm({
                   onChange={(e) => patchWorker(i, { other_rate: e.target.value })}
                 />
               </div>
+              )}
 
               <span className="label">Fees</span>
               {w.fees.map((f, fi) => (

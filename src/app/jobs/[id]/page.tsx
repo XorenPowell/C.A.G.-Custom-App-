@@ -68,6 +68,8 @@ export default async function JobDetailPage({
         // transfer fee, not the gross amount billed on the invoice.
         pay: netWorkerPay(
           effectiveWorkerPay({
+            pay_type: w.pay_type,
+            flat_pay: w.flat_pay,
             regular_hours: w.regular_hours,
             regular_rate: w.regular_rate,
             travel_hours: w.travel_hours,
