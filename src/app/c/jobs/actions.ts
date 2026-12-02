@@ -16,3 +16,29 @@ export async function saveFirstName(formData: FormData) {
   revalidatePath("/c/jobs");
   redirect("/c/jobs");
 }
+
+// The customer accepts a quote. The database checks the job is theirs and is
+// Quoted, and asks for a signature when the customer agreement is not signed yet.
+export async function acceptQuote(formData: FormData) {
+  const jobId = String(formData.get("job_id") ?? "");
+  const signedName = String(formData.get("signed_name") ?? "").trim();
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) redirect("/login?next=/c/jobs");
+
+  const { data, error } = await supabase.rpc("accept_quote", {
+    p_job: jobId,
+    p_signed_name: signedName || null,
+  });
+  if (error) redirect("/c/jobs?error=" + encodeURIComponent(error.message));
+  if (data === "agreement_required") {
+    redirect(
+      "/c/jobs?error=" +
+        encodeURIComponent("Type your full name to sign the customer agreement, then accept."),
+    );
+  }
+
+  revalidatePath("/c/jobs");
+  redirect("/c/jobs");
+}
