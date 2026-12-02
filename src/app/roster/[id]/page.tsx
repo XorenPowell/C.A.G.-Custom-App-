@@ -13,6 +13,8 @@ import {
   phoneLinkTarget,
 } from "@/lib/format";
 import AvailabilityEditor from "./AvailabilityEditor";
+import WorkerAccount from "./WorkerAccount";
+import { getMyProfile } from "@/lib/profile";
 
 export default async function EntityDetailPage({
   params,
@@ -20,10 +22,11 @@ export default async function EntityDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [entity, lists, history] = await Promise.all([
+  const [entity, lists, history, me] = await Promise.all([
     getEntity(id),
     getLists(),
     getEntityJobHistory(id),
+    getMyProfile(),
   ]);
   if (!entity) notFound();
 
@@ -58,6 +61,27 @@ export default async function EntityDetailPage({
           </span>
           <StaleFlag updatedAt={entity.availability_updated_at} />
         </div>
+
+        {/* ---------- worker login: the Local Admin creates it ---------------- */}
+        {me?.role === "local_admin" && (
+          <section className="card mb-3">
+            <div className="section-title">Worker login</div>
+            <div className="card-pad">
+              {entity.profile_id ? (
+                <p className="text-sm">
+                  Has a login. The worker signs in with the POC phone
+                  {entity.poc_phone ? ` (${phoneDisplay(entity.poc_phone)})` : ""} and sees this
+                  roster entry&apos;s jobs.
+                </p>
+              ) : (
+                <WorkerAccount
+                  entityId={entity.id}
+                  pocPhone={entity.poc_phone ? phoneDisplay(entity.poc_phone) : null}
+                />
+              )}
+            </div>
+          </section>
+        )}
 
         {/* ---------- derived totals: computed from jobs, never stored ------- */}
         <section className="card mb-3">

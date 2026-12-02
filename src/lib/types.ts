@@ -93,6 +93,8 @@ export type Entity = {
   availability_updated_at: string | null;
   reliability_notes: string | null;
   notes: string | null;
+  /** The worker login linked to this roster entry. Null until the Local Admin creates one. */
+  profile_id: string | null;
   created_at: string;
 };
 
