@@ -32,3 +32,35 @@ export async function setJobStatus(
   revalidatePath("/");
   return { error: null };
 }
+
+/**
+ * A dispatcher opens a new request: it moves from Pending review to Being
+ * reviewed. Called once when the job page opens. The database checks the move;
+ * if the job has already moved on, nothing changes.
+ */
+export async function markJobBeingReviewed(jobId: string): Promise<StatusResult> {
+  const me = await getMyProfile();
+  if (!me || me.status !== "active" || me.role !== "dispatcher") {
+    return { error: null };
+  }
+
+  const supabase = await createClient();
+  const { data: current, error: readError } = await supabase
+    .from("jobs")
+    .select("status")
+    .eq("id", jobId)
+    .maybeSingle();
+  if (readError) return { error: readError.message };
+  if (current?.status !== "Pending review") return { error: null };
+
+  const { error } = await supabase.rpc("set_job_status", {
+    p_job: jobId,
+    p_action: "open_review",
+    p_reason: null,
+  });
+  if (error) return { error: error.message };
+
+  revalidatePath(`/jobs/${jobId}`);
+  revalidatePath("/");
+  return { error: null };
+}

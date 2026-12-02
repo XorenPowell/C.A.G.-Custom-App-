@@ -21,6 +21,7 @@ import { effectiveWorkerPay, netWorkerPay } from "@/lib/calc";
 import { instantDisplay } from "@/lib/format";
 import JobStatusActions from "@/components/JobStatusActions";
 import JobPhotoUpload from "@/components/JobPhotoUpload";
+import StartReview from "@/components/StartReview";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import { getJobStatuses, getStatusMoves } from "@/lib/job-statuses";
 
@@ -32,6 +33,7 @@ export default async function JobDetailPage({
   const { id } = await params;
   const me = await getMyProfile();
   const isLocalAdmin = me?.role === "local_admin";
+  const isDispatcher = me?.role === "dispatcher";
   const [job, lists, entities, partnerships, settings, templates, financials, activity] =
     await Promise.all([
       getJob(id),
@@ -112,6 +114,8 @@ export default async function JobDetailPage({
             </span>
           )}
         </div>
+
+        {isDispatcher && job.status === "Pending review" && <StartReview jobId={job.id} />}
 
         <JobStatusActions
           jobId={job.id}
