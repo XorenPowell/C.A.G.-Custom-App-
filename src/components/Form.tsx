@@ -179,11 +179,35 @@ export function Section({
   title,
   children,
   action,
+  collapsible = false,
+  defaultOpen = false,
 }: {
   title: string;
   children: React.ReactNode;
   action?: React.ReactNode;
+  /** Shows a drop-down: the title row opens and closes the body. */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
 }) {
+  if (collapsible) {
+    return (
+      <details className="card group mb-3" open={defaultOpen}>
+        <summary className="section-title flex cursor-pointer list-none items-center justify-between gap-2">
+          <span>{title}</span>
+          <span className="flex items-center gap-2">
+            {action ? (
+              // A click on the action must not also open or close the drop-down.
+              <span onClick={(e) => e.preventDefault()}>{action}</span>
+            ) : null}
+            <span aria-hidden="true" className="text-[var(--text-faint)] group-open:rotate-180">
+              ▾
+            </span>
+          </span>
+        </summary>
+        <div className="card-pad">{children}</div>
+      </details>
+    );
+  }
   return (
     <section className="card mb-3">
       <div className="section-title flex items-center justify-between gap-2">

@@ -11,7 +11,7 @@ import {
   AddButton,
   MoneyInput,
   NumberInput,
-  Section,
+  Section as FormSection,
   Select,
   TextArea,
   TextInput,
@@ -60,6 +60,11 @@ function windowSummary(w: WindowState): string {
       : timeDisplay(w.start_time)
     : "";
   return [dateLongDisplayNoYear(w.date), range].filter(Boolean).join(", ");
+}
+
+/** Every section of the job ticket is a drop-down, closed until opened. */
+function Section(props: Omit<React.ComponentProps<typeof FormSection>, "collapsible">) {
+  return <FormSection collapsible {...props} />;
 }
 
 export default function JobForm({

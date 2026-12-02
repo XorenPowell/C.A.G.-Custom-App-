@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import JobForm from "@/components/JobForm";
+import { Section } from "@/components/Form";
 import CommsActions from "@/components/CommsActions";
 import ActivityTrail from "@/components/ActivityTrail";
 import LogContact from "@/components/LogContact";
@@ -140,24 +141,20 @@ export default async function JobDetailPage({
           </NextActionCard>
         </div>
 
-        <section className="card mb-3">
-          <div className="section-title">Activity ({activity.length})</div>
-          <div className="card-pad">
-            <PlannedActions jobId={job.id} actions={planned} presets={presets} />
-            <div className="mb-2 border-t border-[var(--color-line)] pt-2">
-              <span className="label mb-0">History</span>
-            </div>
-            <ActivityTrail
-              entries={activity}
-              emptyHint="Nothing logged yet. Log contact records what was said and books the next call."
-            />
+        <Section collapsible title={`Activity (${activity.length})`}>
+          <PlannedActions jobId={job.id} actions={planned} presets={presets} />
+          <div className="mb-2 border-t border-[var(--color-line)] pt-2">
+            <span className="label mb-0">History</span>
           </div>
-        </section>
+          <ActivityTrail
+            entries={activity}
+            emptyHint="Nothing logged yet. Log contact records what was said and books the next call."
+          />
+        </Section>
 
         {/* Communication actions resolve templates against the saved record. */}
-        <section className="card mb-3">
-          <div className="section-title">Communication</div>
-          <div className="card-pad">
+        <Section collapsible title="Communication">
+          <div>
             <CommsActions
               job={{
                 job_id: job.job_id,
@@ -185,7 +182,7 @@ export default async function JobDetailPage({
               changed the time or address.
             </p>
           </div>
-        </section>
+        </Section>
 
         <JobForm
           job={job}
