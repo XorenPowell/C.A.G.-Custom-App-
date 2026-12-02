@@ -177,3 +177,19 @@ update job_status_moves set button_label = case action_key
   when 'reject_job'      then 'Reject job'
   else action_key end
 where button_label = '';
+
+-- ---------- website requests still insert the old name --------------------------
+-- create_job_request writes 'Inquiry'. Until it is moved over, a new job is
+-- stored as 'Pending review' so the New requests panel and the status list agree.
+create or replace function jobs_new_status_on_insert() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.status = 'Inquiry' then
+    new.status := 'Pending review';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists jobs_new_status_on_insert on jobs;
+create trigger jobs_new_status_on_insert before insert on jobs
+  for each row execute function jobs_new_status_on_insert();
