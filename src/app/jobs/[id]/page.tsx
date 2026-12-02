@@ -20,6 +20,8 @@ import { getLists, getSettings, getTemplates, lookup, nameMap, partnershipReferr
 import { effectiveWorkerPay, netWorkerPay } from "@/lib/calc";
 import { instantDisplay } from "@/lib/format";
 import JobStatusActions from "@/components/JobStatusActions";
+import JobPhotoUpload from "@/components/JobPhotoUpload";
+import JobPhotoGallery from "@/components/JobPhotoGallery";
 import { getJobStatuses, getStatusMoves } from "@/lib/job-statuses";
 
 export default async function JobDetailPage({
@@ -157,6 +159,13 @@ export default async function JobDetailPage({
             </div>
           </NextActionCard>
         </div>
+
+        <Section collapsible title="Photos">
+          <div className="mb-3">
+            <JobPhotoUpload jobId={job.id} />
+          </div>
+          <JobPhotoGallery jobId={job.id} />
+        </Section>
 
         <Section collapsible title={`Activity (${activity.length})`}>
           <PlannedActions jobId={job.id} actions={planned} presets={presets} />
