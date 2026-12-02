@@ -54,6 +54,40 @@ export async function getBookedToday(): Promise<BookedTodayTicket[]> {
   }));
 }
 
+/** The dispatcher books the Local Admin can send a request to. */
+export type DispatchBookOption = { id: string; owner_name: string };
+
+export async function getDispatchBookOptions(): Promise<DispatchBookOption[]> {
+  const supabase = await createClient();
+  const { data: booksData, error: booksError } = await supabase
+    .from("dispatch_books")
+    .select("id, owner_id");
+  if (booksError) throw new Error(booksError.message);
+
+  const books = (booksData ?? []) as { id: string; owner_id: string | null }[];
+  const ownerIds = [...new Set(books.map((b) => b.owner_id).filter((id): id is string => !!id))];
+  if (ownerIds.length === 0) return [];
+
+  const { data: ownersData, error: ownersError } = await supabase
+    .from("profiles")
+    .select("id, email, full_name")
+    .in("id", ownerIds);
+  if (ownersError) throw new Error(ownersError.message);
+
+  const owners = new Map(
+    ((ownersData ?? []) as { id: string; email: string | null; full_name: string | null }[]).map(
+      (o) => [o.id, o],
+    ),
+  );
+
+  return books
+    .filter((b) => b.owner_id)
+    .map((b) => {
+      const o = owners.get(b.owner_id as string);
+      return { id: b.id, owner_name: o?.full_name || o?.email || "no owner name" };
+    });
+}
+
 export type NewRequestTicket = {
   id: string;
   job_id: string;
@@ -69,17 +103,20 @@ export type NewRequestTicket = {
 
 /**
  * Requests that came in and are waiting for a quote (status Inquiry). RLS
- * already limits this to the signed-in dispatcher's book, and the Local Admin
- * sees all of them, including unassigned ones.
+ * already limits this to the signed-in dispatcher's book. The Local Admin
+ * passes unassignedOnly to see only the requests no zone picked up.
  */
-export async function getNewRequests(): Promise<NewRequestTicket[]> {
+export async function getNewRequests(
+  options: { unassignedOnly?: boolean } = {},
+): Promise<NewRequestTicket[]> {
   const supabase = await createClient();
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("jobs")
     .select("id, job_id, customer_name, customer_phone, service_category_id, customer_description, addresses, created_at")
-    .eq("status", "Inquiry")
-    .order("created_at", { ascending: false });
+    .eq("status", "Inquiry");
+  if (options.unassignedOnly) query = query.is("book_id", null);
+  const { data, error } = await query.order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
 
   return ((data ?? []) as {

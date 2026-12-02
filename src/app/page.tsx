@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getDashboard } from "@/lib/dashboard";
-import { getBookedToday, getNewRequests, getWorkQueue } from "@/lib/home";
+import { getBookedToday, getDispatchBookOptions, getNewRequests, getWorkQueue } from "@/lib/home";
+import { getMyProfile } from "@/lib/profile";
+import AssignInquiry from "@/components/AssignInquiry";
 import WorkQueue from "@/components/WorkQueue";
 import QueueDate from "@/components/QueueDate";
 import type { QueueItem } from "@/lib/home";
@@ -51,10 +53,15 @@ export default async function HomePage({
   const [lists, settings, user] = await Promise.all([getLists(), getSettings(), getUser()]);
   const names = nameMap(lists);
 
-  const [bookedToday, queue, newRequests] = await Promise.all([
+  const myProfile = await getMyProfile();
+  const isAdmin = myProfile?.role === "local_admin";
+
+  const [bookedToday, queue, newRequests, dispatchBooks] = await Promise.all([
     getBookedToday(),
     getWorkQueue(sp.due),
-    getNewRequests(),
+    // The Local Admin sees only requests no zone picked up; dispatchers see their own.
+    getNewRequests({ unassignedOnly: isAdmin }),
+    isAdmin ? getDispatchBookOptions() : Promise.resolve([]),
   ]);
 
   // Next payout survives the cull because it is a fixed weekly cycle, not a
@@ -96,7 +103,7 @@ export default async function HomePage({
         <div className="card card-pad">
           <div className="mb-3 flex items-center gap-2">
             <h2 className="font-heading flex-1 text-sm font-semibold uppercase tracking-wide">
-              New requests
+              {isAdmin ? "Unassigned inquiries" : "New requests"}
             </h2>
             <span className="badge border-[var(--pill-border)] bg-[var(--pill-bg)] text-[var(--text)]">
               {newRequests.length}
@@ -107,9 +114,9 @@ export default async function HomePage({
             <p className="muted text-sm">No new requests.</p>
           ) : (
             <ul className="divide-y divide-[var(--border)]">
-              {newRequests.map((r) => (
-                <li key={r.id}>
-                  <Link href={`/jobs/${r.id}`} className="flex flex-col gap-0.5 py-2.5">
+              {newRequests.map((r) => {
+                const summary = (
+                  <>
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="font-heading font-semibold">
                         {r.customer_name || r.job_id}
@@ -124,9 +131,24 @@ export default async function HomePage({
                     <div className="truncate text-xs text-[var(--text-faint)]">
                       {r.address || "No address"}
                     </div>
-                  </Link>
-                </li>
-              ))}
+                  </>
+                );
+                return (
+                  <li key={r.id} className="py-2.5">
+                    {isAdmin ? (
+                      // The Local Admin does not work jobs: no link, just the assign control.
+                      <div className="flex flex-col gap-0.5">
+                        {summary}
+                        <AssignInquiry jobId={r.id} books={dispatchBooks} />
+                      </div>
+                    ) : (
+                      <Link href={`/jobs/${r.id}`} className="flex flex-col gap-0.5">
+                        {summary}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
