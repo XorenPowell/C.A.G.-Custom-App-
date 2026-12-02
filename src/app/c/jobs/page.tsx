@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, timeDisplay } from "@/lib/format";
+import { saveFirstName } from "./actions";
 
 type CustomerJob = {
   job_id: string;
@@ -13,10 +14,16 @@ type CustomerJob = {
 
 // My jobs: every job whose phone number matches this account's verified phone.
 // Linking runs first, so a job sent after sign-in still shows up here.
-export default async function CustomerJobsPage() {
+export default async function CustomerJobsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error: pageError } = await searchParams;
   const supabase = await createClient();
 
   const { error: linkError } = await supabase.rpc("link_my_jobs");
+  const { data: needsName } = await supabase.rpc("my_needs_first_name");
   const { data, error } = await supabase
     .from("v_customer_jobs")
     .select("job_id, job_number, title, service, status_label, job_date, arrival_time")
@@ -39,6 +46,19 @@ export default async function CustomerJobsPage() {
   return (
     <div className="space-y-4">
       <h1 className="font-heading text-2xl font-bold">My jobs</h1>
+      {needsName === true ? (
+        <form action={saveFirstName} className="card card-pad space-y-3">
+          <p className="text-sm">Your job needs your first name before we can send it on.</p>
+          <div className="field">
+            <label className="label" htmlFor="first_name">First name</label>
+            <input id="first_name" name="first_name" required className="input" autoComplete="given-name" />
+          </div>
+          {pageError ? (
+            <p role="alert" className="text-sm text-[var(--color-danger)]">{pageError}</p>
+          ) : null}
+          <button type="submit" className="btn btn-primary w-full">Save name</button>
+        </form>
+      ) : null}
       {jobs.length === 0 ? (
         <p className="muted text-sm">No jobs yet.</p>
       ) : (
