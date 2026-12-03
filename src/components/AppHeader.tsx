@@ -1,8 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import AppNav, { navFor } from "@/components/AppNav";
+import { ADMIN_TOOLS } from "@/ui/nav";
 import { signOut } from "@/app/actions/auth";
 
 /**
@@ -13,14 +15,19 @@ import { signOut } from "@/app/actions/auth";
 export default function AppHeader({
   isLocalAdmin = false,
   modules = [],
+  children,
 }: {
   isLocalAdmin?: boolean;
   modules?: string[];
+  children: ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   // Paperwork pages are opened by every role and carry their own Back link.
-  if (pathname === "/login" || pathname === "/paperwork" || pathname.startsWith("/paperwork/")) return null;
+  // The content area is the only scroller, on every route, so it is rendered
+  // on every branch below and the bars are added around it.
+  const content = <div className="app-content">{children}</div>;
+  if (pathname === "/login" || pathname === "/paperwork" || pathname.startsWith("/paperwork/")) return content;
   // Worker and customer screens have their own header.
   if (
     pathname === "/w" ||
@@ -28,11 +35,16 @@ export default function AppHeader({
     pathname.startsWith("/w/") ||
     pathname.startsWith("/c/")
   ) {
-    return null;
+    return content;
   }
 
   const { items, activeHref } = navFor(pathname, isLocalAdmin, modules);
-  const activeLabel = items.find((i) => i.href === activeHref)?.label ?? "C.A.G.";
+  // Admin pages name the tool they are on; "Home" would be the admin home
+  // link matched by prefix, which is wrong for these screens.
+  const adminLabel = pathname.startsWith("/admin")
+    ? (ADMIN_TOOLS.find((t) => pathname === t.href || pathname.startsWith(t.href + "/"))?.label ?? "Admin")
+    : null;
+  const activeLabel = adminLabel ?? items.find((i) => i.href === activeHref)?.label ?? "C.A.G.";
   const atHome = pathname === "/" || pathname === "/admin";
   // The job ticket brings its own top bar (back, job id, sign-out), so the
   // staff phone bar steps aside there: never two headers on one screen.
@@ -42,7 +54,7 @@ export default function AppHeader({
     <>
       {/* Phone: one glass top bar. */}
       {!ownTopBar && (
-      <header className="ui-glass sticky top-0 z-30 border-b border-[var(--c-border)] pt-[env(safe-area-inset-top)] md:hidden">
+      <header className="ui-glass relative z-30 border-b border-[var(--c-border)] pt-[env(safe-area-inset-top)] md:hidden">
         <div className="mx-auto flex w-full items-center gap-1 px-2 py-1">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center">
             {!atHome && (
@@ -69,7 +81,7 @@ export default function AppHeader({
       )}
 
       {/* Desktop: brand, pill row, sign-out. */}
-      <header className="ui-glass sticky top-0 z-30 hidden border-b border-[var(--c-border)] md:block">
+      <header className="ui-glass relative z-30 hidden border-b border-[var(--c-border)] md:block">
         <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-6 py-2">
           <Link
             href="/"
@@ -86,7 +98,9 @@ export default function AppHeader({
         </div>
       </header>
 
-      {/* Phone: the same items as a bottom tab bar. */}
+      {content}
+
+      {/* Phone: the same items as a bottom tab bar, in the flow below the content. */}
       <AppNav isLocalAdmin={isLocalAdmin} modules={modules} layout="tabs" />
     </>
   );

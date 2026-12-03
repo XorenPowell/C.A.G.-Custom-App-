@@ -59,6 +59,11 @@
   /* Background blobs (behind the app). Muted, not bright. */
   --c-blob-a: #a9c1dd;
   --c-blob-b: #e6cfae;
+  /* The glow layer reads these fixed, approved colours, not the blob tokens:
+     saved Settings -> Appearance overrides write --c-blob-* and must not
+     turn the page blue again. */
+  --c-glow-a: #a9c1dd;
+  --c-glow-b: #e6cfae;
 
   /* ---- shape ---- */
   --r-card: 16px;
@@ -349,25 +354,25 @@ body:not([data-elevation="none"]) header {
 .bg-glow > span {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(72px);
-  opacity: 0.34;
+  filter: blur(96px);
+  opacity: 0.35;
   will-change: transform;
-  animation: glow-drift 26s ease-in-out infinite alternate;
+  animation: glow-drift 70s ease-in-out infinite alternate;
 }
 .bg-glow > span:nth-child(1) {
   width: 62rem;
   height: 62rem;
   left: -18rem;
   top: -22rem;
-  background: var(--c-blob-a);
+  background: var(--c-glow-a);
 }
 .bg-glow > span:nth-child(2) {
   width: 52rem;
   height: 52rem;
   right: -20rem;
   bottom: -16rem;
-  background: var(--c-blob-b);
-  animation-duration: 31s;
+  background: var(--c-glow-b);
+  animation-duration: 84s;
   animation-delay: -9s;
 }
 .bg-glow > span:nth-child(3) {
@@ -375,9 +380,9 @@ body:not([data-elevation="none"]) header {
   height: 36rem;
   left: 40%;
   top: 38%;
-  background: var(--c-blob-a);
-  opacity: 0.22;
-  animation-duration: 22s;
+  background: var(--c-glow-a);
+  opacity: 0.3;
+  animation-duration: 60s;
   animation-delay: -4s;
 }
 
@@ -389,7 +394,7 @@ body:not([data-elevation="none"]) header {
     transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translate3d(22px, -14px, 0);
+    transform: translate3d(40px, -24px, 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -416,11 +421,27 @@ body:not([data-elevation="none"]) header {
   .app-shell {
     position: fixed;
     inset: 0;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  /* The one scroll container. Top bar and tab bar are flex-none siblings,
+     so the content area takes the rest of the height and scrolls. min-height
+     0 lets a flex child shrink below its content and actually scroll. */
+  .app-content {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-x: hidden;
+    overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    overflow-x: clip;
+    /* Clears the staff tab bar and the home-indicator inset at the bottom. */
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .app-shell > header,
+  .app-shell > nav {
+    flex: none;
   }
 
   /* ---- press: a blue fill sweeps in from the left, plus a 0.98 scale ---- */

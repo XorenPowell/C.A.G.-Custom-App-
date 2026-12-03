@@ -70,23 +70,24 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* The glow sits behind the locked shell; the shell is the only scroll container. */}
         <BackgroundGlow />
         <div className="app-shell">
-        <GlobalLoadingProvider>
-          {/* AppNav hides itself on /login, which is the only unauthenticated
-              screen, so the header can live here unconditionally. */}
-          <AppHeader isLocalAdmin={isLocalAdmin} modules={modules} />
-          {flash === "claim_failed" && (
-            <div className="mx-auto mt-4 max-w-6xl px-4">
-              <p
-                role="alert"
-                className="border border-[var(--color-danger)] bg-[var(--panel-raised)] px-3 py-2 text-sm text-[var(--color-danger)]"
-              >
-                You are signed in, but your guest requests from this device could not be linked
-                to your account. Ask the office to check, or try signing in again.
-              </p>
-            </div>
-          )}
-          {children}
-        </GlobalLoadingProvider>
+          <GlobalLoadingProvider>
+            {/* AppHeader renders the top bar, the scrolling content area and the
+                bottom tab bar, in that order. AppNav hides itself on /login. */}
+            <AppHeader isLocalAdmin={isLocalAdmin} modules={modules}>
+              {flash === "claim_failed" && (
+                <div className="mx-auto mt-4 max-w-6xl px-4">
+                  <p
+                    role="alert"
+                    className="border border-[var(--color-danger)] bg-[var(--panel-raised)] px-3 py-2 text-sm text-[var(--color-danger)]"
+                  >
+                    You are signed in, but your guest requests from this device could not be linked
+                    to your account. Ask the office to check, or try signing in again.
+                  </p>
+                </div>
+              )}
+              {children}
+            </AppHeader>
+          </GlobalLoadingProvider>
         </div>
       </body>
     </html>

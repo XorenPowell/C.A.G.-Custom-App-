@@ -63,7 +63,7 @@ export default function AppNav({
     return (
       <nav
         aria-label="Main"
-        className="ui-glass fixed inset-x-0 bottom-0 z-30 border-t border-[var(--c-border)] pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="ui-glass relative z-30 shrink-0 border-t border-[var(--c-border)] pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="flex gap-1 overflow-x-auto px-2 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {items.map((item) => {

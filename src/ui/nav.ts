@@ -21,3 +21,13 @@ export const CUSTOMER_TABS: readonly TabItem[] = [
   { href: "/c/jobs", label: "My jobs", icon: "list" },
   { href: "/c/account", label: "Account", icon: "user" },
 ];
+
+/** The Accounts & permissions tools. Shared by the admin page row and the phone title. */
+export const ADMIN_TOOLS: readonly TabItem[] = [
+  { href: "/admin/accounts", label: "Accounts" },
+  { href: "/admin/presets", label: "Presets" },
+  { href: "/admin/zones", label: "Zones" },
+  { href: "/admin/dispatch", label: "Dispatch" },
+  { href: "/admin/request-form", label: "Request form" },
+  { href: "/admin/paperwork", label: "Paperwork" },
+];
