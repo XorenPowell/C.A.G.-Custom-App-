@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getMyProfile } from "@/lib/profile";
 import { homeFor } from "@/lib/roles";
 import { signOut } from "@/app/actions/auth";
+import NotificationBell from "@/ui/NotificationBell";
 import TopBar from "@/ui/TopBar";
 import ActiveTabBar from "@/ui/ActiveTabBar";
 import { CUSTOMER_TABS } from "@/ui/nav";
@@ -17,11 +18,14 @@ export default async function CustomerLayout({ children }: { children: React.Rea
       <TopBar
         title="C.A.G."
         right={
-          <form action={signOut}>
-            <button type="submit" className="btn btn-sm">
-              Sign out
-            </button>
-          </form>
+          <div className="flex items-center">
+            <NotificationBell href="/c/notifications" />
+            <form action={signOut}>
+              <button type="submit" className="btn btn-sm">
+                Sign out
+              </button>
+            </form>
+          </div>
         }
       />
       <main className="mx-auto w-full min-w-0 max-w-xl px-4 pb-28 pt-4 md:py-10">{children}</main>

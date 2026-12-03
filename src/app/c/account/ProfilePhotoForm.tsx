@@ -11,8 +11,10 @@ export default function ProfilePhotoForm({ hasPhoto }: { hasPhoto: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
+  const formRef = useRef<HTMLFormElement>(null);
   return (
     <form
+      ref={formRef}
       className="flex flex-col gap-2"
       action={(fd) => {
         if (!fileRef.current?.files?.length) {
@@ -31,8 +33,18 @@ export default function ProfilePhotoForm({ hasPhoto }: { hasPhoto: boolean }) {
         });
       }}
     >
-      <input ref={fileRef} name="photo" type="file" accept="image/*" className="text-sm" disabled={pending} />
-      <button type="submit" className="btn btn-sm self-start" disabled={pending}>
+      {/* The picker opens from the button; picking a photo saves it straight away. */}
+      <input
+        ref={fileRef}
+        name="photo"
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        disabled={pending}
+        onChange={() => formRef.current?.requestSubmit()}
+      />
+      <button type="button" className="btn btn-sm self-start" disabled={pending} onClick={() => fileRef.current?.click()}>
         {pending ? "Saving…" : hasPhoto ? "Change photo" : "Add photo"}
       </button>
       {error && (

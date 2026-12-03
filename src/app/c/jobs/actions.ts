@@ -22,23 +22,27 @@ export async function saveFirstName(formData: FormData) {
 export async function acceptQuote(formData: FormData) {
   const jobId = String(formData.get("job_id") ?? "");
   const signedName = String(formData.get("signed_name") ?? "").trim();
+  // Accepting from a job's own page returns there; anything else goes to the list.
+  const rt = String(formData.get("return_to") ?? "");
+  const back = /^\/c\/jobs\/[0-9a-f-]{36}$/i.test(rt) ? rt : "/c/jobs";
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/login?next=/c/jobs");
+  if (!auth.user) redirect("/login?next=" + back);
 
   const { data, error } = await supabase.rpc("accept_quote", {
     p_job: jobId,
     p_signed_name: signedName || null,
   });
-  if (error) redirect("/c/jobs?error=" + encodeURIComponent(error.message));
+  if (error) redirect(back + "?error=" + encodeURIComponent(error.message));
   if (data === "agreement_required") {
     redirect(
-      "/c/jobs?error=" +
+      back + "?error=" +
         encodeURIComponent("Type your full name to sign the customer agreement, then accept."),
     );
   }
 
   revalidatePath("/c/jobs");
-  redirect("/c/jobs");
+  revalidatePath(back);
+  redirect(back);
 }

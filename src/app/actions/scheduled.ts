@@ -12,6 +12,7 @@ export type ScheduledPayload = {
   /** UTC instant. */
   due_at: string;
   note: string | null;
+  importance?: "normal" | "urgent";
 };
 
 export async function addScheduledAction(payload: ScheduledPayload): Promise<ActionResult> {
@@ -30,6 +31,7 @@ export async function addScheduledAction(payload: ScheduledPayload): Promise<Act
     kind: payload.kind,
     due_at: payload.due_at,
     note: orNull(payload.note),
+    importance: payload.importance === "urgent" ? "urgent" : "normal",
   });
 
   // The parent's follow_up_at is maintained by a trigger, so nothing else
@@ -42,7 +44,7 @@ export async function addScheduledAction(payload: ScheduledPayload): Promise<Act
 
 export async function updateScheduledAction(
   id: string,
-  patch: { kind?: FollowUpKind; due_at?: string; note?: string | null },
+  patch: { kind?: FollowUpKind; due_at?: string; note?: string | null; importance?: "normal" | "urgent" },
 ): Promise<ActionResult> {
   const supabase = await createClient();
 
@@ -50,6 +52,7 @@ export async function updateScheduledAction(
   if (patch.kind !== undefined) row.kind = patch.kind;
   if (patch.due_at !== undefined) row.due_at = patch.due_at;
   if (patch.note !== undefined) row.note = orNull(patch.note);
+  if (patch.importance !== undefined) row.importance = patch.importance;
   if (Object.keys(row).length === 0) return ok();
 
   const { error } = await supabase.from("scheduled_actions").update(row).eq("id", id);
@@ -125,6 +128,7 @@ export async function addAction(payload: {
   at: string;
   note: string | null;
   outcome: string | null;
+  importance?: "normal" | "urgent";
 }): Promise<ActionResult> {
   const supabase = await createClient();
 
@@ -144,6 +148,7 @@ export async function addAction(payload: {
       kind: payload.kind,
       due_at: payload.at,
       note: payload.note,
+      importance: payload.importance,
     });
   }
 
@@ -161,3 +166,37 @@ export async function addAction(payload: {
   return ok();
 }
 
+
+/**
+ * Marks the next action on a record urgent or normal: the one the card and
+ * work queue are showing, which is the urgent one first, then the earliest.
+ */
+export async function setNextActionImportance(
+  target: { partnership_id?: string; job_id?: string },
+  urgent: boolean,
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const column = target.partnership_id ? "partnership_id" : "job_id";
+  const parentId = target.partnership_id ?? target.job_id;
+  if (!parentId) return fail("Nothing to update.");
+
+  const { data, error: readError } = await supabase
+    .from("scheduled_actions")
+    .select("id")
+    .eq(column, parentId)
+    .eq("importance", urgent ? "normal" : "urgent")
+    .order("due_at")
+    .limit(1);
+  if (readError) return fail(readError.message);
+  const row = (data ?? [])[0] as { id: string } | undefined;
+  if (!row) return ok();
+
+  const { error } = await supabase
+    .from("scheduled_actions")
+    .update({ importance: urgent ? "urgent" : "normal" })
+    .eq("id", row.id);
+  if (error) return fail(error.message);
+
+  revalidatePath("/", "layout");
+  return ok();
+}

@@ -102,10 +102,23 @@ function TimeSelect({
 
 type StepKey = "job" | "arrival" | "addresses" | "book" | "call" | "contact";
 
-export default function Questionnaire({ services }: { services: QuestionnaireService[] }) {
+export type SavedAddressOption = { id: string; label: string; address: string };
+/** Book again: the service and addresses of an earlier job. */
+export type QuestionnairePrefill = { serviceId: string | null; stops: string[] };
+
+export default function Questionnaire({
+  services,
+  savedAddresses = [],
+  prefill,
+}: {
+  services: QuestionnaireService[];
+  /** A signed-in customer's saved addresses, offered on the addresses step. */
+  savedAddresses?: SavedAddressOption[];
+  prefill?: QuestionnairePrefill;
+}) {
   const [job, setJob] = useState("");
   const [days, setDays] = useState<Day[]>([{ date: "", from: "", to: "" }]);
-  const [stops, setStops] = useState<string[]>([""]);
+  const [stops, setStops] = useState<string[]>(prefill?.stops?.length ? prefill.stops : [""]);
   const [book, setBook] = useState<Book>("");
   const [callDate, setCallDate] = useState("");
   const [callTime, setCallTime] = useState("");
@@ -161,7 +174,7 @@ export default function Questionnaire({ services }: { services: QuestionnaireSer
   }
 
   async function submit() {
-    const service = services[0];
+    const service = services.find((x) => x.id === prefill?.serviceId) ?? services[0];
     if (!service) {
       setError("No job type is set up yet. Ask the office to check the request form.");
       return;
@@ -372,6 +385,24 @@ export default function Questionnaire({ services }: { services: QuestionnaireSer
           <Step title="Address(es)" hint="Add one line for each stop. The first address decides which dispatcher gets your request.">
             {stops.map((s, i) => (
               <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                {savedAddresses.length > 0 && (
+                  <select
+                    aria-label={`Use a saved address for address ${i + 1}`}
+                    value=""
+                    onChange={(e) => {
+                      const a = savedAddresses.find((x) => x.id === e.target.value);
+                      if (a) setStops((prev) => prev.map((x, n) => (n === i ? a.address : x)));
+                    }}
+                    style={{ ...field, width: 110, flex: "none" }}
+                  >
+                    <option value="">Saved</option>
+                    {savedAddresses.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   aria-label={`Address ${i + 1}`}
                   value={s}

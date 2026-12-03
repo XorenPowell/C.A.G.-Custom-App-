@@ -123,9 +123,14 @@ export default function WorkQueue({
                 <span className="badge ml-2 border-[var(--color-line)] text-[10px] text-[var(--text-faint)]">
                   {KIND_BADGE[it.kind]}
                 </span>
+                {it.urgent && (
+                  <span className="badge ml-1 border-[var(--c-danger)] text-[10px] text-[var(--c-danger)]">
+                    URGENT
+                  </span>
+                )}
                 {tab === "calls" && it.followKind && it.followKind !== "call" && (
                   <span className="badge ml-1 border-[var(--color-accent)] text-[10px] text-[var(--color-accent)]">
-                    {it.followKind.toUpperCase()}
+                    {it.followKind === "quote_change" ? "QUOTE CHANGE" : it.followKind.toUpperCase()}
                   </span>
                 )}
                 <div className="muted truncate text-xs">{it.subtitle}</div>

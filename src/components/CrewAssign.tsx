@@ -5,7 +5,7 @@ import Badge from "@/ui/Badge";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useGlobalTransition } from "@/lib/useGlobalTransition";
-import { assignWorker, removeWorker, sendToOpenBoard, skipOffer, startOffers } from "@/app/actions/crew";
+import { assignWorker, removeWorker, sendToOpenBoard, setSeatDetails, skipOffer, startOffers } from "@/app/actions/crew";
 import DispatchPicker from "@/components/DispatchPicker";
 import { dateLongDisplayNoYear, instantDisplay, timeDisplay } from "@/lib/format";
 import type { EntityFull } from "@/lib/types";
@@ -26,6 +26,9 @@ export type CrewSeat = {
   id: string;
   entity_id: string | null;
   is_leader: boolean;
+  is_point_of_contact: boolean;
+  /** Minutes before arrival to be online; null = the default (15). */
+  online_lead_minutes: number | null;
   /** What the seat is for, e.g. Driver or Helper. */
   role: string | null;
   /** When a crew put one of its people in the seat: their name. */
@@ -104,6 +107,9 @@ export default function CrewAssign({
   const [list, setList] = useState<string[]>(pool);
   // "offer" adds to the offer list; a seat id hand picks into that seat.
   const [picker, setPicker] = useState<string | null>(null);
+  // Taking a worker off asks why first; the worker is told.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
 
   const nameOf = (id: string | null) =>
     (id && entities.find((e) => e.id === id)?.entity_name) || "Removed entity";
@@ -184,19 +190,100 @@ export default function CrewAssign({
                     </Link>
                     {s.member_name ? ` (${s.member_name})` : ""}
                     {s.is_leader ? " (leader)" : ""}
+                    {s.is_point_of_contact ? " (point of contact)" : ""}
                   </>
                 ) : (
                   <span className="muted">Open</span>
                 )}
                 {availability(s) && <span className="muted block text-xs">Available {availability(s)}</span>}
                 </span>
+                {s.entity_id && !s.member_name && (
+                  <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-[var(--c-text)]">
+                    <label className="flex min-h-11 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={s.is_leader}
+                        disabled={pending}
+                        onChange={(e) =>
+                          run(() => setSeatDetails(jobId, s.id, e.target.checked, s.is_point_of_contact, s.online_lead_minutes))
+                        }
+                      />
+                      Crew leader
+                    </label>
+                    <label className="flex min-h-11 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={s.is_point_of_contact}
+                        disabled={pending}
+                        onChange={(e) =>
+                          run(() => setSeatDetails(jobId, s.id, s.is_leader, e.target.checked, s.online_lead_minutes))
+                        }
+                      />
+                      Point of contact
+                    </label>
+                    <label className="flex min-h-11 items-center gap-2">
+                      Online
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={240}
+                        className="input !w-16"
+                        placeholder="15"
+                        defaultValue={s.online_lead_minutes ?? ""}
+                        disabled={pending}
+                        aria-label="Minutes before arrival to be online"
+                        onBlur={(e) => {
+                          const v = e.target.value.trim() === "" ? null : Number(e.target.value);
+                          if (v === s.online_lead_minutes) return;
+                          run(() => setSeatDetails(jobId, s.id, s.is_leader, s.is_point_of_contact, v));
+                        }}
+                      />
+                      min before
+                    </label>
+                  </span>
+                )}
+                {removing === s.id && (
+                  <span className="mt-1 flex flex-col gap-2">
+                    <label className="label !mb-0" htmlFor={`rm-${s.id}`}>
+                      Why are they coming off? (they are told)
+                    </label>
+                    <input
+                      id={`rm-${s.id}`}
+                      className="input"
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                    <span className="flex gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger"
+                        disabled={pending}
+                        onClick={() => {
+                          const r = reason;
+                          setRemoving(null);
+                          setReason("");
+                          run(() => removeWorker(jobId, s.id, r));
+                        }}
+                      >
+                        Take off
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => setRemoving(null)}>
+                        Keep
+                      </button>
+                    </span>
+                  </span>
+                )}
               </span>
               {s.entity_id ? (
                 <button
                   type="button"
                   className="btn btn-sm btn-danger"
                   disabled={pending}
-                  onClick={() => run(() => removeWorker(jobId, s.id))}
+                  onClick={() => {
+                    setReason("");
+                    setRemoving(s.id);
+                  }}
                 >
                   Remove
                 </button>

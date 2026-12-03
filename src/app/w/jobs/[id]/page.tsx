@@ -11,6 +11,7 @@ import Badge from "@/ui/Badge";
 import KeyValue from "@/ui/KeyValue";
 import { Stack } from "@/ui/Layout";
 import CrewSeats from "./CrewSeats";
+import NewTimeCard from "./NewTimeCard";
 import WorkerJobActions, { type DoneSlide, type MyPhoto } from "./WorkerJobActions";
 import { WORKER_LIST_COLUMNS, payLine, seatLine, type WorkerJobRow } from "../../worker-jobs";
 
@@ -59,7 +60,13 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
     .select("id, name")
     .eq("active", true)
     .order("name");
-  const error = expireError ?? readError ?? membersError;
+  // My answer to a new time, when the job is waiting on one (migration 084).
+  const { data: timeRow, error: timeError } = await supabase
+    .from("job_time_confirmations")
+    .select("status, alt_time")
+    .eq("job_id", id)
+    .maybeSingle();
+  const error = expireError ?? readError ?? membersError ?? timeError;
 
   if (error) {
     return (
@@ -124,9 +131,40 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
           {j.title || j.service || j.job_number}
         </h1>
         <p className="text-[15px] text-[var(--c-muted)]">
-          {j.worker_status} · {j.job_number}
+          {j.status === "time_changed" ? "New time, confirming" : j.worker_status} · {j.job_number}
         </p>
       </div>
+
+      {j.status === "time_changed" && j.on_crew && timeRow && (
+        <NewTimeCard
+          jobId={j.job_id}
+          when={`${j.job_date ? dateLongDisplayNoYear(j.job_date) : ""}${j.arrival_time ? `, ${timeDisplay(j.arrival_time)}` : ""}`}
+          answer={timeRow.status as "pending" | "yes" | "no"}
+          altTime={timeRow.alt_time}
+        />
+      )}
+
+      {j.on_crew && j.be_online_by && (
+        <Card className="flex flex-col gap-0.5">
+          <span className="text-[12px] font-semibold uppercase tracking-[0.72px] text-[var(--c-muted)]">Be online by</span>
+          <span className="font-heading text-[40px] font-extrabold leading-[1.18] tracking-[-0.6px] text-[var(--c-text)]">
+            {new Date(j.be_online_by).toLocaleTimeString("en-US", {
+              hour: "numeric",
+              minute: "2-digit",
+              timeZone: "America/Chicago",
+            })}
+          </span>
+        </Card>
+      )}
+
+      {j.on_crew && (j.my_is_leader || j.my_is_point_of_contact) && (
+        <Card className="text-[15px] text-[var(--c-text)]">
+          {j.my_is_leader && <p>You&apos;re the crew leader.</p>}
+          {j.my_is_point_of_contact && (
+            <p>You&apos;re the point of contact: you keep in touch with the customer.</p>
+          )}
+        </Card>
+      )}
 
       {pay && (
         <Card className="flex items-start justify-between gap-3">

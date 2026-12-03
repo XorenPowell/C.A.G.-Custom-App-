@@ -18,6 +18,7 @@ const NOW_HINT: Record<string, string> = {
   "Quote accepted": "Fill the seats in the Crew panel. The last seat moves the job to Assigned.",
   Assigned: "The crew is full. Request a deposit, or book it with no deposit.",
   "Pending deposit": "Waiting for the deposit. Mark it paid when Square shows it.",
+  time_changed: "The time changed. Each worker is asked if the new time works. The job returns once everyone says yes.",
   Booked: "Booked. The crew presses On the way from their phones.",
   "On the way": "The crew is on the way. Their arrival photo starts the job.",
   Working: "The crew is working. The job moves on when every worker presses Complete.",

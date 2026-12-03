@@ -18,7 +18,7 @@ export const WORKER_TABS: readonly TabItem[] = [
  * bar: job pages, the profile sub-pages and My crew. The layout bar and the
  * tab bar both step aside under these prefixes.
  */
-export const WORKER_SUBPAGE_PREFIXES: readonly string[] = ["/w/jobs/", "/w/profile/", "/w/crew"];
+export const WORKER_SUBPAGE_PREFIXES: readonly string[] = ["/w/jobs/", "/w/profile/", "/w/crew", "/w/notifications", "/w/earnings"];
 
 export const CUSTOMER_TABS: readonly TabItem[] = [
   { href: "/c", label: "Home", icon: "home" },
@@ -34,4 +34,5 @@ export const ADMIN_TOOLS: readonly TabItem[] = [
   { href: "/admin/dispatch", label: "Dispatch" },
   { href: "/admin/request-form", label: "Request form" },
   { href: "/admin/paperwork", label: "Paperwork" },
+  { href: "/admin/support", label: "Support" },
 ];

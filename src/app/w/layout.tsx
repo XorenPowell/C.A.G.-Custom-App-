@@ -4,6 +4,7 @@ import { homeFor } from "@/lib/roles";
 import { signOut } from "@/app/actions/auth";
 import ActiveTabBar from "@/ui/ActiveTabBar";
 import { WORKER_TABS, WORKER_SUBPAGE_PREFIXES } from "@/ui/nav";
+import NotificationBell from "@/ui/NotificationBell";
 import WorkerBar from "./WorkerBar";
 
 // The worker's side. Glass top bar with sign-out, bottom tabs from ui/nav.ts.
@@ -18,11 +19,14 @@ export default async function WorkerLayout({ children }: { children: React.React
       <WorkerBar
         name={profile.full_name}
         right={
-          <form action={signOut}>
-            <button type="submit" className="btn btn-sm">
-              Sign out
-            </button>
-          </form>
+          <div className="flex items-center">
+            <NotificationBell href="/w/notifications" />
+            <form action={signOut}>
+              <button type="submit" className="btn btn-sm">
+                Sign out
+              </button>
+            </form>
+          </div>
         }
       />
       <main className="mx-auto w-full min-w-0 max-w-xl px-4 pb-28 pt-4">{children}</main>

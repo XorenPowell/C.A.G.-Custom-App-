@@ -52,5 +52,10 @@ export function canReach(role: Role, pathname: string): boolean {
   if (under(pathname, "/admin")) return role === "local_admin";
   // Paperwork to sign: any account, each sees only its own (RLS).
   if (under(pathname, "/paperwork")) return true;
+  // The notification inbox and its settings: any account.
+  if (under(pathname, "/notifications")) return true;
+  // Account pages, contact support and the company pages: any account.
+  if (under(pathname, "/account") || under(pathname, "/support")) return true;
+  if (pathname === "/about" || pathname === "/terms" || pathname === "/privacy") return true;
   return role === "dispatcher" || role === "local_admin";
 }

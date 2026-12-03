@@ -8,6 +8,7 @@ import { seatLine, type ArrivalWindow, type OpenSeat } from "./worker-jobs";
 import Button from "@/ui/Button";
 import ActionBar from "@/ui/ActionBar";
 import Card from "@/ui/Card";
+import SoftAlert from "@/ui/SoftAlert";
 
 function secondsLeft(expiresAt: string | null): number | null {
   if (!expiresAt) return null;
@@ -61,6 +62,7 @@ export default function TakePass({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [clash, setClash] = useState<string | null>(null);
   const [asking, setAsking] = useState<"take" | "hold" | null>(null);
   const [left, setLeft] = useState<number | null>(secondsLeft(expiresAt));
   const [windowIndex, setWindowIndex] = useState(0);
@@ -105,7 +107,9 @@ export default function TakePass({
       setMessage(null);
       const res = await fn();
       if (res.error) {
-        setError(res.error);
+        // A double-booking is a soft alert, not a red error.
+        if (res.error.startsWith("Double-booked")) setClash(res.error.replace(/^Double-booked:\s*/, ""));
+        else setError(res.error);
         return;
       }
       setAsking(null);
@@ -130,6 +134,16 @@ export default function TakePass({
       : null;
 
   return (
+    <>
+    <SoftAlert
+      open={clash !== null}
+      title="You're already booked then"
+      message={clash ?? ""}
+      actionLabel="See my jobs"
+      actionHref="/w"
+      onClose={() => setClash(null)}
+    />
+
     <div className="space-y-4">
       {left !== null && (
         <div
@@ -313,5 +327,6 @@ export default function TakePass({
         </ActionBar>
       )}
     </div>
+    </>
   );
 }

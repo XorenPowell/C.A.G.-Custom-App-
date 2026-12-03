@@ -64,3 +64,18 @@ export async function markJobBeingReviewed(jobId: string): Promise<StatusResult>
   revalidatePath("/");
   return { error: null };
 }
+
+/** Carry on with a new time without waiting for every worker (migration 084). */
+export async function resolveTimeChange(jobId: string): Promise<StatusResult> {
+  const me = await getMyProfile();
+  if (!me || me.status !== "active" || (me.role !== "dispatcher" && me.role !== "local_admin")) {
+    return { error: "Only staff can do that." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("resolve_time_change", { p_job: jobId });
+  if (error) return { error: error.message };
+  revalidatePath(`/jobs/${jobId}`);
+  revalidatePath("/jobs");
+  revalidatePath("/");
+  return { error: null };
+}

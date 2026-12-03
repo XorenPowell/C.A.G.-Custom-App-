@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import AppNav, { navFor } from "@/components/AppNav";
+import NotificationBell from "@/ui/NotificationBell";
 import { ADMIN_TOOLS } from "@/ui/nav";
 import { signOut } from "@/app/actions/auth";
 
@@ -75,6 +76,7 @@ export default function AppHeader({
           <p className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold text-[var(--c-text)]">
             {activeLabel}
           </p>
+          <NotificationBell />
           <form action={signOut} className="shrink-0">
             <button type="submit" className="btn btn-sm">
               Sign out
@@ -94,7 +96,10 @@ export default function AppHeader({
             C.A.G.
           </Link>
           <AppNav isLocalAdmin={isLocalAdmin} modules={modules} layout="pills" />
-          <form action={signOut} className="ml-auto shrink-0">
+          <div className="ml-auto">
+            <NotificationBell />
+          </div>
+          <form action={signOut} className="shrink-0">
             <button type="submit" className="btn btn-sm">
               Sign out
             </button>

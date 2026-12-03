@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
 import { acceptQuote, saveFirstName } from "./actions";
+import AcceptQuoteButton from "./AcceptQuoteButton";
 import Card from "@/ui/Card";
 import Badge from "@/ui/Badge";
 import Button from "@/ui/Button";
@@ -53,7 +55,16 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 }
 
 /** The quote as pay plus fees, the same figures the dispatcher's ticket uses. */
-function Quote({ j, agreementBody }: { j: CustomerJob; agreementBody: string | null }) {
+function Quote({
+  j,
+  agreementBody,
+  agreementWaiting,
+}: {
+  j: CustomerJob;
+  agreementBody: string | null;
+  /** An agreement is waiting in their Tasks (paperwork) and the customer agreement is not signed. */
+  agreementWaiting: boolean;
+}) {
   const crew = (j.quote_seat_lines ?? []).map((l) => `${l.role} ×${l.count}`).join(", ");
 
   return (
@@ -94,9 +105,7 @@ function Quote({ j, agreementBody }: { j: CustomerJob; agreementBody: string | n
               </div>
             </>
           )}
-          <Button type="submit" variant="primary" size="lg" className="w-full text-[17px]">
-            Accept quote
-          </Button>
+          <AcceptQuoteButton blocked={agreementWaiting && !j.agreement_signed} />
         </form>
       )}
     </div>
@@ -127,6 +136,14 @@ export default async function CustomerJobsPage({
     .order("effective_from", { ascending: false })
     .limit(1)
     .maybeSingle();
+
+  // An agreement already sent to this customer as paperwork and not yet signed.
+  const { count: waitingCount } = await supabase
+    .from("paperwork_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending")
+    .ilike("title", "%agreement%");
+  const agreementWaiting = (waitingCount ?? 0) > 0;
 
   const failure = linkError ?? error ?? agreementError;
   if (failure) {
@@ -174,9 +191,13 @@ export default async function CustomerJobsPage({
               <li key={j.job_id}>
                 <Card className="flex flex-col gap-3">
                   <div className="flex items-start gap-2">
-                    <p className="font-heading min-w-0 flex-1 text-[20px] font-bold leading-[1.18] tracking-[-0.3px] text-[var(--c-text)]">
+                    <Link
+                      href={`/c/jobs/${j.job_id}`}
+                      className="font-heading flex min-h-11 min-w-0 flex-1 items-center text-[20px] font-bold leading-[1.18] tracking-[-0.3px] text-[var(--c-text)]"
+                    >
                       {j.title || j.service || j.job_number}
-                    </p>
+                      <span aria-hidden className="ml-1 text-[var(--c-muted)]">›</span>
+                    </Link>
                     <Badge tone={statusTone(j.status)}>{j.status_label}</Badge>
                   </div>
                   {j.job_date ? (
@@ -213,7 +234,7 @@ export default async function CustomerJobsPage({
                       </p>
                     </div>
                   ) : null}
-                  {j.quote_type ? <Quote j={j} agreementBody={agreement?.body ?? null} /> : null}
+                  {j.quote_type ? <Quote j={j} agreementBody={agreement?.body ?? null} agreementWaiting={agreementWaiting} /> : null}
                 </Card>
               </li>
             );

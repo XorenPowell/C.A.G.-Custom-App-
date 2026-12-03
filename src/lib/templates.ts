@@ -31,6 +31,8 @@ export const TEMPLATE_VARS: { token: string; description: string }[] = [
   { token: "entity_names", description: "Assigned entities, comma separated" },
   { token: "poc_name", description: "Entity point of contact" },
   { token: "poc_phone", description: "Entity POC phone, formatted" },
+  { token: "crew_leader", description: "Name of the crew leader on the job" },
+  { token: "point_of_contact", description: "Name of the point of contact (keeps in touch with the customer)" },
   { token: "zone", description: "Job zone" },
   {
     token: "pay",
@@ -60,6 +62,8 @@ export type TemplateContext = {
   entity_names: string;
   poc_name: string;
   poc_phone: string;
+  crew_leader: string;
+  point_of_contact: string;
   zone: string;
   pay: string;
   details: string;
@@ -95,7 +99,12 @@ export type TemplateEntity = {
   pay: number | null;
   /** Whose phone/name represents the job when no specific recipient is targeted. At most one per job. */
   is_leader?: boolean;
+  is_point_of_contact?: boolean;
 };
+
+function leaderOf(e: TemplateEntity | undefined): string {
+  return e ? e.poc_name || e.entity_name : "";
+}
 
 /** "Mon, Aug 10, 2026, 6:00 AM – 8:00 AM" — or just the date, or "" if unset. */
 function formatArrivalWindow(w: TemplateArrivalWindow | undefined): string {
@@ -152,6 +161,8 @@ export function buildContext(
     entity_names: entities.map((e) => e.entity_name).join(", "),
     poc_name: poc?.poc_name ?? "",
     poc_phone: poc?.poc_phone ? phoneDisplay(poc.poc_phone) : "",
+    crew_leader: leaderOf(entities.find((e) => e.is_leader)),
+    point_of_contact: leaderOf(entities.find((e) => e.is_point_of_contact)),
     zone: zone === "—" ? "" : zone,
     pay: poc?.pay != null ? money(poc.pay) : "",
     details: job.details ?? "",

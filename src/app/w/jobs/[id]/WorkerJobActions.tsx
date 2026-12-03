@@ -215,7 +215,7 @@ export default function WorkerJobActions({
               </Button>
             </>
           ) : (
-            <SlideToConfirm label={label(next)} disabled={pending} onConfirm={() => pressStep(next)} />
+            <SlideToConfirm label={next.kind === "online" ? "Slide to start" : label(next)} disabled={pending} onConfirm={() => pressStep(next)} />
           )}
         </Card>
       )}

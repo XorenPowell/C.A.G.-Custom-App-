@@ -6,9 +6,10 @@ export type ScheduledAction = {
   id: string;
   partnership_id: string | null;
   job_id: string | null;
-  kind: FollowUpKind;
+  kind: FollowUpKind | "quote_change";
   due_at: string;
   note: string | null;
+  importance: "normal" | "urgent";
   created_at: string;
 };
 

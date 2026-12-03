@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, instantDisplay, timeDisplay } from "@/lib/format";
 import TakePass from "./TakePass";
 import ProfileTasks from "@/components/ProfileTasks";
+import { getMyRemovedJobs } from "@/lib/worker-money";
 import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "./worker-jobs";
 
 function JobCard({ j, action }: { j: WorkerJobRow; action?: React.ReactNode }) {
@@ -54,6 +55,7 @@ export default async function WorkerHomePage() {
     );
   }
 
+  const removed = await getMyRemovedJobs();
   const rows = (data ?? []) as unknown as WorkerJobRow[];
   const offers = rows.filter((j) => !j.on_crew && j.offer_outcome === "offered");
   const board = rows.filter((j) => !j.on_crew && j.worker_status === "Open board");
@@ -63,6 +65,33 @@ export default async function WorkerHomePage() {
     <div className="space-y-6">
       {/* Paperwork to sign stays at the top until it is done. */}
       <ProfileTasks hideWhenEmpty />
+      <Link href="/w/earnings" className="card card-pad flex min-h-11 items-center justify-between text-[16px] font-semibold">
+        Earnings
+        <span aria-hidden className="muted">›</span>
+      </Link>
+      {removed.error && (
+        <p role="alert" className="card card-pad text-sm text-[var(--color-danger)]">
+          Could not load your changes: {removed.error}
+        </p>
+      )}
+      {removed.rows.length > 0 && (
+        <section>
+          <h2 className="font-heading mb-2 text-lg font-bold">Changes</h2>
+          <ul className="space-y-3">
+            {removed.rows.map((r) => (
+              <li key={r.job_id} className="card card-pad text-sm">
+                <Link href={`/w/jobs/${r.job_id}`} className="block">
+                  <span className="font-semibold">
+                    You were taken off {r.title || r.job_number}
+                    {r.job_date ? `, ${dateLongDisplayNoYear(r.job_date)}` : ""}
+                  </span>
+                  {r.reason && <span className="muted block">{r.reason}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {offers.length > 0 && (
         <section>
           <h2 className="font-heading mb-2 text-lg font-bold">Offers</h2>

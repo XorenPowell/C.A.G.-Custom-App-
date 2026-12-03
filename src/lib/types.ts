@@ -370,6 +370,10 @@ export type JobWorker = {
   assigned_via: "offer" | "queue" | "manual" | "vendor" | null;
   /** Whose phone/name a template uses for {{poc_name}}/{{poc_phone}} when no specific recipient is targeted. */
   is_leader: boolean;
+  /** The one who keeps in touch with the customer (migration 048). */
+  is_point_of_contact: boolean;
+  /** Minutes before arrival the seat must be online; null = the default (migration 084). */
+  online_lead_minutes: number | null;
   sort_order: number;
   /** What the seat is for, e.g. Driver or Helper (migration 078). */
   role: string | null;

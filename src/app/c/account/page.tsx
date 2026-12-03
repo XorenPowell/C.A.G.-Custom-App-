@@ -6,6 +6,9 @@ import { phoneDisplay } from "@/lib/format";
 import ProfilePhotoForm from "./ProfilePhotoForm";
 import ProfileTasks from "@/components/ProfileTasks";
 import ProfilePaperwork from "@/components/ProfilePaperwork";
+import Card from "@/ui/Card";
+import ListRow from "@/ui/ListRow";
+import AccountMenu from "@/components/account/AccountMenu";
 
 // My account: who I am (name, phone, photo), and sign out.
 export default async function CustomerAccountPage() {
@@ -64,6 +67,14 @@ export default async function CustomerAccountPage() {
       {/* Tasks stay here until they are done; each one opens its own page. */}
       <ProfileTasks />
       <ProfilePaperwork />
+
+      <Card className="px-4">
+        <ListRow href="/c/account/addresses" last>
+          <span className="text-[16px] font-semibold">Saved addresses</span>
+        </ListRow>
+      </Card>
+
+      <AccountMenu />
 
       <form action={signOut}>
         <button type="submit" className="btn w-full">

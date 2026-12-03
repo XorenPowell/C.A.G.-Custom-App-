@@ -4,6 +4,7 @@ import { isCrewEntity } from "@/lib/format";
 import { signOut } from "@/app/actions/auth";
 import Card from "@/ui/Card";
 import ListRow from "@/ui/ListRow";
+import AccountMenu from "@/components/account/AccountMenu";
 
 /** Up to two letters from the name: first and last word's initials. */
 function initialsOf(name: string): string {
@@ -34,6 +35,9 @@ export default async function WorkerProfilePage() {
     { href: "/w/profile/tasks", label: "Tasks" },
     { href: "/w/profile/rates", label: "Rates & skills" },
     { href: "/w/profile/pay", label: "Pay details" },
+    { href: "/w/profile/availability", label: "Times I can't work" },
+    { href: "/w/earnings", label: "Earnings" },
+    { href: "/w/jobs/past", label: "Past jobs" },
     ...(isCrew ? [{ href: "/w/crew", label: "My crew" }] : []),
   ];
 
@@ -68,6 +72,9 @@ export default async function WorkerProfilePage() {
           ))}
         </ul>
       </Card>
+
+      {/* Account basics: details, address, password, notifications, agreements, support, legal, delete. */}
+      <AccountMenu />
 
       <form action={signOut}>
         <button type="submit" className="btn ui-btn-md w-full">

@@ -179,29 +179,18 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
   // Arrival windows are rewritten wholesale, same pattern as workers. A
   // trigger on job_arrival_windows keeps jobs.arrival_date/arrival_time
   // mirroring the earliest populated window.
-  const delWindows = await supabase.from("job_arrival_windows").delete().eq("job_id", jobId);
-  if (delWindows.error) return fail(delWindows.error.message);
-
-  // Filter before numbering. Numbering first left a hole in sort_order
-  // whenever a window was cleared (fill only window 2 and it saved as
-  // sort_order 1), which reloaded as an empty slot above a populated one and
-  // shifted the {{arrival_window_N}} template variables by one.
-  const windows = payload.arrival_windows
-    .filter((w) => orNull(w.date))
-    .map((w, i) => ({ ...w, sort_order: i }));
-
-  if (windows.length) {
-    const { error: windowError } = await supabase.from("job_arrival_windows").insert(
-      windows.map((w) => ({
-        job_id: jobId,
-        sort_order: w.sort_order,
-        date: w.date,
-        start_time: w.start_time || null,
-        end_time: w.end_time || null,
-      })),
-    );
-    if (windowError) return fail(windowError.message);
-  }
+  // One transaction (migration 084), so saving the same windows is not seen as a time change.
+  // Filter before numbering: a cleared window must not leave a hole in the slots.
+  const windows = payload.arrival_windows.filter((w) => orNull(w.date));
+  const { error: windowError } = await supabase.rpc("save_job_windows", {
+    p_job: jobId,
+    p_windows: windows.map((w) => ({
+      date: w.date,
+      start_time: w.start_time || null,
+      end_time: w.end_time || null,
+    })),
+  });
+  if (windowError) return fail(windowError.message);
 
   // Other job costs are rewritten wholesale, same pattern as workers.
   const delCosts = await supabase.from("job_costs").delete().eq("job_id", jobId);

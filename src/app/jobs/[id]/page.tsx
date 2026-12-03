@@ -19,6 +19,10 @@ import { getJob, getJobFinancialsOne } from "@/lib/jobs";
 import { getJobActivity } from "@/lib/activity";
 import { getScheduledForJob } from "@/lib/scheduled";
 import PlannedActions from "@/components/PlannedActions";
+import JobHistory from "@/components/JobHistory";
+import JobRatings from "@/components/JobRatings";
+import PaymentLinkField from "@/components/PaymentLinkField";
+import { getJobHistory } from "@/lib/job-history";
 import { followUpLabel, followUpState } from "@/lib/follow-up";
 import { isJobOpen } from "@/lib/types";
 import { getEntitiesFull } from "@/lib/entities";
@@ -32,6 +36,7 @@ import StartReview from "@/components/StartReview";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import { getJobStatuses, getStatusMoves } from "@/lib/job-statuses";
 import CrewAssign, { type CrewOffer } from "@/components/CrewAssign";
+import TimeChangeCard, { type TimeAnswer } from "@/components/TimeChangeCard";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function JobDetailPage({
@@ -55,6 +60,15 @@ export default async function JobDetailPage({
       getJobActivity(id),
     ]);
   const planned = await getScheduledForJob(id);
+  const history = await getJobHistory(id);
+  // The customer payment link, due date and receipt (customer_payments, newest row).
+  const { data: payment } = await (await createClient())
+    .from("customer_payments")
+    .select("square_link, due_on, receipt_url")
+    .eq("job_id", id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   const presets = settings.next_action_presets ?? undefined;
 
   if (!job) notFound();
@@ -74,6 +88,7 @@ export default async function JobDetailPage({
         poc_name: e.poc_name,
         poc_phone: e.poc_phone,
         is_leader: w.is_leader,
+        is_point_of_contact: w.is_point_of_contact,
         // {{pay}} tells a worker what they'll actually receive — net of the
         // transfer fee, not the gross amount billed on the invoice.
         pay: netWorkerPay(
@@ -130,6 +145,8 @@ export default async function JobDetailPage({
       id: w.id,
       entity_id: w.entity_id,
       is_leader: w.is_leader,
+      is_point_of_contact: w.is_point_of_contact,
+      online_lead_minutes: w.online_lead_minutes,
       role: w.role,
       member_name: w.crew_member_id ? (memberName.get(w.crew_member_id) ?? "Crew member") : null,
       available_date: w.available_date,
@@ -137,6 +154,20 @@ export default async function JobDetailPage({
       available_to: w.available_to,
     }));
   const namesRecord = Object.fromEntries(names);
+  // Who has answered a new time (migration 084).
+  let timeAnswers: TimeAnswer[] = [];
+  let timeError: string | null = null;
+  if (job.status === "time_changed") {
+    const { data: rows, error: tErr } = await supabase
+      .from("job_time_confirmations")
+      .select("entity_id, status, alt_time")
+      .eq("job_id", id);
+    timeError = tErr?.message ?? null;
+    timeAnswers = ((rows ?? []) as Omit<TimeAnswer, "name">[]).map((r) => ({
+      ...r,
+      name: entities.find((e) => e.id === r.entity_id)?.entity_name ?? "A worker",
+    }));
+  }
   const booked = !["Pending review", "Being reviewed", "Quoted", "Quote accepted", "Assigned", "Pending deposit"].includes(job.status);
   const arrivalDates = booked
     ? [job.confirmed_arrival_date].filter((d): d is string => !!d)
@@ -149,7 +180,7 @@ export default async function JobDetailPage({
 
   // The track is the live path, ending with its first closed status (Completed).
   // Ending statuses (Cancelled, Lost…) and anything after that step stay off it.
-  const liveRows = statusRows.filter((r) => !r.is_ending);
+  const liveRows = statusRows.filter((r) => !r.is_ending && r.code !== "time_changed");
   const firstClosed = liveRows.findIndex((r) => r.is_closed);
   const trackRows = firstClosed >= 0 ? liveRows.slice(0, firstClosed + 1) : liveRows;
   const statusSteps = trackRows.map((r) => ({ key: r.code, label: r.staff_label }));
@@ -225,7 +256,16 @@ export default async function JobDetailPage({
               />
             </Card>
 
-            <Section collapsible defaultOpen={crewOpen} title={`Crew (${seats.filter((s) => s.entity_id).length} of ${seats.length} seats filled)`}>
+            {job.status === "time_changed" &&
+              (timeError ? (
+                <p role="alert" className="text-sm text-[var(--c-danger)]">
+                  Could not load the answers to the new time: {timeError}
+                </p>
+              ) : (
+                <TimeChangeCard jobId={job.id} answers={timeAnswers} />
+              ))}
+
+            <Section collapsible defaultOpen={crewOpen || job.status === "time_changed"} title={`Crew (${seats.filter((s) => s.entity_id).length} of ${seats.length} seats filled)`}>
               {crewLoadError ? (
                 <p role="alert" className="text-sm text-[var(--c-danger)]">
                   Could not load the offers: {crewLoadError.message}
@@ -284,6 +324,7 @@ export default async function JobDetailPage({
                   followUpAt={job.follow_up_at}
                   followUpNote={job.follow_up_note}
                   followUpKind={job.follow_up_kind}
+                  urgent={!!(job as { follow_up_urgent?: boolean }).follow_up_urgent}
                   tone={jobDue}
                   dueLabel={followUpLabel(job)}
                   emptyLabel={jobOpen ? "nothing booked" : job.status}
@@ -308,6 +349,23 @@ export default async function JobDetailPage({
                 entries={activity}
                 emptyHint="Nothing logged yet. Log contact records what was said and books the next call."
               />
+            </Section>
+
+            <Section collapsible defaultOpen={false} title={`History (${history.rows.length})`}>
+              <JobHistory jobId={job.id} rows={history.rows} error={history.error} />
+            </Section>
+
+            <Section collapsible defaultOpen={false} title="Customer payment link">
+              <PaymentLinkField
+                jobId={job.id}
+                link={payment?.square_link ?? null}
+                due={payment?.due_on ?? null}
+                receipt={payment?.receipt_url ?? null}
+              />
+            </Section>
+
+            <Section collapsible defaultOpen={false} title="Customer rating">
+              <JobRatings jobId={job.id} />
             </Section>
 
             <Section collapsible defaultOpen={photosOpen} title="Photos">

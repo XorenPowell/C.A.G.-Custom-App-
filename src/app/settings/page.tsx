@@ -3,6 +3,14 @@ import TopBar from "@/components/TopBar";
 import { signOut } from "@/app/actions/auth";
 
 const SECTIONS = [
+  { href: "/account/profile", label: "My account" },
+  { href: "/account/address", label: "Home address" },
+  { href: "/account/password", label: "Change password" },
+  { href: "/notifications/settings", label: "Notification settings" },
+  { href: "/account/agreements", label: "My agreements" },
+  { href: "/support", label: "Contact support" },
+  { href: "/settings/legal", label: "About, Terms and Privacy text" },
+  { href: "/account/delete", label: "Delete my account" },
   { href: "/settings/lists/service_category", label: "Service Categories" },
   { href: "/settings/lists/inquiry_source", label: "Inquiry Sources" },
   { href: "/settings/lists/zone", label: "Zones" },

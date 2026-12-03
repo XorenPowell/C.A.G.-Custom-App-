@@ -48,7 +48,13 @@ export async function proxy(request: NextRequest) {
   const isPublic =
     path === "/login" ||
     path === "/api/version" ||
-    path === "/api/request-form";
+    path === "/api/request-form" ||
+    // Company pages anyone can read, signed in or not.
+    path === "/about" ||
+    path === "/terms" ||
+    path === "/privacy" ||
+    // The database calls this with a shared secret; the route checks it.
+    path === "/api/notify/flush";
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
@@ -59,14 +65,16 @@ export async function proxy(request: NextRequest) {
 
   // Look up the role. The profile row is readable by its own owner (RLS).
   let role: Role | null = null;
+  let mustChangePassword = false;
   if (user) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role, status")
+      .select("role, status, must_change_password")
       .eq("id", user.id)
       .maybeSingle();
     if (profile && profile.status === "active") {
       role = profile.role as Role;
+      mustChangePassword = profile.must_change_password === true;
     }
   }
 
@@ -76,6 +84,14 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "?error=no_access";
+    return NextResponse.redirect(url);
+  }
+
+  // A new account must choose its own password first. Only that page opens until then.
+  if (user && role && mustChangePassword && !isPublic && path !== "/account/password") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/account/password";
+    url.search = "?first=1";
     return NextResponse.redirect(url);
   }
 

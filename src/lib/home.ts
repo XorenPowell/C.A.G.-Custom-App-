@@ -168,6 +168,8 @@ export type QueueItem = {
   phone: string | null;
   /** call | visit | text | email — only set on queued contacts. */
   followKind?: string;
+  /** The booked action is marked urgent. */
+  urgent?: boolean;
 };
 
 function relLabel(due: string, today: string): string {
@@ -210,10 +212,10 @@ export async function getWorkQueue(asOf?: string): Promise<WorkQueue> {
   const [partnershipsRes, jobsRes, placementsRes, contactsRes] = await Promise.all([
     supabase
       .from("partnerships")
-      .select("id, business_name, follow_up_at, follow_up_note, follow_up_kind, last_contact, status_id"),
+      .select("id, business_name, follow_up_at, follow_up_note, follow_up_kind, follow_up_urgent, last_contact, status_id"),
     supabase
       .from("jobs")
-      .select("id, job_id, customer_name, customer_phone, status, follow_up_at, follow_up_note, follow_up_kind")
+      .select("id, job_id, customer_name, customer_phone, status, follow_up_at, follow_up_note, follow_up_kind, follow_up_urgent")
       .neq("status", "Archived"),
     supabase
       .from("campaign_placements")
@@ -241,7 +243,7 @@ export async function getWorkQueue(asOf?: string): Promise<WorkQueue> {
 
   const partnerships = (partnershipsRes.data ?? []) as {
     id: string; business_name: string; follow_up_at: string | null;
-    follow_up_note: string | null; follow_up_kind: string; last_contact: string | null;
+    follow_up_note: string | null; follow_up_kind: string; follow_up_urgent: boolean; last_contact: string | null;
   }[];
 
   // Who to ring. The two fixed poc slots on partnerships were retired in
@@ -259,7 +261,7 @@ export async function getWorkQueue(asOf?: string): Promise<WorkQueue> {
   const jobs = (jobsRes.data ?? []) as {
     id: string; job_id: string; customer_name: string | null; customer_phone: string | null;
     status: string; follow_up_at: string | null; follow_up_note: string | null;
-    follow_up_kind: string;
+    follow_up_kind: string; follow_up_urgent: boolean;
   }[];
   // The embedded join is typed as an array but is a single row, so it is
   // normalised here rather than asserted away at every use.
@@ -302,7 +304,7 @@ export async function getWorkQueue(asOf?: string): Promise<WorkQueue> {
       dueOn: due, dueLabel: relLabel(due, today),
       dueAt: p.follow_up_at, dueTime: chicagoTimeLabel(p.follow_up_at),
       state: due < today ? "overdue" : "today", phone: reach.get(p.id)?.phone ?? null,
-      followKind: p.follow_up_kind,
+      followKind: p.follow_up_kind, urgent: p.follow_up_urgent,
     });
   }
 
@@ -328,7 +330,7 @@ export async function getWorkQueue(asOf?: string): Promise<WorkQueue> {
       dueOn: due, dueLabel: relLabel(due, today),
       dueAt: j.follow_up_at, dueTime: chicagoTimeLabel(j.follow_up_at),
       state: due < today ? "overdue" : "today", phone: j.customer_phone,
-      followKind: j.follow_up_kind,
+      followKind: j.follow_up_kind, urgent: j.follow_up_urgent,
     });
   }
 
@@ -353,6 +355,7 @@ export async function getWorkQueue(asOf?: string): Promise<WorkQueue> {
   // booked time decides the order; a restock has no appointment, so it sorts
   // to the end of its day rather than being given a time it does not have.
   const byDue = (a: QueueItem, b: QueueItem) =>
+    Number(!!b.urgent) - Number(!!a.urgent) ||
     a.dueOn.localeCompare(b.dueOn) ||
     (a.dueAt ?? "~").localeCompare(b.dueAt ?? "~") ||
     a.title.localeCompare(b.title);

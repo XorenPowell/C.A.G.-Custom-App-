@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useGlobalTransition } from "@/lib/useGlobalTransition";
 import { setNextAction } from "@/app/actions/activity";
+import { setNextActionImportance } from "@/app/actions/scheduled";
 import { TIME_STEP_SECONDS, chicagoDateTimeInputValue, chicagoLocalToUTCISO } from "@/lib/dates";
 import DatePresets, { DEFAULT_PRESETS } from "@/components/DatePresets";
 import { FOLLOW_UP_KINDS, FOLLOW_UP_LABELS, type FollowUpKind } from "@/lib/types";
@@ -30,6 +31,7 @@ export default function NextActionCard({
   followUpAt,
   followUpNote,
   followUpKind,
+  urgent = false,
   tone,
   dueLabel,
   /**
@@ -51,6 +53,8 @@ export default function NextActionCard({
   followUpAt: string | null;
   followUpNote: string | null;
   followUpKind: FollowUpKind;
+  /** The booked action is marked urgent. */
+  urgent?: boolean;
   tone: Tone;
   dueLabel: string;
   emptyLabel?: string;
@@ -68,14 +72,16 @@ export default function NextActionCard({
   const [date, setDate] = useState(initial ? initial.slice(0, 10) : "");
   const [time, setTime] = useState(initial ? initial.slice(11, 16) : "09:00");
   const [note, setNote] = useState(followUpNote ?? "");
-  const [kind, setKind] = useState<FollowUpKind>(followUpKind ?? "call");
+  // A quote change request is booked by the system, not picked from this list.
+  const bookedKind: FollowUpKind = FOLLOW_UP_LABELS[followUpKind] ? followUpKind : "call";
+  const [kind, setKind] = useState<FollowUpKind>(bookedKind);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const dirty =
     (date ? `${date}T${time || "09:00"}` : "") !== initial ||
     note !== (followUpNote ?? "") ||
-    kind !== (followUpKind ?? "call");
+    kind !== bookedKind;
 
   function save(nextDate = date, nextTime = time, nextNote = note, nextKind = kind) {
     start(async () => {
@@ -99,6 +105,21 @@ export default function NextActionCard({
     });
   }
 
+  function toggleUrgent() {
+    start(async () => {
+      setError(null);
+      const res = await setNextActionImportance(
+        partnershipId ? { partnership_id: partnershipId } : { job_id: jobId },
+        !urgent,
+      );
+      if (!res.ok) {
+        setError(res.error ?? "Could not change this.");
+        return;
+      }
+      router.refresh();
+    });
+  }
+
   /** Quick-set writes immediately: one tap should be the whole interaction. */
   function inDays(days: number) {
     const d = new Date();
@@ -113,7 +134,14 @@ export default function NextActionCard({
   return (
     <section className="ui-card !p-0">
       <div className="section-title flex items-center justify-between gap-2">
-        <span>Next action</span>
+        <span>
+          Next action
+          {urgent && followUpAt && (
+            <span className="badge ml-2 border-[var(--c-danger)] text-[10px] text-[var(--c-danger)]">
+              Urgent
+            </span>
+          )}
+        </span>
         <span
           className={`badge ${
             tone === "none"
@@ -211,6 +239,11 @@ export default function NextActionCard({
               }}
             >
               Next {zoneName ?? "zone"} day
+            </button>
+          )}
+          {followUpAt && (
+            <button type="button" className="btn btn-sm" disabled={pending} onClick={toggleUrgent}>
+              {urgent ? "Mark normal" : "Mark urgent"}
             </button>
           )}
           {date && (

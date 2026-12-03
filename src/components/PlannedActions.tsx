@@ -44,6 +44,7 @@ export default function PlannedActions({
   const [local, setLocal] = useState(() => nowLocal());
   const [note, setNote] = useState("");
   const [outcome, setOutcome] = useState("");
+  const [urgent, setUrgent] = useState(false);
 
   function nowLocal() {
     const d = new Date();
@@ -77,6 +78,7 @@ export default function PlannedActions({
         at: chicagoLocalToUTCISO(local),
         note: note || null,
         outcome: outcome || null,
+        importance: urgent ? "urgent" : "normal",
       });
       if (!res.ok) {
         setError(res.error ?? "Could not add.");
@@ -87,6 +89,7 @@ export default function PlannedActions({
       setLocal(nowLocal());
       setNote("");
       setOutcome("");
+      setUrgent(false);
       router.refresh();
     });
   }
@@ -101,7 +104,7 @@ export default function PlannedActions({
 
   function done(a: ScheduledAction) {
     start(async () => {
-      const res = await completeScheduledAction(a.id, `${FOLLOW_UP_LABELS[a.kind].noun} done`);
+      const res = await completeScheduledAction(a.id, `${a.kind === "quote_change" ? "Quote change" : FOLLOW_UP_LABELS[a.kind].noun} done`);
       if (!res.ok) setError(res.error ?? "Could not complete.");
       router.refresh();
     });
@@ -130,7 +133,7 @@ export default function PlannedActions({
         {actions.map((a, i) => {
           const day = a.due_at.slice(0, 10);
           const overdue = dayOf(a.due_at) < today;
-          const meta = ACTIVITY_META[a.kind] ?? ACTIVITY_META.note;
+          const meta = ACTIVITY_META[a.kind as keyof typeof ACTIVITY_META] ?? ACTIVITY_META.note;
           return (
             <li key={a.id} className="flex gap-3 py-2">
               {/* Open ring: planned, not done. */}
@@ -142,7 +145,7 @@ export default function PlannedActions({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-sm font-semibold">
-                    {FOLLOW_UP_LABELS[a.kind].noun}
+                    {a.kind === "quote_change" ? "Quote change" : FOLLOW_UP_LABELS[a.kind].noun}
                     {a.note ? ` — ${a.note}` : ""}
                   </span>
                   <span
@@ -161,6 +164,11 @@ export default function PlannedActions({
                       minute: "2-digit",
                     })}
                   </span>
+                  {a.importance === "urgent" && (
+                    <span className="badge border-[var(--color-danger)] text-[10px] text-[var(--color-danger)]">
+                      URGENT
+                    </span>
+                  )}
                   {i === 0 && (
                     <span className="badge border-[var(--color-accent)] text-[10px] text-[var(--color-accent)]">
                       IN QUEUE
@@ -255,6 +263,11 @@ export default function PlannedActions({
               />
             </div>
           )}
+
+          <label className="mb-2 flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />
+            Urgent: show this first
+          </label>
 
           <p className={`note ${isFuture ? "" : "border-[var(--color-good)]"}`}>
             {isFuture

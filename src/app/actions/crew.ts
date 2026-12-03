@@ -53,12 +53,15 @@ export async function assignWorker(
   return { error: null, seat: seat as JobWorker };
 }
 
-export async function removeWorker(jobId: string, jobWorkerId: string): Promise<CrewResult> {
+export async function removeWorker(jobId: string, jobWorkerId: string, reason = ""): Promise<CrewResult> {
   const denied = await staffOnly();
   if (denied) return { error: denied };
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("remove_worker", { p_job_worker: jobWorkerId });
+  const { error } = await supabase.rpc("remove_worker_with_reason", {
+    p_job_worker: jobWorkerId,
+    p_reason: reason.trim() === "" ? null : reason.trim(),
+  });
   if (error) return { error: error.message };
   refresh(jobId);
   return { error: null };
@@ -123,6 +126,28 @@ export async function sendToOpenBoard(jobId: string): Promise<CrewResult> {
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("send_to_open_board", { p_job: jobId });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null };
+}
+
+/** Leader, point of contact and be-online lead for one seat (migration 084). */
+export async function setSeatDetails(
+  jobId: string,
+  seatId: string,
+  leader: boolean,
+  poc: boolean,
+  leadMinutes: number | null,
+): Promise<CrewResult> {
+  const denied = await staffOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_seat_details", {
+    p_seat: seatId,
+    p_leader: leader,
+    p_poc: poc,
+    p_lead: leadMinutes,
+  });
   if (error) return { error: error.message };
   refresh(jobId);
   return { error: null };
