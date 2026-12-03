@@ -6,6 +6,7 @@ import { GlobalLoadingProvider } from "@/components/GlobalLoadingProvider";
 import AppHeader from "@/components/AppHeader";
 import { getMyModules, getMyProfile } from "@/lib/profile";
 import { FLASH_COOKIE } from "@/lib/device";
+import BackgroundGlow from "@/ui/BackgroundGlow";
 import { cookies } from "next/headers";
 import "./globals.css";
 
@@ -33,6 +34,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: "cover",
   // Mirrors --c-bg in globals.css (Bright). A literal value is unavoidable
   // here — this meta tag can't reference a CSS custom property — so keep the
   // two in sync by hand if the background token ever changes.
@@ -65,6 +67,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           edited, and a stored setting can never inject styles. */}
       <body data-surface={surface} data-elevation={elevation}>
         {overrideCss && <style>{overrideCss}</style>}
+        {/* The glow sits behind the locked shell; the shell is the only scroll container. */}
+        <BackgroundGlow />
+        <div className="app-shell">
         <GlobalLoadingProvider>
           {/* AppNav hides itself on /login, which is the only unauthenticated
               screen, so the header can live here unconditionally. */}
@@ -82,6 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           )}
           {children}
         </GlobalLoadingProvider>
+        </div>
       </body>
     </html>
   );

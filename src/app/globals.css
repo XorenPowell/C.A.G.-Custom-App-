@@ -132,6 +132,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Locked frame: the document never scrolls or rubber-bands. The app
+   shell (.app-shell) is the only scroll container. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -282,80 +291,6 @@ textarea {
     @apply border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] text-white;
   }
 }
-
-/* ---------------------------------------------------------------------
-   Surface textures (Settings -> Appearance)
-
-   All CSS, no image files. Each is deliberately near-invisible: the job is
-   to stop a large dark panel reading as dead plastic, not to decorate. If
-   you can describe the pattern at a glance it is too strong.
-
-   Painted on <body> with background-attachment: fixed, so the texture
-   stays put while content scrolls over it — a moving texture is what makes
-   this sort of thing feel cheap.
-   ------------------------------------------------------------------- */
-
-/* Only the page pins its texture to the viewport; a swatch needs its
-   pattern to sit inside the swatch. */
-body {
-  background-color: var(--bg);
-  background-attachment: fixed;
-}
-
-/* The default. A soft grey lift from the top-left with a second, weaker
-   pool top-right, and a hint of grain over the top so the gradient has
-   something to sit in and never bands on a cheap panel. This is what the
-   hero band used to do for one section, applied to the whole app instead. */
-[data-surface="blend"] {
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E"),
-    radial-gradient(75rem 48rem at 10% -10%, rgba(255, 255, 255, 0.055), transparent 60%),
-    radial-gradient(60rem 42rem at 98% 4%, rgba(255, 255, 255, 0.028), transparent 62%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 45%);
-}
-
-/* Fine static. feTurbulence rendered once by the browser, no network cost. */
-[data-surface="grain"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-}
-
-/* Drafting paper. 34px so it never lines up with a card edge and buzzes. */
-[data-surface="grid"] {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.021) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.021) 1px, transparent 1px);
-  background-size: 34px 34px;
-}
-
-[data-surface="dots"] {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 22px 22px;
-}
-
-/* Colour pooled in the corners, pulled from the hero gradient so the app
-   stays one palette however those three tokens are set. */
-[data-surface="aurora"] {
-  background-image:
-    radial-gradient(60rem 40rem at 8% -10%, color-mix(in srgb, var(--hero-a) 30%, transparent), transparent 70%),
-    radial-gradient(50rem 36rem at 105% 5%, color-mix(in srgb, var(--hero-c) 24%, transparent), transparent 70%),
-    radial-gradient(70rem 50rem at 50% 115%, color-mix(in srgb, var(--hero-b) 22%, transparent), transparent 75%);
-}
-
-[data-surface="weave"] {
-  background-image: repeating-linear-gradient(
-    45deg,
-    rgba(255, 255, 255, 0.016) 0 1px,
-    transparent 1px 7px
-  );
-}
-
-/* Light where you look, falling away at the edges. */
-[data-surface="vignette"] {
-  background-image:
-    radial-gradient(85rem 55rem at 50% -12%, rgba(255, 255, 255, 0.045), transparent 65%),
-    radial-gradient(60rem 60rem at 50% 120%, rgba(0, 0, 0, 0.32), transparent 70%);
-}
-
 /* ---- elevation: shadows on every .card --------------------------------
    The Bright default ("soft") is the card shadow token. The stronger
    steps keep their own, deeper shadows for anyone who picks them.
@@ -385,9 +320,257 @@ body:not([data-elevation="none"]) header {
   box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.18);
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  body[data-surface="aurora"],
-  body[data-surface="vignette"] {
-    background-image: none;
+/* ---------------------------------------------------------------------
+   Background (Settings -> Appearance)
+
+   Three presets, set on <body data-surface>. The glow is a fixed layer
+   behind everything (z-index -1, pointer-events none). It is transform
+   and opacity only, so it stays on the GPU.
+   ------------------------------------------------------------------- */
+.bg-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  display: none;
+}
+[data-surface^="glow"] .bg-glow {
+  display: block;
+}
+.bg-glow > span {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  opacity: 0.34;
+  will-change: transform;
+  animation: glow-drift 26s ease-in-out infinite alternate;
+}
+.bg-glow > span:nth-child(1) {
+  width: 62rem;
+  height: 62rem;
+  left: -18rem;
+  top: -22rem;
+  background: var(--c-blob-a);
+}
+.bg-glow > span:nth-child(2) {
+  width: 52rem;
+  height: 52rem;
+  right: -20rem;
+  bottom: -16rem;
+  background: var(--c-blob-b);
+  animation-duration: 31s;
+  animation-delay: -9s;
+}
+.bg-glow > span:nth-child(3) {
+  width: 36rem;
+  height: 36rem;
+  left: 40%;
+  top: 38%;
+  background: var(--c-blob-a);
+  opacity: 0.22;
+  animation-duration: 22s;
+  animation-delay: -4s;
+}
+
+[data-surface="glow-still"] .bg-glow > span {
+  animation: none;
+}
+@keyframes glow-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(22px, -14px, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg-glow > span {
+    animation: none;
+  }
+}
+
+/* ======================================================================
+   Kit styles (src/ui). Components only pick these classes; no colour
+   literal lives outside the token block at the top of this file.
+   ==================================================================== */
+@layer components {
+  /* ---- glass: sticky bars, action bars ---- */
+  .ui-glass {
+    background: var(--c-glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+
+  /* ---- page locked to the viewport ----
+     The shell is the one scroll container. The document itself never
+     scrolls or rubber-bands on a phone. */
+  .app-shell {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    overflow-x: clip;
+  }
+
+  /* ---- press: a blue fill sweeps in from the left, plus a 0.98 scale ---- */
+  .btn,
+  .pill,
+  .ui-press {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    transition:
+      transform 200ms ease-out,
+      color 200ms ease-out;
+  }
+  .btn::before,
+  .pill::before,
+  .ui-press::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--c-press-a), var(--c-press-b));
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 200ms ease-out;
+    pointer-events: none;
+  }
+  .btn:active,
+  .pill:active,
+  .ui-press:active {
+    transform: scale(0.98);
+    color: #ffffff;
+  }
+  .btn:active::before,
+  .pill:active::before,
+  .ui-press:active::before {
+    transform: scaleX(1);
+  }
+  .btn:focus-visible,
+  .pill:focus-visible,
+  .ui-press:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+  }
+  .btn:disabled,
+  .btn:disabled:active {
+    transform: none;
+  }
+  .btn:disabled::before {
+    display: none;
+  }
+
+  /* ---- ring on primary, from the Button spec ---- */
+  .btn-primary:active {
+    color: #ffffff;
+  }
+
+  /* ---- sizes ---- */
+  .ui-btn-lg {
+    @apply min-h-14 px-6 text-[17px];
+  }
+  .ui-btn-md {
+    @apply min-h-12 px-5 text-[16px];
+  }
+
+  /* ---- cards ---- */
+  .ui-card {
+    @apply rounded-[var(--radius-card)] bg-[var(--c-panel)] p-4;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* ---- badge tones: colour only carries meaning ---- */
+  .badge-neutral {
+    @apply border-transparent bg-[var(--c-raised)] text-[var(--c-muted)];
+  }
+  .badge-accent {
+    @apply border-transparent bg-[var(--c-accent-soft)] text-[var(--c-accent)];
+  }
+  .badge-good {
+    @apply border-transparent bg-[var(--c-good-soft)] text-[var(--c-good)];
+  }
+  .badge-warn {
+    @apply border-transparent bg-[var(--c-warn-soft)] text-[var(--c-warn)];
+  }
+  .badge-danger {
+    @apply border-transparent bg-[var(--c-danger-soft)] text-[var(--c-danger)];
+  }
+  .badge-live {
+    @apply border-transparent bg-[var(--c-live-soft)] text-[var(--c-live)];
+  }
+
+  /* ---- pill row: scrolls sideways on phones, never wraps ---- */
+  .ui-pill-row {
+    @apply -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0;
+  }
+  .ui-pill-row > * {
+    @apply shrink-0;
+  }
+
+  /* ---- status track: steps in a row ---- */
+  .ui-track-dot {
+    @apply h-2.5 w-2.5 rounded-full bg-[var(--c-border)];
+  }
+  .ui-track-dot-on {
+    @apply bg-[var(--c-accent)];
+  }
+
+  /* ---- slide to confirm ---- */
+  .ui-slide {
+    position: relative;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+  .ui-slide-knob {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    touch-action: none;
+    cursor: grab;
+  }
+}
+
+/* ---- background glow markup (rendered by src/ui/BackgroundGlow) ---- */
+/* defined above with .bg-glow */
+
+/* ---- reduced motion: nothing moves, nothing fades ---- */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .pill,
+  .ui-press,
+  .btn::before,
+  .pill::before,
+  .ui-press::before {
+    transition: none;
+  }
+  .btn:active,
+  .pill:active,
+  .ui-press:active {
+    transform: none;
+  }
+  .screen-fade {
+    animation: none;
+  }
+}
+
+/* ---- screen fade between routes (src/app/template.tsx) ---- */
+.screen-fade {
+  animation: screen-fade 200ms ease-out;
+}
+@keyframes screen-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

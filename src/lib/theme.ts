@@ -1,17 +1,20 @@
 /**
  * The editable theme tokens (Appearance settings). This file owns which
  * tokens are user-editable, their labels and their grouping in the
- * Appearance screen — globals.css's @theme block still owns the tokens
- * themselves and is what actually renders app-wide.
+ * Appearance screen — globals.css's token block (`:root, [data-theme="bright"]`)
+ * still owns the tokens themselves and is what actually renders app-wide.
  *
  * The `default` value on each token is a plain duplicate of that token's
  * value in globals.css, needed here only so the Appearance screen has
  * something to show/reset to before an override exists. **If you change a
- * default in globals.css, change it here too** — same rule this codebase
- * already applies to job_financials.sql vs calc.ts.
+ * default in globals.css, change it here too.**
  *
- * Font family and radius tokens are deliberately not here — spec says only
- * colors are user-editable in this pass.
+ * Font family and radius tokens are deliberately not here — only colours
+ * are user-editable.
+ *
+ * Saved appearance from the earlier dark theme (keys such as --bg, --panel)
+ * is no longer in THEME_TOKEN_KEYS, so sanitizeThemeOverrides drops it and
+ * the Bright defaults apply.
  */
 
 export type ThemeToken = { key: string; label: string; default: string };
@@ -19,44 +22,49 @@ export type ThemeTokenGroup = { group: string; tokens: ThemeToken[] };
 
 export const THEME_TOKEN_GROUPS: ThemeTokenGroup[] = [
   {
-    group: "Backgrounds",
+    group: "Background & cards",
     tokens: [
-      { key: "--bg", label: "Background", default: "#17191c" },
-      { key: "--panel", label: "Panel", default: "#1e2124" },
-      { key: "--panel-raised", label: "Panel (raised)", default: "#26292d" },
-      { key: "--border", label: "Border", default: "#2e3237" },
+      { key: "--c-bg", label: "Page background", default: "#fbf8f0" },
+      { key: "--c-panel", label: "Cards", default: "#ffffff" },
+      { key: "--c-raised", label: "Raised panels", default: "#f4efe2" },
+      { key: "--c-border", label: "Borders", default: "#e2d9c3" },
     ],
   },
   {
     group: "Text",
     tokens: [
-      { key: "--text", label: "Text", default: "#f2f2f0" },
-      { key: "--text-muted", label: "Text (muted)", default: "#9a9da2" },
-      { key: "--text-faint", label: "Text (faint)", default: "#6b6e73" },
+      { key: "--c-text", label: "Text", default: "#0b1628" },
+      { key: "--c-muted", label: "Text (muted)", default: "#3d4757" },
+      { key: "--c-faint", label: "Text (faint)", default: "#5f6878" },
     ],
   },
   {
-    group: "Pills",
+    group: "Brand & buttons",
     tokens: [
-      { key: "--pill-bg", label: "Pill background", default: "#24272b" },
-      { key: "--pill-active-bg", label: "Pill background (active)", default: "#34383d" },
-      { key: "--pill-border", label: "Pill border", default: "#34383d" },
-      { key: "--pill-active-border", label: "Pill border (active)", default: "#454a50" },
+      { key: "--c-brand", label: "Primary button fill", default: "#0f1b2e" },
+      { key: "--c-brand-ink", label: "Primary button text", default: "#ffffff" },
+      { key: "--c-ring-a", label: "Button ring (start)", default: "#2a7de1" },
+      { key: "--c-ring-b", label: "Button ring (middle)", default: "#7cc8ee" },
+      { key: "--c-ring-c", label: "Button ring (end)", default: "#e8cfa6" },
+      { key: "--c-press-a", label: "Press fill (start)", default: "#2a7de1" },
+      { key: "--c-press-b", label: "Press fill (end)", default: "#4fa3ea" },
     ],
   },
   {
-    group: "Accents",
+    group: "Meaning colours",
     tokens: [
-      { key: "--live", label: "Live indicator", default: "#ff7a33" },
-      { key: "--money", label: "Money figures", default: "#e8e6e1" },
+      { key: "--c-accent", label: "Accent", default: "#1a5fbf" },
+      { key: "--c-good", label: "Good", default: "#136b3a" },
+      { key: "--c-warn", label: "Warning", default: "#9a5800" },
+      { key: "--c-danger", label: "Danger", default: "#b8291f" },
+      { key: "--c-live", label: "Live indicator", default: "#ff6b2c" },
     ],
   },
   {
-    group: "Surface wash (Aurora)",
+    group: "Background glow",
     tokens: [
-      { key: "--hero-a", label: "Wash 1", default: "#0f3238" },
-      { key: "--hero-b", label: "Wash 2", default: "#29233a" },
-      { key: "--hero-c", label: "Wash 3", default: "#43203a" },
+      { key: "--c-blob-a", label: "Glow 1", default: "#a9c1dd" },
+      { key: "--c-blob-b", label: "Glow 2", default: "#e6cfae" },
     ],
   },
 ];
@@ -77,22 +85,20 @@ export function isValidColorValue(v: string): boolean {
 export type Preset = { id: string; label: string; hint: string };
 
 export const SURFACE_PRESETS: Preset[] = [
-  { id: "blend",   label: "Grey blend",      hint: "Soft light from the top-left over fine grain. The default." },
-  { id: "flat",    label: "Flat",            hint: "Plain colour. Nothing between you and the data." },
-  { id: "grain",   label: "Film grain",      hint: "Fine static. Takes the plastic edge off a flat dark panel." },
-  { id: "grid",    label: "Blueprint",       hint: "Faint 34px rule. Reads as drafting paper." },
-  { id: "dots",    label: "Dot matrix",      hint: "A whisper of a dot grid, like engineering pad." },
-  { id: "aurora",  label: "Aurora",          hint: "Soft colour wash in the corners, drawn from the hero gradient." },
-  { id: "weave",   label: "Diagonal weave",  hint: "45-degree hatching. Closest to a textile." },
-  { id: "vignette",label: "Vignette",        hint: "Light pools at the top, falls away at the edges." },
+  { id: "glow-drift", label: "Glow, drifting", hint: "Soft colour glow behind the app, slowly moving. The default." },
+  { id: "glow-still", label: "Glow, still", hint: "The same glow, not moving." },
+  { id: "plain", label: "Plain cream", hint: "Plain background. Nothing behind the data." },
 ];
 
 export const ELEVATION_PRESETS: Preset[] = [
-  { id: "none",   label: "None",   hint: "Borders only." },
-  { id: "soft",   label: "Soft",   hint: "Just enough to lift a card off the page." },
-  { id: "lifted", label: "Lifted", hint: "A clear step up. Panels read as cards." },
-  { id: "deep",   label: "Deep",   hint: "Strong separation. Best on the darkest backgrounds." },
+  { id: "none", label: "None", hint: "Borders only." },
+  { id: "soft", label: "Soft", hint: "The card shadow. Just enough to lift a card off the page." },
+  { id: "lifted", label: "Lifted", hint: "A clear step up. Cards read as raised." },
+  { id: "deep", label: "Deep", hint: "Strong separation." },
 ];
+
+export const DEFAULT_SURFACE = "glow-drift";
+export const DEFAULT_ELEVATION = "soft";
 
 const SURFACE_IDS = new Set(SURFACE_PRESETS.map((p) => p.id));
 const ELEVATION_IDS = new Set(ELEVATION_PRESETS.map((p) => p.id));
@@ -105,9 +111,9 @@ export function sanitizeThemeOverrides(overrides: Record<string, string>): Recor
       clean[key] = value.trim().toLowerCase();
     }
   }
-  // Surface and elevation are preset ids, not colours. An unrecognised id is
-  // dropped rather than stored, so a stale or hand-edited value can never
-  // leave the app with no texture rule to match.
+  // Surface and elevation are preset ids, not colours. An unrecognised id
+  // (including every value saved under the old dark theme) is dropped, so a
+  // stale value falls back to the Bright default.
   if (overrides.surface && SURFACE_IDS.has(overrides.surface)) {
     clean.surface = overrides.surface;
   }
@@ -128,21 +134,16 @@ export function buildOverrideCss(overrides: Record<string, string>): string {
   return `:root{${body}}`;
 }
 
-
 /* ---------------------------------------------------------------------
  * Surface and elevation
  *
- * These are presets, not free values: the texture CSS lives in globals.css
- * behind a data attribute rather than being stored as a CSS string, so a
- * saved setting can never inject arbitrary CSS and the textures stay
- * readable, editable code.
+ * These are presets, not free values: the background CSS lives in
+ * globals.css behind a data attribute, so a saved setting can never inject
+ * arbitrary CSS.
  * ------------------------------------------------------------------- */
 
 export const SURFACE_KEY = "surface";
 export const ELEVATION_KEY = "elevation";
-export const DEFAULT_SURFACE = "blend";
-export const DEFAULT_ELEVATION = "soft";
-
 
 export function readSurface(overrides: Record<string, string> | null | undefined): string {
   const v = overrides?.[SURFACE_KEY];

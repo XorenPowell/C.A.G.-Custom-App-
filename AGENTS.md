@@ -26,4 +26,10 @@ decoration. When building a screen:
   round trip for every adjustment.
 - **Mobile is not a fallback.** Pill rows scroll sideways rather than
   wrapping; wide tables become cards under `md`.
-- Still true: no animation, no decoration that carries no information.
+- No decoration that carries no information. Motion is limited to what was
+  approved: quick opacity fades between screens, the press fill on buttons
+  (never hover), a very slow drifting glass-colour background blob, and the
+  pulsing "Booked today" dot. All of it honours `prefers-reduced-motion`.
+- On phones the frame is locked: the page itself never scrolls or rubber-bands
+  sideways; only the content area scrolls. Sliders and drags move only the
+  control, never the page.

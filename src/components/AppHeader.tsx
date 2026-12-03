@@ -27,7 +27,7 @@ export default function AppHeader({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--color-line)] bg-[var(--color-surface)]">
+    <header className="ui-glass sticky top-0 z-30 border-b border-[var(--c-border)] pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-3 py-2 md:px-6">
         <Link
           href="/"

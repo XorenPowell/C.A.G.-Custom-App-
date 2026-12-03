@@ -1,5 +1,6 @@
 import TopBar from "@/components/TopBar";
 import { getSettings } from "@/lib/data";
+import { sanitizeThemeOverrides } from "@/lib/theme";
 import AppearanceEditor from "./AppearanceEditor";
 
 export default async function AppearancePage() {
@@ -8,7 +9,7 @@ export default async function AppearancePage() {
     <>
       <TopBar title="Appearance" back="/settings" backLabel="Settings" />
       <main className="page max-w-2xl">
-        <AppearanceEditor overrides={settings.theme_overrides ?? {}} />
+        <AppearanceEditor overrides={sanitizeThemeOverrides(settings.theme_overrides ?? {})} />
       </main>
     </>
   );
