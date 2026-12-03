@@ -103,7 +103,7 @@ export default async function HomePage({
       </div>
 
       {/* ---------- new requests and booked today, side by side on desktop ---------- */}
-      <section className="mx-auto mt-4 grid max-w-6xl gap-4 px-4 md:grid-cols-2">
+      <section className="mx-auto mt-4 grid min-w-0 max-w-6xl grid-cols-1 gap-4 px-4 md:grid-cols-2">
         <div className="card card-pad">
           <div className="mb-3 flex items-center gap-2">
             <h2 className="font-heading flex-1 text-sm font-semibold uppercase tracking-wide">

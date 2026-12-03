@@ -66,8 +66,8 @@ export default function RequestFormEditor({ initial }: { initial: RequestForm })
   }
 
   return (
-    <div className="grid gap-3">
-      <div className="card card-pad grid gap-3">
+    <div className="grid min-w-0 grid-cols-1 gap-3">
+      <div className="card card-pad grid min-w-0 grid-cols-1 gap-3">
         <h2 className="font-heading text-base font-bold">Buttons and thank-you</h2>
         <div className="field">
           <label className="label" htmlFor="submit-label">Send button text</label>
@@ -100,7 +100,7 @@ export default function RequestFormEditor({ initial }: { initial: RequestForm })
       </div>
 
       {form.questions.map((q, i) => (
-        <div key={q.id} className="card card-pad grid gap-3">
+        <div key={q.id} className="card card-pad grid min-w-0 grid-cols-1 gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-heading text-base font-bold">
               {i + 1}. {TYPE_NAMES[q.type]}

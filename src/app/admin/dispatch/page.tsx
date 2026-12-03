@@ -41,7 +41,7 @@ export default async function DispatchSettingsPage() {
   return (
     <section className="mx-auto max-w-6xl px-4 pt-5">
       <h1 className="font-heading text-2xl font-bold md:text-3xl">Dispatch</h1>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
         <div className="card">
           <div className="section-title">Offer timing</div>
           <div className="card-pad">

@@ -165,7 +165,7 @@ export default function CrewAssign({
         </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
         {/* ---------- who is on the job ---------- */}
         <div className="flex flex-col">
           <span className="label">Seats</span>

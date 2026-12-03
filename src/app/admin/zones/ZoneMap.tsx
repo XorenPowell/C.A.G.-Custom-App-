@@ -229,7 +229,7 @@ export default function ZoneMap({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+      <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[2fr_1fr]">
         <div className="space-y-2">
           <div
             ref={containerRef}
@@ -333,7 +333,7 @@ export default function ZoneMap({
         {zoneList.length === 0 ? (
           <p className="muted mt-1 text-sm">No zones drawn yet.</p>
         ) : (
-          <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-2 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {zoneList.map((z) => (
               <ZoneCard
                 key={z.id}

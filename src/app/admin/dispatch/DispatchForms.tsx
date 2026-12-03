@@ -40,7 +40,7 @@ export function OfferTimingForm(props: { open: number; accept: number; holdDefau
   );
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
         {field("open", "Seconds to open an offer", "Then it passes to the next worker.")}
         {field("accept", "Seconds to take it once opened", "Then it passes to the next worker.")}
         {field("holdDefault", "Need time: default minutes", "What the worker's picker starts at.")}
