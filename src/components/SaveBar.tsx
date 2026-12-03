@@ -26,30 +26,22 @@ export default function SaveBar({
   const message = error ?? status ?? null;
 
   return (
-    // pointer-events-none on the wrapper so the page stays clickable
-    // everywhere the controls themselves are not.
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-end px-3 pb-3 md:px-6 md:pb-5">
-      <div className="pointer-events-auto flex items-center gap-2">
-        {message && (
-          <span
-            className={`rounded-[var(--radius-btn)] border px-2.5 py-1.5 text-xs font-semibold shadow-lg backdrop-blur ${
-              error
-                ? "border-[var(--color-danger)] bg-[var(--panel)] text-[var(--color-danger)]"
-                : "border-[var(--color-good)] bg-[var(--panel)] text-[var(--color-good)]"
-            }`}
-          >
-            {message}
-          </span>
-        )}
+    // Glass action bar pinned to the bottom of the screen: the status (or
+    // error) on the left, the controls on the right.
+    <div className="ui-glass fixed inset-x-0 bottom-0 z-30 border-t border-[var(--c-border)] pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto flex w-full max-w-6xl items-center gap-2.5 px-4 pb-3 pt-3 md:px-6">
+        <p
+          className={`min-w-0 flex-1 truncate text-[15px] ${
+            error ? "font-semibold text-[var(--c-danger)]" : message ? "font-semibold text-[var(--c-good)]" : "text-[var(--c-muted)]"
+          }`}
+          role={error ? "alert" : undefined}
+        >
+          {message ?? ""}
+        </p>
 
         {children}
 
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={pending}
-          className="btn btn-primary shadow-lg"
-        >
+        <button type="button" onClick={onSave} disabled={pending} className="btn btn-primary ui-btn-md shrink-0 px-6">
           {pending ? "Saving…" : label}
         </button>
       </div>

@@ -1,5 +1,11 @@
 import { notFound } from "next/navigation";
-import TopBar from "@/components/TopBar";
+import Link from "next/link";
+import UiTopBar from "@/ui/TopBar";
+import Card from "@/ui/Card";
+import Badge from "@/ui/Badge";
+import StatusTrack from "@/ui/StatusTrack";
+import { Grid2, Stack } from "@/ui/Layout";
+import { statusTone } from "@/ui/display";
 import JobForm from "@/components/JobForm";
 import { Section } from "@/components/Form";
 import CommsActions from "@/components/CommsActions";
@@ -140,136 +146,158 @@ export default async function JobDetailPage({
   const currentIsClosed = statusRows.find((r) => r.code === job.status)?.is_closed ?? false;
   const labelFor = Object.fromEntries(statusRows.map((r) => [r.code, r.staff_label]));
 
+  const statusSteps = statusRows.map((r) => ({ key: r.code, label: r.staff_label }));
+  const statusIndex = statusRows.findIndex((r) => r.code === job.status);
+
   return (
     <>
-      <TopBar title={job.job_id} back="/jobs" backLabel="Jobs" />
-      <main className="page max-w-3xl">
-        <p className="mb-2 text-sm font-semibold">
-          Lead created:{" "}
-          <span className="text-[var(--color-accent)]">{instantDisplay(job.created_at)}</span>
-        </p>
-
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="badge border-[var(--color-line)]">{job.status}</span>
-          {job.direct_to_worker && (
-            <span className="badge border-[var(--color-accent)] text-[var(--color-accent)]">
-              DIRECT TO WORKER
-            </span>
-          )}
-          {financials?.repeat_customer && (
-            <span className="badge border-[var(--color-accent)] text-[var(--color-accent)]">
-              Repeat customer
-            </span>
-          )}
-          {financials?.week_of && (
-            <span className="muted text-xs">
-              week of {financials.week_of} · {financials.month}
-            </span>
-          )}
-        </div>
-
-        {/* A request is Being reviewed the moment staff open it. */}
-        {(isDispatcher || isLocalAdmin) && job.status === "Pending review" && <StartReview jobId={job.id} />}
-
-        <JobStatusActions
-          jobId={job.id}
-          currentStatus={job.status}
-          currentIsClosed={currentIsClosed}
-          moves={statusMoves}
-          labelFor={labelFor}
-          endingStatuses={endingStatuses}
-        />
-
-        <Section collapsible defaultOpen={crewOpen} title={`Crew (${seats.filter((s) => s.entity_id).length} of ${seats.length} seats filled)`}>
-          {crewLoadError ? (
-            <p role="alert" className="text-sm text-[var(--color-danger)]">
-              Could not load the offers: {crewLoadError.message}
-            </p>
-          ) : (
-            <CrewAssign
-              jobId={job.id}
-              status={job.status}
-              seats={seats}
-              queuedAt={job.queued_at}
-              pool={(poolRes.data ?? []).map((p) => p.entity_id as string)}
-              offers={offers}
-              entities={entities}
-              names={namesRecord}
-              serviceCategoryId={job.service_category_id}
-              zoneId={job.zone_id}
-              arrivalDates={arrivalDates}
-            />
-          )}
-        </Section>
-
-        {/* One place for contact: call or text, log what happened and book the
-            next call, the planned actions, and the history. */}
-        <Section collapsible defaultOpen={jobOpen} title={`Contact and follow-up (${activity.length})`}>
-          <CommsActions
-            job={{
-              job_id: job.job_id,
-              customer_name: job.customer_name,
-              customer_phone: job.customer_phone,
-              arrival_windows: job.job_arrival_windows.map((w) => ({
-                date: w.date,
-                start_time: w.start_time,
-                end_time: w.end_time,
-              })),
-              confirmed_arrival_date: job.confirmed_arrival_date,
-              confirmed_arrival_time: job.confirmed_arrival_time,
-              estimated_duration_minutes: job.estimated_duration_minutes,
-              addresses: job.addresses,
-              details: job.details,
-              notes: job.notes,
-            }}
-            serviceCategory={lookup(names, job.service_category_id)}
-            zone={lookup(names, job.zone_id)}
-            entities={assigned}
-            templates={templates}
-          />
-          <p className="muted mb-3 mt-1 text-xs">
-            Texts fill in from the saved job. Save first if you just changed the time or address.
+      <UiTopBar
+        title={job.job_id}
+        left={
+          <Link href="/jobs" aria-label="Back to jobs" className="flex h-11 w-11 items-center justify-center text-[22px] text-[var(--c-text)]">
+            ‹
+          </Link>
+        }
+      />
+      <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-32 pt-3 md:px-6 md:pt-5">
+        <Stack>
+          <p className="text-[14px] font-semibold text-[var(--c-muted)]">
+            Lead created:{" "}
+            <span className="text-[var(--c-accent)]">{instantDisplay(job.created_at)}</span>
           </p>
 
-          <div className="mb-3">
-            <NextActionCard
-              jobId={job.id}
-              followUpAt={job.follow_up_at}
-              followUpNote={job.follow_up_note}
-              followUpKind={job.follow_up_kind}
-              tone={jobDue}
-              dueLabel={followUpLabel(job)}
-              emptyLabel={jobOpen ? "nothing booked" : job.status}
-              alarmWhenEmpty={jobOpen}
-              presets={presets}
-            >
-              <LogContact
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={statusTone(job.status)}>{job.status}</Badge>
+            {job.direct_to_worker && <Badge tone="warn">Direct to worker</Badge>}
+            {financials?.repeat_customer && <Badge tone="accent">Repeat customer</Badge>}
+            {financials?.week_of && (
+              <span className="text-[13px] text-[var(--c-faint)]">
+                week of {financials.week_of} · {financials.month}
+              </span>
+            )}
+          </div>
+
+          {statusIndex >= 0 && (
+            <div className="flex flex-col gap-2">
+              <StatusTrack steps={statusSteps} current={job.status} />
+              <p className="text-[13px] font-semibold text-[var(--c-muted)]">
+                Step {statusIndex + 1} of {statusSteps.length} · {labelFor[job.status] ?? job.status}
+              </p>
+            </div>
+          )}
+        </Stack>
+
+        <Grid2 className="mt-4 items-start">
+          <Stack>
+            {/* A request is Being reviewed the moment staff open it. */}
+            {(isDispatcher || isLocalAdmin) && job.status === "Pending review" && <StartReview jobId={job.id} />}
+
+            <Card className="flex flex-col gap-3">
+              <JobStatusActions
                 jobId={job.id}
-                currentFollowUpAt={job.follow_up_at}
-                currentFollowUpNote={job.follow_up_note}
-                compact
-                presets={presets}
+                currentStatus={job.status}
+                currentIsClosed={currentIsClosed}
+                moves={statusMoves}
+                labelFor={labelFor}
+                endingStatuses={endingStatuses}
               />
-            </NextActionCard>
-          </div>
+            </Card>
 
-          <PlannedActions jobId={job.id} actions={planned} presets={presets} />
-          <div className="mb-2 border-t border-[var(--color-line)] pt-2">
-            <span className="label mb-0">History</span>
-          </div>
-          <ActivityTrail
-            entries={activity}
-            emptyHint="Nothing logged yet. Log contact records what was said and books the next call."
-          />
-        </Section>
+            <Section collapsible defaultOpen={crewOpen} title={`Crew (${seats.filter((s) => s.entity_id).length} of ${seats.length} seats filled)`}>
+              {crewLoadError ? (
+                <p role="alert" className="text-sm text-[var(--c-danger)]">
+                  Could not load the offers: {crewLoadError.message}
+                </p>
+              ) : (
+                <CrewAssign
+                  jobId={job.id}
+                  status={job.status}
+                  seats={seats}
+                  queuedAt={job.queued_at}
+                  pool={(poolRes.data ?? []).map((p) => p.entity_id as string)}
+                  offers={offers}
+                  entities={entities}
+                  names={namesRecord}
+                  serviceCategoryId={job.service_category_id}
+                  zoneId={job.zone_id}
+                  arrivalDates={arrivalDates}
+                />
+              )}
+            </Section>
+          </Stack>
 
-        <Section collapsible defaultOpen={photosOpen} title="Photos">
-          <div className="mb-3">
-            <JobPhotoUpload jobId={job.id} />
-          </div>
-          <JobPhotoGallery jobId={job.id} />
-        </Section>
+          <Stack>
+            {/* One place for contact: call or text, log what happened and book the
+                next call, the planned actions, and the history. */}
+            <Section collapsible defaultOpen={jobOpen} title={`Contact and follow-up (${activity.length})`}>
+              <CommsActions
+                job={{
+                  job_id: job.job_id,
+                  customer_name: job.customer_name,
+                  customer_phone: job.customer_phone,
+                  arrival_windows: job.job_arrival_windows.map((w) => ({
+                    date: w.date,
+                    start_time: w.start_time,
+                    end_time: w.end_time,
+                  })),
+                  confirmed_arrival_date: job.confirmed_arrival_date,
+                  confirmed_arrival_time: job.confirmed_arrival_time,
+                  estimated_duration_minutes: job.estimated_duration_minutes,
+                  addresses: job.addresses,
+                  details: job.details,
+                  notes: job.notes,
+                }}
+                serviceCategory={lookup(names, job.service_category_id)}
+                zone={lookup(names, job.zone_id)}
+                entities={assigned}
+                templates={templates}
+              />
+              <p className="mb-3 mt-1 text-xs text-[var(--c-faint)]">
+                Texts fill in from the saved job. Save first if you just changed the time or address.
+              </p>
 
+              <div className="mb-3">
+                <NextActionCard
+                  jobId={job.id}
+                  followUpAt={job.follow_up_at}
+                  followUpNote={job.follow_up_note}
+                  followUpKind={job.follow_up_kind}
+                  tone={jobDue}
+                  dueLabel={followUpLabel(job)}
+                  emptyLabel={jobOpen ? "nothing booked" : job.status}
+                  alarmWhenEmpty={jobOpen}
+                  presets={presets}
+                >
+                  <LogContact
+                    jobId={job.id}
+                    currentFollowUpAt={job.follow_up_at}
+                    currentFollowUpNote={job.follow_up_note}
+                    compact
+                    presets={presets}
+                  />
+                </NextActionCard>
+              </div>
+
+              <PlannedActions jobId={job.id} actions={planned} presets={presets} />
+              <div className="mb-2 border-t border-[var(--c-border)] pt-2">
+                <span className="label mb-0">History</span>
+              </div>
+              <ActivityTrail
+                entries={activity}
+                emptyHint="Nothing logged yet. Log contact records what was said and books the next call."
+              />
+            </Section>
+
+            <Section collapsible defaultOpen={photosOpen} title="Photos">
+              <div className="mb-3">
+                <JobPhotoUpload jobId={job.id} />
+              </div>
+              <JobPhotoGallery jobId={job.id} />
+            </Section>
+          </Stack>
+        </Grid2>
+
+        <div className="mt-4">
         <JobForm
           job={job}
           lists={lists}
@@ -283,6 +311,7 @@ export default async function JobDetailPage({
         />
 
         {isLocalAdmin && <DeleteJobButton id={job.id} jobId={job.job_id} />}
+        </div>
       </main>
     </>
   );
