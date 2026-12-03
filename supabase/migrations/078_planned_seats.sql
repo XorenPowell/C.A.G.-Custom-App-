@@ -48,25 +48,6 @@ $$;
 comment on function seat_pay(job_workers) is 'One seat''s pay: flat, or hourly (at least the minimum hours) plus travel and other, plus fees. The override wins.';
 grant execute on function seat_pay(job_workers) to authenticated;
 
-create or replace view job_worker_pay with (security_invoker = on) as
-select
-  w.id                as job_worker_id,
-  w.job_id,
-  w.entity_id,
-  coalesce(f.fees_total, 0)                                as fees_total,
-  case when w.pay_type = 'flat'
-       then coalesce(w.flat_pay, 0)
-       else greatest(w.regular_hours, coalesce(w.min_hours, 0)) * w.regular_rate
-          + (w.travel_hours * w.travel_rate)
-          + (w.other_hours  * w.other_rate)
-  end + coalesce(f.fees_total, 0)                          as calculated_pay,
-  seat_pay(w)                                              as effective_pay
-from job_workers w
-left join lateral (
-  select sum(amount) as fees_total from job_worker_fees where job_worker_id = w.id
-) f on true
-where w.released_at is null;
-comment on view job_worker_pay is 'Pay per seat still on the job, open seats included (they are the quote). Hourly counts at least the minimum hours. The override wins.';
 
 -- ---------- seats filled = seats with someone in them ------------------------------
 create or replace function job_seats_taken(p_job uuid) returns int
@@ -151,6 +132,31 @@ select j.id, null,
    and j.status not in ('On the way','Working','Pending balance');
 
 drop function if exists fill_seat_from_quote();
+
+-- seat_count goes now, before any view reads whole seat rows (a view that does
+-- would stop the column being dropped).
+alter table job_workers drop column if exists seat_count;
+
+-- ---------- pay per seat, open seats included -----------------------------------
+create or replace view job_worker_pay with (security_invoker = on) as
+select
+  w.id                as job_worker_id,
+  w.job_id,
+  w.entity_id,
+  coalesce(f.fees_total, 0)                                as fees_total,
+  case when w.pay_type = 'flat'
+       then coalesce(w.flat_pay, 0)
+       else greatest(w.regular_hours, coalesce(w.min_hours, 0)) * w.regular_rate
+          + (w.travel_hours * w.travel_rate)
+          + (w.other_hours  * w.other_rate)
+  end + coalesce(f.fees_total, 0)                          as calculated_pay,
+  seat_pay(w)                                              as effective_pay
+from job_workers w
+left join lateral (
+  select sum(amount) as fees_total from job_worker_fees where job_worker_id = w.id
+) f on true
+where w.released_at is null;
+comment on view job_worker_pay is 'Pay per seat still on the job, open seats included (they are the quote). Hourly counts at least the minimum hours. The override wins.';
 
 -- ---------- every new job starts with one open seat --------------------------------
 create or replace function on_job_first_seat() returns trigger
@@ -816,7 +822,7 @@ select
     where cw.job_id = j.id and cw.released_at is null)     as crew,
   -- My pay: my seat's pay once I am on it; before, the best-paid open seat.
   case
-    when seat.id is not null then seat_pay(seat)
+    when seat.id is not null then seat_pay((select w2 from job_workers w2 where w2.id = seat.id))
     else (select max(seat_pay(os)) from job_workers os
            where os.job_id = j.id and os.entity_id is null and os.released_at is null)
   end                                                      as estimated_pay,
@@ -860,5 +866,3 @@ where s.id = true
 comment on view v_worker_jobs is 'Per seat (078). The signed-in worker''s offers (while their clock runs), open-board jobs and their own jobs, with the customer''s arrival windows. Customer name, phone and addresses stay hidden until contact_reveal_minutes before arrival (Chicago time). No invoice, commission or other crew members'' pay.';
 grant select on v_worker_jobs to authenticated;
 
--- Last: nothing reads it any more.
-alter table job_workers drop column if exists seat_count;
