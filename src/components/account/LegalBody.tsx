@@ -18,7 +18,11 @@ export default function LegalBody({ body }: { body: string }) {
     <div className="flex flex-col gap-3 text-[15px] leading-relaxed text-[var(--c-text)]">
       {parts.map((p, i) =>
         p.kind === "h" ? (
-          <h2 key={i} className="font-heading pt-3 text-[18px] font-bold">
+          <h2
+            key={i}
+            id={p.text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}
+            className="font-heading scroll-mt-20 pt-3 text-[18px] font-bold"
+          >
             {p.text}
           </h2>
         ) : (

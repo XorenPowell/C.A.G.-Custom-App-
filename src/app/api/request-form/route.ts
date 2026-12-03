@@ -114,6 +114,8 @@ export async function POST(req: NextRequest) {
   const answers: Record<string, string> = {
     "Arrival windows": windowsText,
     "Book by": book,
+    // Shown on the ticket so the dispatcher knows whether automated texts may go out.
+    "Text messages": (body as { sms_consent?: { agreed?: unknown } }).sms_consent?.agreed === true ? "Opted in" : "Not opted in",
   };
   if (book === "Call" && call?.date && call?.time) {
     answers["Call time"] = `${call.date} ${call.time}`;
@@ -150,5 +152,24 @@ export async function POST(req: NextRequest) {
 
   if (error) return fail(`That didn't go through: ${error.message}`, 500);
   const jobNumber = (data as { job_number?: string } | null)?.job_number ?? null;
+
+  // Text message consent from the form's checkbox (A2P 10DLC). Recorded with
+  // the exact words shown, the page, IP and browser. A missing box counts as no.
+  // A failure here never fails the request: it is logged on the server.
+  const consent = (body as { sms_consent?: { agreed?: unknown; text?: unknown; version?: unknown; page?: unknown } })
+    .sms_consent;
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  const { error: consentError } = await supabase.rpc("record_sms_consent", {
+    p_phone: phone,
+    p_agreed: consent?.agreed === true,
+    p_source: "website_form",
+    p_text: str(consent?.text),
+    p_version: str(consent?.version),
+    p_job: (data as { job_id?: string } | null)?.job_id ?? null,
+    p_page: str(consent?.page),
+    p_ip: (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || null,
+    p_user_agent: req.headers.get("user-agent"),
+  });
+  if (consentError) console.error("record_sms_consent failed:", consentError.message);
   return NextResponse.json({ ok: true, jobNumber }, { headers });
 }

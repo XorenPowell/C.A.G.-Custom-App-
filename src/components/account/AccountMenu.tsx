@@ -6,6 +6,7 @@ const BASE_ROWS = [
   { href: "/account/address", label: "Home address" },
   { href: "/account/password", label: "Change password" },
   { href: "/notifications/settings", label: "Notification settings" },
+  { href: "/account/sms", label: "Text messages" },
   { href: "/account/agreements", label: "My agreements" },
   { href: "/support", label: "Contact support" },
   { href: "/about", label: "About" },

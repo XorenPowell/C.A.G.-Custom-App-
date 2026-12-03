@@ -83,6 +83,16 @@
     background: var(--lime); margin-bottom: 18px; font-size: 24px;
   }
   .cag-rf .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  /* Text message opt-in: unchecked by default, never required to send. */
+  .cag-rf .consent {
+    display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; padding: 14px;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: var(--radius);
+    background: var(--card); cursor: pointer;
+  }
+  .cag-rf .consent input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--go); cursor: pointer; }
+  .cag-rf .consent-text { font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+  .cag-rf .consent-text strong { display: block; margin-bottom: 4px; font-size: 15px; color: var(--ink); }
+  .cag-rf .consent-text a { color: var(--ink); font-weight: 600; }
 </style>
 
 <div class="cag-rf" id="cag-rf">
@@ -126,6 +136,31 @@
   let index = 0;
   let history = [];
   let sent = false;
+
+  // Text message consent (A2P 10DLC). Shown on the last step, unchecked by
+  // default and optional: the request sends either way. The exact words shown
+  // are sent with the request so the app keeps a record of what was agreed to.
+  const SITE = "https://app.callaguychicago.com";
+  const SMS_VERSION = "sms-v1-2026-12-03";
+  const SMS_TEXT =
+    "By checking this box, I agree to receive automated text messages from Call A Guy Chicago " +
+    "at the phone number I entered, about my request, quotes, scheduling, crew arrival and job updates. " +
+    "Consent is not a condition of purchase. Message frequency varies. Message and data rates may apply. " +
+    "Reply STOP to opt out at any time, or HELP for help. See our Terms and Privacy Policy.";
+  let smsAgreed = false;
+  function consentBlock() {
+    const label = el("label", "consent");
+    const box = el("input"); box.type = "checkbox"; box.checked = smsAgreed;
+    box.addEventListener("change", () => { smsAgreed = box.checked; });
+    const text = el("span", "consent-text");
+    text.appendChild(el("strong", null, "Yes, text me updates about my job (optional)"));
+    text.appendChild(document.createTextNode(SMS_TEXT.replace(" See our Terms and Privacy Policy.", " See our ")));
+    const terms = el("a", null, "Terms"); terms.href = SITE + "/terms#text-messages"; terms.target = "_blank"; terms.rel = "noopener";
+    const privacy = el("a", null, "Privacy Policy"); privacy.href = SITE + "/privacy#text-messages"; privacy.target = "_blank"; privacy.rel = "noopener";
+    text.append(terms, document.createTextNode(" and "), privacy, document.createTextNode("."));
+    label.append(box, text);
+    return label;
+  }
 
   function build(q) {
     const node = el("div");
@@ -245,6 +280,7 @@
     root.innerHTML = "";
     const s = steps[i];
     root.appendChild(s.node);
+    if (i === steps.length - 1) root.appendChild(consentBlock());
     const err = el("p", "error"); err.setAttribute("role", "alert"); root.appendChild(err);
     const ok = el("button", "ok", i === steps.length - 1 ? (FORM.submitLabel || "Send request") : "OK");
     ok.type = "button";
@@ -298,7 +334,10 @@
       const res = await fetch(API, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ answers })
+        body: JSON.stringify({
+          answers,
+          sms_consent: { agreed: smsAgreed, text: SMS_TEXT, version: SMS_VERSION, page: location.href }
+        })
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body.error) throw new Error(body.error || "send");
