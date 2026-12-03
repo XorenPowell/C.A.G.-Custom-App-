@@ -1,58 +1,114 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   C.A.G. — dense, fast, dark by default.
-   Every color, font and radius in the app lives in this one @theme
-   block. Nothing outside this file should hardcode a hex value or a
-   font-family — reference these tokens instead (var(--token) in
-   Tailwind's arbitrary-value syntax, e.g. bg-[var(--panel)]).
+   C.A.G. — "Bright" theme (approved Figma design, mode Bright).
 
-   --color-ink/muted/line/line-soft/surface/sunken are the app's
-   pre-existing semantic names; they now alias the canonical tokens
-   below so every screen that already reads them picks up the new
-   palette without being rewritten file-by-file.
+   Two layers of tokens:
+   1. --c-*  : the Figma variable names (color/bg -> --c-bg etc.).
+               These are the source of truth for the design.
+   2. legacy : --bg, --panel, --text ... the names the rest of the app and
+               the Settings -> Appearance overrides (src/lib/theme.ts)
+               already use. They alias the --c-* tokens, so an override
+               still wins and every unconverted screen picks up the look.
+
+   Nothing else should hardcode a colour, radius, shadow or font.
+   Tailwind's @theme block below only maps these onto utility names.
    ------------------------------------------------------------------ */
 
-@theme {
-  /* ---- canonical tokens ---- */
-  --bg: #17191c;
-  --panel: #1e2124;
-  --panel-raised: #26292d;
-  --border: #2e3237;
+:root,
+[data-theme="bright"] {
+  /* ---- colour (Figma: CAG tokens, mode Bright) ---- */
+  --c-bg: #fbf8f0;
+  --c-panel: #ffffff;
+  --c-raised: #f4efe2;
+  --c-border: #e2d9c3;
+  --c-text: #0b1628;
+  --c-muted: #3d4757;
+  --c-faint: #5f6878;
+  --c-accent: #1a5fbf;
+  --c-accent-soft: rgba(42, 125, 225, 0.1);
+  --c-danger: #b8291f;
+  --c-danger-soft: rgba(184, 41, 31, 0.12);
+  --c-warn: #9a5800;
+  --c-warn-soft: rgba(154, 88, 0, 0.12);
+  --c-good: #136b3a;
+  --c-good-soft: rgba(19, 107, 58, 0.12);
+  --c-live: #ff6b2c;
+  --c-live-soft: rgba(255, 107, 44, 0.12);
+  --c-brand: #0f1b2e;
+  --c-brand-ink: #ffffff;
+  --c-pill: #ffffff;
+  --c-pill-on: #13233a;
+  --c-glass: rgba(255, 255, 255, 0.6);
 
-  --text: #f2f2f0;
-  --text-muted: #9a9da2;
-  --text-faint: #6b6e73;
+  /* Primary button ring: brand -> soft sand, NOT the Figma yellow (owner rejected it). */
+  --c-ring-a: #2a7de1;
+  --c-ring-b: #7cc8ee;
+  --c-ring-c: #e8cfa6;
+  /* Press sweep, used by the button press animation. */
+  --c-press-a: #2a7de1;
+  --c-press-b: #4fa3ea;
 
-  --pill-bg: #24272b;
-  --pill-active-bg: #34383d;
-  --pill-border: #34383d;
-  --pill-active-border: #454a50;
-
-  --live: #ff7a33; /* the pinging "today" indicator, and nowhere else */
-  --money: #e8e6e1; /* commission / dollar figures on the home screen */
-
-  --hero-a: #0f3238;
-  --hero-b: #29233a;
-  --hero-c: #43203a;
-
-  /* Ticket-card perforation divider. Not in the editable token list (Part 3
-     only exposes the tokens above) — a plain constant, same as accent/etc. */
-  --ticket-divider: #3a3e44;
+  /* Background blobs (behind the app). Muted, not bright. */
+  --c-blob-a: #a9c1dd;
+  --c-blob-b: #e6cfae;
 
   /* ---- shape ---- */
-  --radius-card: 10px;
+  --r-card: 16px;
+  --r-btn: 999px;
+  --r-input: 12px;
+  --r-badge: 999px;
+  --r-glass: 24px;
+
+  /* ---- shadows ---- */
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06), 0 6px 16px rgba(0, 0, 0, 0.05);
+  --shadow-btn-primary:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 6px 14px -4px rgba(15, 27, 46, 0.2);
+  --shadow-btn-lip: 0 1px 0 var(--c-border);
+  --shadow-bar: 0 -1px 0 var(--c-border);
+
+  /* ---- glass ---- */
+  --glass-blur: blur(24px);
+
+  /* ---- legacy names (aliases; Settings overrides write these) ---- */
+  --bg: var(--c-bg);
+  --panel: var(--c-panel);
+  --panel-raised: var(--c-raised);
+  --border: var(--c-border);
+
+  --text: var(--c-text);
+  --text-muted: var(--c-muted);
+  --text-faint: var(--c-faint);
+
+  --pill-bg: var(--c-pill);
+  --pill-active-bg: var(--c-pill-on);
+  --pill-border: var(--c-border);
+  --pill-active-border: var(--c-pill-on);
+
+  --live: var(--c-live);
+  --money: var(--c-text);
+
+  --hero-a: var(--c-blob-a);
+  --hero-b: var(--c-blob-b);
+  --hero-c: var(--c-blob-a);
+
+  --ticket-divider: var(--c-border);
+
+  --radius-card: var(--r-card);
   --radius-pill: 999px;
-  --radius-btn: 8px;
-  --radius-input: 7px;
-  --radius-badge: 5px;
+  --radius-btn: var(--r-btn);
+  --radius-input: var(--r-input);
+  --radius-badge: var(--r-badge);
 
   /* ---- fonts (variables supplied by next/font in layout.tsx) ---- */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     sans-serif;
-  --font-heading: var(--font-oswald), var(--font-sans);
+  --font-heading: var(--font-jakarta), var(--font-sans);
+}
 
-  /* ---- semantic aliases used throughout the existing app ---- */
+@theme {
+  /* Utility names. Values point at the tokens above, never at a hex. */
   --color-ink: var(--text);
   --color-muted: var(--text-muted);
   --color-line: var(--border);
@@ -60,12 +116,16 @@
   --color-surface: var(--panel);
   --color-sunken: var(--bg);
 
-  /* Not part of the Part 1 token list (no equivalent was specified) —
-     tuned to read well against the dark palette above. */
-  --color-accent: #5aa9e6;
-  --color-danger: #ff6b5e;
-  --color-warn: #e8a33d;
-  --color-good: #3dd68c;
+  --color-accent: var(--c-accent);
+  --color-danger: var(--c-danger);
+  --color-warn: var(--c-warn);
+  --color-good: var(--c-good);
+
+  --radius-card: var(--r-card);
+  --radius-pill: 999px;
+  --radius-btn: var(--r-btn);
+  --radius-input: var(--r-input);
+  --radius-badge: var(--r-badge);
 }
 
 * {
@@ -104,7 +164,8 @@ textarea {
     @apply mx-auto w-full max-w-6xl px-3 pb-24 pt-3 md:px-6 md:pt-5;
   }
   .card {
-    @apply rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface)];
+    @apply rounded-[var(--radius-card)] bg-[var(--color-surface)];
+    box-shadow: var(--shadow-card);
   }
   .card-pad {
     @apply p-3 md:p-4;
@@ -113,10 +174,10 @@ textarea {
     @apply border-b border-[var(--color-line)] bg-[var(--panel-raised)] px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-[0.9px] text-[var(--color-muted)];
   }
   .h1 {
-    @apply text-lg font-bold md:text-xl;
+    @apply text-lg font-extrabold tracking-[-0.015em] md:text-xl;
   }
   .h2 {
-    @apply text-base font-bold;
+    @apply text-base font-bold tracking-[-0.015em];
   }
   .muted {
     @apply text-[var(--color-muted)];
@@ -133,10 +194,9 @@ textarea {
   .input,
   .select,
   .textarea {
-    /* Sunk below the panel rather than flush with it: an input reads as a
-       hole you type into, which is what separates it from a label on a
-       dark surface. */
-    @apply block w-full rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--bg)] px-2.5 py-2 text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] disabled:opacity-60;
+    /* White field, 1px border token, faint bottom lip (Figma: Input). */
+    @apply block w-full rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--c-panel)] px-3 py-2.5 text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] disabled:opacity-60;
+    box-shadow: var(--shadow-btn-lip);
   }
   .textarea {
     @apply min-h-24;
@@ -148,18 +208,25 @@ textarea {
     @apply grid grid-cols-1 gap-x-4 gap-y-0 md:grid-cols-2;
   }
 
-  /* ---- buttons: 44px min height so they are usable one-handed ---- */
+  /* ---- buttons: min 44px tall everywhere (sm 44, md 48, lg 56) ---- */
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-btn)] md:min-h-9 border border-[var(--pill-border)] bg-[var(--pill-bg)] px-3 py-2 text-[13px] font-semibold text-[var(--color-ink)] hover:bg-[var(--pill-active-bg)] disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-btn)] border border-[var(--pill-border)] bg-[var(--pill-bg)] px-4 py-2 text-[14px] font-semibold text-[var(--color-ink)] disabled:opacity-50;
+    box-shadow: var(--shadow-btn-lip);
   }
   .btn-primary {
-    @apply border-[var(--color-accent)] bg-[var(--color-accent)] text-white hover:brightness-110;
+    /* Brand fill with a 2px gradient ring: the ring is the border-box
+       layer, the fill the padding-box layer. */
+    @apply border-2 border-transparent text-[var(--c-brand-ink)] disabled:opacity-60;
+    background:
+      linear-gradient(var(--c-brand), var(--c-brand)) padding-box,
+      linear-gradient(135deg, var(--c-ring-a), var(--c-ring-b), var(--c-ring-c)) border-box;
+    box-shadow: var(--shadow-btn-primary);
   }
   .btn-danger {
-    @apply border-[var(--color-danger)] text-[var(--color-danger)] hover:bg-[var(--panel-raised)];
+    @apply border-[var(--color-danger)] text-[var(--color-danger)];
   }
   .btn-sm {
-    @apply min-h-9 px-2.5 py-1 text-xs md:min-h-[30px];
+    @apply min-h-11 px-3 py-1.5 text-[13px];
   }
 
   /* ---- tables ---- */
@@ -178,7 +245,7 @@ textarea {
 
   /* ---- misc ---- */
   .badge {
-    @apply inline-block rounded-[var(--radius-badge)] border px-[7px] py-[2px] text-[11px] font-bold whitespace-nowrap;
+    @apply inline-block rounded-[var(--radius-badge)] border px-2.5 py-[3px] text-[11px] font-bold whitespace-nowrap;
   }
   .link {
     @apply text-[var(--color-accent)] hover:underline hover:underline-offset-2;
@@ -192,7 +259,7 @@ textarea {
 
   /* An aside that explains a control, not a warning. */
   .note {
-    @apply my-2.5 rounded-r-[7px] border-l-[3px] border-[var(--color-accent)] bg-[var(--panel-raised)] px-3 py-2 text-[12.5px] text-[var(--color-muted)];
+    @apply my-2.5 rounded-r-[12px] border-l-[3px] border-[var(--color-accent)] bg-[var(--panel-raised)] px-3 py-2 text-[12.5px] text-[var(--color-muted)];
   }
   .note strong,
   .note b {
@@ -209,10 +276,10 @@ textarea {
 
   /* ---- pills (range selectors, filter chips) ---- */
   .pill {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--pill-border)] bg-[var(--pill-bg)] px-[11px] text-xs font-semibold text-[var(--color-muted)];
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--pill-border)] bg-[var(--pill-bg)] px-3 text-xs font-semibold text-[var(--color-muted)];
   }
   .pill-active {
-    @apply border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] text-[var(--text)];
+    @apply border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] text-white;
   }
 }
 
@@ -290,32 +357,32 @@ body {
 }
 
 /* ---- elevation: shadows on every .card --------------------------------
-   Two layers on the stronger steps — a tight contact shadow plus a wider
-   ambient one — because a single large blur reads as fog rather than lift.
+   The Bright default ("soft") is the card shadow token. The stronger
+   steps keep their own, deeper shadows for anyone who picks them.
    ------------------------------------------------------------------- */
 body[data-elevation="soft"] .card,
 body[data-elevation="soft"] .row-repeat {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-card);
 }
 
 body[data-elevation="lifted"] .card,
 body[data-elevation="lifted"] .row-repeat {
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.28),
-    0 3px 8px -2px rgba(0, 0, 0, 0.4);
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 3px 8px -2px rgba(0, 0, 0, 0.18);
 }
 
 body[data-elevation="deep"] .card,
 body[data-elevation="deep"] .row-repeat {
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.3),
-    0 10px 26px -8px rgba(0, 0, 0, 0.6);
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 10px 26px -8px rgba(0, 0, 0, 0.25);
 }
 
 /* The sticky header sits above scrolling content, so it carries its own
    shadow at every elevation above none. */
 body:not([data-elevation="none"]) header {
-  box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.18);
 }
 
 @media (prefers-reduced-transparency: reduce) {

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Oswald } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { getSettings } from "@/lib/data";
 import { buildOverrideCss, readElevation, readSurface } from "@/lib/theme";
 import { GlobalLoadingProvider } from "@/components/GlobalLoadingProvider";
@@ -9,19 +9,19 @@ import { FLASH_COOKIE } from "@/lib/device";
 import { cookies } from "next/headers";
 import "./globals.css";
 
-// Oswald drives numeric stats, section titles, ticket times and headlines;
-// Inter is everything else. Both are exposed as CSS variables consumed by
-// --font-sans / --font-heading in globals.css — that @theme block is the
-// only place a font-family should be referenced from.
+// Plus Jakarta Sans drives headings and numeric stats; Inter is body text.
+// Both are exposed as CSS variables consumed by --font-sans / --font-heading
+// in globals.css — that token block is the only place a font-family should
+// be referenced from.
 const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-inter",
 });
-const oswald = Oswald({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-oswald",
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-jakarta",
 });
 
 export const metadata: Metadata = {
@@ -33,10 +33,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  // Mirrors --bg in globals.css. A literal value is unavoidable here —
-  // this meta tag can't reference a CSS custom property — so keep the two
-  // in sync by hand if the background token ever changes.
-  themeColor: "#17191c",
+  // Mirrors --c-bg in globals.css (Bright). A literal value is unavoidable
+  // here — this meta tag can't reference a CSS custom property — so keep the
+  // two in sync by hand if the background token ever changes.
+  themeColor: "#fbf8f0",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -59,7 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const flash = (await cookies()).get(FLASH_COOKIE)?.value ?? null;
 
   return (
-    <html lang="en" className={`${inter.variable} ${oswald.variable}`}>
+    <html lang="en" data-theme="bright" className={`${inter.variable} ${jakarta.variable}`}>
       {/* Surface and elevation are data attributes rather than inline CSS:
           the texture rules live in globals.css where they can be read and
           edited, and a stored setting can never inject styles. */}
