@@ -28,6 +28,7 @@ function refresh(jobId: string) {
 export async function assignWorker(
   jobId: string,
   entityId: string,
+  seats = 1,
 ): Promise<{ error: string | null; seat: JobWorker | null }> {
   const denied = await staffOnly();
   if (denied) return { error: denied, seat: null };
@@ -36,6 +37,7 @@ export async function assignWorker(
   const { data: seatId, error } = await supabase.rpc("assign_worker", {
     p_job: jobId,
     p_entity: entityId,
+    p_seats: seats,
   });
   if (error) return { error: error.message, seat: null };
 
@@ -56,6 +58,17 @@ export async function removeWorker(jobId: string, jobWorkerId: string): Promise<
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("remove_worker", { p_job_worker: jobWorkerId });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null };
+}
+
+/** How many of the job's seats a crew fills (migration 077). Pay is corrected in Crew pay. */
+export async function setSeatCount(jobId: string, seatId: string, seats: number): Promise<CrewResult> {
+  const denied = await staffOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_seat_count", { p_seat: seatId, p_seats: seats });
   if (error) return { error: error.message };
   refresh(jobId);
   return { error: null };

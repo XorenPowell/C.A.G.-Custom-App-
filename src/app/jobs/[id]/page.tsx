@@ -91,7 +91,8 @@ export default async function JobDetailPage({
   const supabase = await createClient();
   // An offer whose clock ran out passes to the next worker before the crew is read.
   const { error: expireError } = await supabase.rpc("expire_offers", { p_job: id });
-  const [statusRows, statusMoves, poolRes, offersRes] = await Promise.all([
+  const seatIds = job.job_workers.filter((w) => !w.released_at).map((w) => w.id);
+  const [statusRows, statusMoves, poolRes, offersRes, membersRes] = await Promise.all([
     getJobStatuses(),
     getStatusMoves(),
     supabase.from("job_pool").select("entity_id, position").eq("job_id", id).order("position"),
@@ -100,8 +101,17 @@ export default async function JobDetailPage({
       .select("id, entity_id, position, outcome, offered_at, expires_at, opened_at, held_at, hold_minutes, created_at")
       .eq("job_id", id)
       .order("position"),
+    // Which of a crew's people are coming (migration 077).
+    seatIds.length
+      ? supabase.from("job_worker_members").select("job_worker_id, crew_members(name)").in("job_worker_id", seatIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  const crewLoadError = expireError ?? poolRes.error ?? offersRes.error;
+  const crewLoadError = expireError ?? poolRes.error ?? offersRes.error ?? membersRes.error;
+  const comingBySeat = new Map<string, string[]>();
+  for (const r of (membersRes.data ?? []) as unknown as { job_worker_id: string; crew_members: { name: string } | null }[]) {
+    if (!r.crew_members) continue;
+    comingBySeat.set(r.job_worker_id, [...(comingBySeat.get(r.job_worker_id) ?? []), r.crew_members.name]);
+  }
   // Only the latest run of offers: one run is inserted at once, so it shares created_at.
   const allOffers = (offersRes.data ?? []) as (CrewOffer & { created_at: string })[];
   const latestRun = allOffers.reduce((m, o) => (o.created_at > m ? o.created_at : m), "");
@@ -113,6 +123,8 @@ export default async function JobDetailPage({
       id: w.id,
       entity_id: w.entity_id,
       is_leader: w.is_leader,
+      seat_count: w.seat_count ?? 1,
+      coming: comingBySeat.get(w.id) ?? [],
       available_date: w.available_date,
       available_from: w.available_from,
       available_to: w.available_to,
@@ -168,7 +180,7 @@ export default async function JobDetailPage({
           endingStatuses={endingStatuses}
         />
 
-        <Section collapsible defaultOpen={crewOpen} title={`Crew (${seats.length} of ${job.seats_needed})`}>
+        <Section collapsible defaultOpen={crewOpen} title={`Crew (${seats.reduce((n, s) => n + s.seat_count, 0)} of ${job.seats_needed})`}>
           {crewLoadError ? (
             <p role="alert" className="text-sm text-[var(--color-danger)]">
               Could not load the offers: {crewLoadError.message}

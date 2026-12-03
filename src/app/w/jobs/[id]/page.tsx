@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, phoneDisplay, timeDisplay } from "@/lib/format";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import TakePass from "../../TakePass";
+import WhosComing from "./WhosComing";
 import WorkerJobActions, { type DoneSlide, type MyPhoto } from "./WorkerJobActions";
 import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "../../worker-jobs";
 
@@ -50,7 +51,13 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
     )
     .eq("job_id", id)
     .maybeSingle();
-  const error = expireError ?? readError;
+  // A crew's people on file: how many seats it can take, and who can come.
+  const { data: crewMembers, error: membersError } = await supabase
+    .from("crew_members")
+    .select("id, name")
+    .eq("active", true)
+    .order("name");
+  const error = expireError ?? readError ?? membersError;
 
   if (error) {
     return (
@@ -120,6 +127,7 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
         )}
         <Row label="Seats">
           {j.seats_taken} of {j.seats_needed}
+          {j.on_crew && j.my_seat_count > 1 ? ` · ${j.my_seat_count} are your crew's` : ""}
         </Row>
         {pay && <Row label="My pay">{pay}</Row>}
         {j.revealed && j.customer_name && <Row label="Customer">{j.customer_name}</Row>}
@@ -178,6 +186,21 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
           windows={j.arrival_windows ?? []}
           holdDefault={timing?.need_time_default_minutes ?? 3}
           holdMax={timing?.need_time_max_minutes ?? 10}
+          maxSeats={
+            j.my_entity_kind && j.my_entity_kind !== "individual"
+              ? Math.max(1, Math.min(j.seats_needed - j.seats_taken, crewMembers?.length ?? 0))
+              : 1
+          }
+        />
+      )}
+
+      {j.on_crew && j.my_job_worker_id && j.my_entity_kind && j.my_entity_kind !== "individual" && (
+        <WhosComing
+          jobId={j.job_id}
+          seatId={j.my_job_worker_id}
+          seats={j.my_seat_count}
+          members={crewMembers ?? []}
+          chosen={j.my_member_ids ?? []}
         />
       )}
 

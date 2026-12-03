@@ -41,7 +41,13 @@ async function mySeat(jobId: string): Promise<{ seat: string | null; error: stri
  * Take a seat, from my offer or the open board, saying when I am available:
  * a day and a from/to time inside the customer's windows (take_offer checks).
  */
-export async function takeJob(jobId: string, date: string, from: string, to: string): Promise<WorkerResult> {
+export async function takeJob(
+  jobId: string,
+  date: string,
+  from: string,
+  to: string,
+  seats = 1,
+): Promise<WorkerResult> {
   const denied = await workerOnly();
   if (denied) return { error: denied };
   if (!date || !from || !to) return { error: "Say when you are available: a day and a from and to time." };
@@ -51,6 +57,7 @@ export async function takeJob(jobId: string, date: string, from: string, to: str
     p_date: date,
     p_from: from,
     p_to: to,
+    p_seats: seats,
   });
   if (error) return { error: error.message };
   refresh(jobId);
@@ -241,4 +248,52 @@ export async function uploadMyPhotos(jobId: string, formData: FormData): Promise
   if (stored.error) return { error: stored.error };
   refresh(jobId);
   return { error: null, message: `Added ${stored.added} photo${stored.added === 1 ? "" : "s"}.` };
+}
+
+// ---------- a crew's people (migration 077) ----------------------------------
+
+/** Adds a person to my crew list. The database keeps it to my own entity (RLS). */
+export async function addCrewMember(name: string, phone: string): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  if (!name.trim()) return { error: "Type a name." };
+  const supabase = await createClient();
+  const { data: entityId, error: entityError } = await supabase.rpc("my_entity_id");
+  if (entityError) return { error: entityError.message };
+  if (!entityId) return { error: "No worker record for this account." };
+  const { error } = await supabase.from("crew_members").insert({
+    entity_id: entityId,
+    name: name.trim(),
+    phone: phone.trim() || null,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/w/crew");
+  return { error: null };
+}
+
+/** Marks a person as no longer with my crew (kept for past jobs), or back again. */
+export async function setCrewMemberActive(memberId: string, active: boolean): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("crew_members")
+    .update({ active })
+    .eq("id", memberId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "That person is not on your crew list." };
+  revalidatePath("/w/crew");
+  return { error: null };
+}
+
+/** Names who from my crew is coming on this job, up to the seats I fill. */
+export async function setWhosComing(jobId: string, seatId: string, memberIds: string[]): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_seat_members", { p_seat: seatId, p_members: memberIds });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null, message: "Saved who is coming." };
 }

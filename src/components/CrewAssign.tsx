@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useGlobalTransition } from "@/lib/useGlobalTransition";
-import { assignWorker, removeWorker, sendToOpenBoard, skipOffer, startOffers } from "@/app/actions/crew";
+import { assignWorker, removeWorker, sendToOpenBoard, setSeatCount, skipOffer, startOffers } from "@/app/actions/crew";
 import DispatchPicker from "@/components/DispatchPicker";
-import { dateLongDisplayNoYear, instantDisplay, timeDisplay } from "@/lib/format";
+import { dateLongDisplayNoYear, instantDisplay, isCrewEntity, timeDisplay } from "@/lib/format";
 import type { EntityFull } from "@/lib/types";
 
 export type CrewOffer = {
@@ -25,6 +25,10 @@ export type CrewSeat = {
   id: string;
   entity_id: string | null;
   is_leader: boolean;
+  /** How many of the job's seats it fills (a crew can fill several). */
+  seat_count: number;
+  /** For a crew: the people it named as coming. */
+  coming: string[];
   /** When the worker said they are available (they pick it when they take the job). */
   available_date: string | null;
   available_from: string | null;
@@ -106,7 +110,9 @@ export default function CrewAssign({
   const canOffer = status === "Quote accepted";
   const canHandPick = HAND_PICK_STATUSES.includes(status);
   const offerOpen = offers.some((o) => o.outcome === "offered");
-  const seatsFull = seats.length >= seatsNeeded;
+  const filled = seats.reduce((n, s) => n + s.seat_count, 0);
+  const seatsFull = filled >= seatsNeeded;
+  const entityOf = (id: string | null) => entities.find((e) => e.id === id);
   const onCrew = seats.map((s) => s.entity_id).filter(Boolean) as string[];
 
   function run(fn: () => Promise<{ error: string | null }>) {
@@ -146,7 +152,7 @@ export default function CrewAssign({
   return (
     <div className="text-sm">
       <p className="mb-2">
-        Seats filled: <strong>{seats.length} of {seatsNeeded}</strong>
+        Seats filled: <strong>{filled} of {seatsNeeded}</strong>
         {queuedAt && status === "Quote accepted" && (
           <> · On the open board since {instantDisplay(queuedAt)}</>
         )}
@@ -174,8 +180,31 @@ export default function CrewAssign({
                   "Unassigned"
                 )}
                 {s.is_leader ? " (leader)" : ""}
+                {s.seat_count > 1 ? ` · ${s.seat_count} seats` : ""}
                 {availability(s) && <span className="muted block text-xs">Available {availability(s)}</span>}
+                {s.coming.length > 0 && <span className="muted block text-xs">Coming: {s.coming.join(", ")}</span>}
               </span>
+              {(() => {
+                const e = entityOf(s.entity_id);
+                if (!e || !isCrewEntity(e)) return null;
+                // A crew can fill several seats; the most it can take is what is still open.
+                const most = s.seat_count + (seatsNeeded - filled);
+                return (
+                  <select
+                    className="select h-8 w-20 text-sm"
+                    aria-label="Seats this crew fills"
+                    value={s.seat_count}
+                    disabled={pending}
+                    onChange={(ev) => run(() => setSeatCount(jobId, s.id, Number(ev.target.value)))}
+                  >
+                    {Array.from({ length: most }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n} seat{n === 1 ? "" : "s"}
+                      </option>
+                    ))}
+                  </select>
+                );
+              })()}
               <button
                 type="button"
                 className="btn btn-sm btn-danger"

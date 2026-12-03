@@ -80,6 +80,8 @@ export type Entity = {
   id: string;
   entity_name: string;
   roster_size: number;
+  /** individual, crew or vendor (migration 038). Null: derive from roster_size. */
+  entity_kind?: "individual" | "crew" | "vendor" | null;
   worker_names: string[];
   poc_name: string | null;
   poc_phone: string | null;
@@ -369,6 +371,8 @@ export type JobWorker = {
   /** Whose phone/name a template uses for {{poc_name}}/{{poc_phone}} when no specific recipient is targeted. */
   is_leader: boolean;
   sort_order: number;
+  /** How many of the job's seats this entity fills: 1, or more for a crew (migration 077). */
+  seat_count: number;
   /** When the worker said they can do the job (migration 075). Null for a hand pick. */
   available_date: string | null;
   available_from: string | null;

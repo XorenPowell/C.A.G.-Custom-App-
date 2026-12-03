@@ -119,6 +119,11 @@ export function durationDisplay(minutes: number | null | undefined): string {
   return `${m}m`;
 }
 
+/** A crew (or vendor) can fill several seats on one job; an individual fills one. */
+export function isCrewEntity(e: { roster_size: number; entity_kind?: string | null }): boolean {
+  return e.entity_kind ? e.entity_kind !== "individual" : e.roster_size > 1;
+}
+
 export function entityType(rosterSize: number): "Individual" | "Crew" {
   return rosterSize === 1 ? "Individual" : "Crew";
 }

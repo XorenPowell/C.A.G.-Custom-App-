@@ -380,6 +380,10 @@ export default function JobForm({
     });
   }
 
+  // A crew's seat row can fill several seats (migration 077).
+  const seatsFilled = (job?.job_workers ?? [])
+    .filter((w) => !w.released_at)
+    .reduce((n, w) => n + (w.seat_count ?? 1), 0);
   const openNow = OPEN_FOR[job?.status ?? "Pending review"] ?? [];
   const open = (k: SectionKey) => openNow.includes(k);
 
@@ -625,7 +629,7 @@ export default function JobForm({
       </Section>
 
       {/* ---------- workers ---------- */}
-      <Section title={`Crew pay (${workers.length} of ${form.seats_needed || 1} seats)`} defaultOpen={open("pay")}>
+      <Section title={`Crew pay (${seatsFilled} of ${form.seats_needed || 1} seats)`} defaultOpen={open("pay")}>
         <p className="muted mb-2 text-xs">
           Until the job is done these figures are the quote. At Pending balance they are
           corrected to what actually happened. Each worker sees only their own pay.

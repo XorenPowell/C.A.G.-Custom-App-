@@ -35,6 +35,7 @@ export default function TakePass({
   windows = [],
   holdDefault = 3,
   holdMax = 10,
+  maxSeats = 1,
 }: {
   jobId: string;
   canPass: boolean;
@@ -47,6 +48,8 @@ export default function TakePass({
   windows?: ArrivalWindow[];
   holdDefault?: number;
   holdMax?: number;
+  /** A crew can take several seats: up to the open seats and its people on file. */
+  maxSeats?: number;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -59,6 +62,7 @@ export default function TakePass({
   const [to, setTo] = useState(windows[0]?.end?.slice(0, 5) ?? "");
   const [day, setDay] = useState(windows[0]?.date ?? "");
   const [minutes, setMinutes] = useState(holdDefault);
+  const [seatCount, setSeatCount] = useState(1);
   const expiredSent = useRef(false);
   const openSent = useRef(false);
 
@@ -197,12 +201,29 @@ export default function TakePass({
               />
             </div>
           </div>
+          {maxSeats > 1 && (
+            <div className="field">
+              <label className="label" htmlFor={`seats-${jobId}`}>Seats for your crew</label>
+              <select
+                id={`seats-${jobId}`}
+                className="select"
+                value={seatCount}
+                onChange={(e) => setSeatCount(Number(e.target.value))}
+              >
+                {Array.from({ length: maxSeats }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="flex gap-2">
             <button
               type="button"
               className="btn btn-primary flex-1"
               disabled={pending || !day || !from || !to}
-              onClick={() => run(() => takeJob(jobId, day, from, to))}
+              onClick={() => run(() => takeJob(jobId, day, from, to, seatCount))}
             >
               {pending ? "Taking…" : "Take the job"}
             </button>

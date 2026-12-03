@@ -19,6 +19,9 @@ export default async function WorkerLayout({ children }: { children: React.React
             C.A.G.
           </Link>
           <span className="truncate text-sm">{profile.full_name}</span>
+          <Link href="/w/crew" className="btn btn-sm shrink-0">
+            My crew
+          </Link>
           <form action={signOut} className="ml-auto shrink-0">
             <button type="submit" className="btn btn-sm">
               Sign out
