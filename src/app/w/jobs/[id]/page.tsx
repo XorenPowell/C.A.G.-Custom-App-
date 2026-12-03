@@ -5,6 +5,8 @@ import { dateLongDisplayNoYear, phoneDisplay, timeDisplay } from "@/lib/format";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import TakePass from "../../TakePass";
 import Card from "@/ui/Card";
+import TopBar from "@/ui/TopBar";
+import { signOut } from "@/app/actions/auth";
 import Badge from "@/ui/Badge";
 import KeyValue from "@/ui/KeyValue";
 import { Stack } from "@/ui/Layout";
@@ -100,9 +102,23 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
 
   return (
     <Stack>
-      <Link href="/w" className="link min-h-11 self-start text-[15px] font-semibold">
-        ‹ My jobs
-      </Link>
+      <div className="-mx-4 -mt-4">
+        <TopBar
+          title={j.offer_outcome === "offered" ? "Job offer" : "My job"}
+          left={
+            <Link href="/w" aria-label="Back to my jobs" className="flex h-11 w-11 items-center justify-center text-[24px] leading-none text-[var(--c-text)]">
+              ‹
+            </Link>
+          }
+          right={
+            <form action={signOut}>
+              <button type="submit" className="btn btn-sm">
+                Sign out
+              </button>
+            </form>
+          }
+        />
+      </div>
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-[30px] font-extrabold leading-[1.18] tracking-[-0.45px] text-[var(--c-text)]">
           {j.title || j.service || j.job_number}
