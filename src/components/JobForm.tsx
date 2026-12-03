@@ -326,10 +326,14 @@ export default function JobForm({
     [form, workers, otherCosts, commissionPercent, settings.deposit_fee_percent],
   );
 
-  // Total Invoice Paid auto-fills from the target invoice until the
-  // dispatcher types into it directly — existing jobs start "touched" so a
-  // saved real number is never silently overwritten.
-  const [totalInvoicePaidTouched, setTotalInvoicePaidTouched] = useState(!!job);
+  // Total Invoice Paid follows the calculated target until money is due: up to
+  // Pending balance it always shows the calculation (a number saved earlier
+  // was only the calculation at that time, e.g. $5.50 before any pay was set).
+  // From Pending balance on, the saved number is Square's real one and is kept
+  // until the dispatcher types over it or presses Reset to calculated.
+  const [totalInvoicePaidTouched, setTotalInvoicePaidTouched] = useState(
+    !!job && ["Pending balance", "Completed"].includes(job.status) && Number(job.total_invoice_paid) !== 0,
+  );
   useEffect(() => {
     if (totalInvoicePaidTouched) return;
     setForm((f) => ({ ...f, total_invoice_paid: str(totals.targetTotalInvoice) }));
