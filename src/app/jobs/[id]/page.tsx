@@ -146,8 +146,12 @@ export default async function JobDetailPage({
   const currentIsClosed = statusRows.find((r) => r.code === job.status)?.is_closed ?? false;
   const labelFor = Object.fromEntries(statusRows.map((r) => [r.code, r.staff_label]));
 
-  const statusSteps = statusRows.map((r) => ({ key: r.code, label: r.staff_label }));
-  const statusIndex = statusRows.findIndex((r) => r.code === job.status);
+  // The track shows the live path only: ending and closed statuses are left out.
+  const trackRows = statusRows.filter((r) => !r.is_ending && !r.is_closed);
+  const statusSteps = trackRows.map((r) => ({ key: r.code, label: r.staff_label }));
+  const statusIndex = trackRows.findIndex((r) => r.code === job.status);
+  const currentRow = statusRows.find((r) => r.code === job.status);
+  const currentEnded = !!currentRow && (currentRow.is_ending || currentRow.is_closed);
 
   return (
     <>
@@ -177,14 +181,21 @@ export default async function JobDetailPage({
             )}
           </div>
 
-          {statusIndex >= 0 && (
+          {currentEnded ? (
+            <div className="flex flex-col gap-2 opacity-40">
+              <StatusTrack steps={statusSteps} current={null} />
+              <p className="text-[13px] font-semibold text-[var(--c-muted)]">
+                Ended · {labelFor[job.status] ?? job.status}
+              </p>
+            </div>
+          ) : statusIndex >= 0 ? (
             <div className="flex flex-col gap-2">
               <StatusTrack steps={statusSteps} current={job.status} />
               <p className="text-[13px] font-semibold text-[var(--c-muted)]">
                 Step {statusIndex + 1} of {statusSteps.length} · {labelFor[job.status] ?? job.status}
               </p>
             </div>
-          )}
+          ) : null}
         </Stack>
 
         <Grid2 className="mt-4 items-start">
