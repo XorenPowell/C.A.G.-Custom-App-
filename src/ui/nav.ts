@@ -13,6 +13,9 @@ export const WORKER_TABS: readonly TabItem[] = [
   { href: "/w/crew", label: "My crew" },
 ];
 
+/** Worker job pages have their own sticky action bar, so the tab bar steps aside there. */
+export const WORKER_TABS_HIDDEN_ON: readonly string[] = ["/w/jobs/"];
+
 export const CUSTOMER_TABS: readonly TabItem[] = [
   { href: "/c", label: "Home" },
   { href: "/c/jobs", label: "My jobs" },

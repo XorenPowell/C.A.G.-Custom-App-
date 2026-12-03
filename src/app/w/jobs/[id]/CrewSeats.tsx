@@ -43,7 +43,7 @@ export default function CrewSeats({
   if (myCrewSeats.length === 0 && (!canFill || openSeats.length === 0)) return null;
 
   return (
-    <div className="card card-pad space-y-2 text-sm">
+    <div className="ui-card space-y-3 text-[15px]">
       <span className="label">Your crew on this job</span>
       {myCrewSeats.map((s) => (
         <div key={s.id} className="flex items-center gap-2">

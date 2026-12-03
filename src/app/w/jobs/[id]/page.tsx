@@ -4,6 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, phoneDisplay, timeDisplay } from "@/lib/format";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import TakePass from "../../TakePass";
+import Card from "@/ui/Card";
+import Badge from "@/ui/Badge";
+import KeyValue from "@/ui/KeyValue";
+import { Stack } from "@/ui/Layout";
 import CrewSeats from "./CrewSeats";
 import WorkerJobActions, { type DoneSlide, type MyPhoto } from "./WorkerJobActions";
 import { WORKER_LIST_COLUMNS, payLine, seatLine, type WorkerJobRow } from "../../worker-jobs";
@@ -24,13 +28,9 @@ type Detail = WorkerJobRow & {
   dispatcher_phone: string | null;
 };
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-3 border-b border-[var(--color-line)] py-1 text-sm">
-      <span className="muted shrink-0">{label}</span>
-      <span className="text-right">{children}</span>
-    </div>
-  );
+/** One detail row. Shows nothing when there is no value. */
+function Row({ label, children, last = false }: { label: string; children: React.ReactNode; last?: boolean }) {
+  return <KeyValue label={label} value={children} last={last} />;
 }
 
 // One job, as the worker sees it, with every action they can take on it.
@@ -61,7 +61,7 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
 
   if (error) {
     return (
-      <p role="alert" className="card card-pad text-sm text-[var(--color-danger)]">
+      <p role="alert" className="ui-card text-sm text-[var(--c-danger)]">
         Could not load this job: {error.message}
       </p>
     );
@@ -99,18 +99,34 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
   const byStop = j.quote_type !== "fixed" && j.stop_count > 0;
 
   return (
-    <div className="space-y-4">
-      <Link href="/w" className="text-sm underline">
-        ← My jobs
+    <Stack>
+      <Link href="/w" className="link min-h-11 self-start text-[15px] font-semibold">
+        ‹ My jobs
       </Link>
-      <div>
-        <h1 className="font-heading text-2xl font-bold">{j.title || j.service || j.job_number}</h1>
-        <p className="text-sm">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-heading text-[30px] font-extrabold leading-[1.18] tracking-[-0.45px] text-[var(--c-text)]">
+          {j.title || j.service || j.job_number}
+        </h1>
+        <p className="text-[15px] text-[var(--c-muted)]">
           {j.worker_status} · {j.job_number}
         </p>
       </div>
 
-      <div className="card card-pad">
+      {pay && (
+        <Card className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.72px] text-[var(--c-muted)]">
+              {j.on_crew ? "My pay" : "Your pay"}
+            </span>
+            <span className="font-heading text-[40px] font-extrabold leading-[1.18] tracking-[-0.6px] text-[var(--c-text)]">
+              {pay}
+            </span>
+          </div>
+          {j.on_crew && j.my_seat_role && <Badge tone="accent">{j.my_seat_role} seat</Badge>}
+        </Card>
+      )}
+
+      <Card className="!px-4 !py-1">
         {j.job_date && (
           <Row label="When">
             {dateLongDisplayNoYear(j.job_date)}
@@ -130,7 +146,6 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
           {j.on_crew && j.my_crew_seats?.length ? ` · ${j.my_crew_seats.length + 1} are your crew's` : ""}
         </Row>
         {j.on_crew && j.my_seat_role && <Row label="My seat">{j.my_seat_role}</Row>}
-        {pay && <Row label="My pay">{pay}</Row>}
         {!j.on_crew && (j.open_seats?.length ?? 0) > 0 && (
           <Row label="Open seats">
             {(j.open_seats ?? []).map((st) => (
@@ -156,24 +171,33 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
           </Row>
         ) : null}
         {j.dispatcher_name && (
-          <Row label="Dispatcher">
+          <Row label="Dispatcher" last>
             {j.dispatcher_name}
             {j.dispatcher_phone ? ` · ${phoneDisplay(j.dispatcher_phone)}` : ""}
           </Row>
         )}
-      </div>
+      </Card>
 
       {(j.description || j.site_details || j.needs?.length) && (
-        <div className="card card-pad space-y-2 text-sm">
-          {j.description && <p className="whitespace-pre-wrap">{j.description}</p>}
-          {j.site_details && <p className="whitespace-pre-wrap">{j.site_details}</p>}
-          {j.needs?.length ? <p>Needs: {j.needs.join(", ")}</p> : null}
-        </div>
+        <Card className="flex flex-col gap-3">
+          <p className="font-heading text-[20px] font-bold tracking-[-0.3px] text-[var(--c-text)]">About the job</p>
+          {j.description && <p className="whitespace-pre-wrap text-[15px] text-[var(--c-text)]">{j.description}</p>}
+          {j.site_details && <p className="whitespace-pre-wrap text-[15px] text-[var(--c-text)]">{j.site_details}</p>}
+          {j.needs?.length ? (
+            <div className="flex flex-wrap gap-2">
+              {j.needs.map((n) => (
+                <Badge key={n} tone="neutral">
+                  {n}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+        </Card>
       )}
 
       {j.crew?.length ? (
-        <div className="card card-pad text-sm">
-          <span className="label">Crew</span>
+        <Card className="flex flex-col gap-2 text-[15px]">
+          <span className="text-[12px] font-semibold uppercase tracking-[0.72px] text-[var(--c-muted)]">Crew</span>
           {j.crew.map((c, i) => (
             <div key={i}>
               {c.role ? `${c.role}: ` : ""}
@@ -183,7 +207,7 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
               {c.phone ? ` · ${phoneDisplay(c.phone)}` : ""}
             </div>
           ))}
-        </div>
+        </Card>
       ) : null}
 
       {!j.on_crew && (j.offer_outcome === "offered" || j.worker_status === "Open board") && (
@@ -233,6 +257,6 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
           </div>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

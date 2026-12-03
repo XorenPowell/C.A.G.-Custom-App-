@@ -5,6 +5,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { dateLongDisplayNoYear, timeDisplay } from "@/lib/format";
 import { expireOffer, holdOffer, openOffer, passOffer, takeJob } from "./actions";
 import { seatLine, type ArrivalWindow, type OpenSeat } from "./worker-jobs";
+import Button from "@/ui/Button";
+import ActionBar from "@/ui/ActionBar";
+import Card from "@/ui/Card";
 
 function secondsLeft(expiresAt: string | null): number | null {
   if (!expiresAt) return null;
@@ -120,66 +123,101 @@ export default function TakePass({
 
   const w = windows[windowIndex];
   const expired = left === 0;
+  const seatCard = seats.length > 0 && !expired;
+  const countdown =
+    left !== null
+      ? `${held ? "Your extra time" : opened ? "Time to take it" : "Time to open it"}`
+      : null;
 
   return (
-    <div className="mt-2 space-y-2">
+    <div className="space-y-4">
       {left !== null && (
-        <p className={`text-sm ${left <= 15 ? "font-semibold text-[var(--color-danger)]" : "muted"}`}>
-          {expired
-            ? "This offer has run out."
-            : `${held ? "Your extra time" : opened ? "Time to take it" : "Time to open it"}: ${clock(left)}`}
-        </p>
-      )}
-
-      {!expired && asking === null && (
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-primary flex-1" disabled={pending} onClick={() => setAsking("take")}>
-            Take
-          </button>
-          {canPass && !held && (
-            <button type="button" className="btn flex-1" disabled={pending} onClick={() => setAsking("hold")}>
-              Need time
-            </button>
-          )}
-          {canPass && (
-            <button type="button" className="btn flex-1" disabled={pending} onClick={() => run(() => passOffer(jobId))}>
-              Pass
-            </button>
+        <div
+          className={`flex items-center gap-2.5 rounded-[var(--r-card)] px-3.5 py-3 ${
+            left <= 15 ? "bg-[var(--c-danger-soft)]" : "bg-[var(--c-accent-soft)]"
+          }`}
+        >
+          <span className="min-w-0 flex-1 text-[15px] font-semibold text-[var(--c-text)]">
+            {expired ? "This offer has run out." : countdown}
+          </span>
+          {!expired && (
+            <span
+              className={`font-heading shrink-0 text-[24px] font-extrabold tabular-nums ${
+                left <= 15 ? "text-[var(--c-danger)]" : "text-[var(--c-accent)]"
+              }`}
+            >
+              {clock(left)}
+            </span>
           )}
         </div>
       )}
 
-      {asking === "take" && (
-        <div className="card card-pad space-y-2">
+      {seatCard && (
+        <Card className="flex flex-col gap-3">
+          <p className="font-heading text-[20px] font-bold tracking-[-0.3px] text-[var(--c-text)]">Pick a seat</p>
+          {seats.map((st) => {
+            const on = seatId === st.id;
+            return (
+              <label
+                key={st.id}
+                className={`flex cursor-pointer items-center gap-3 rounded-[var(--r-input)] border-2 p-3.5 ${
+                  on ? "border-[var(--c-accent)]" : "border-[var(--c-border)]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={`seat-${jobId}`}
+                  className="peer sr-only"
+                  checked={on}
+                  onChange={() => setSeatId(st.id)}
+                />
+                <span
+                  aria-hidden
+                  className={`flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 ${
+                    on ? "border-[var(--c-accent)]" : "border-[var(--c-border)]"
+                  }`}
+                >
+                  {on && <span className="size-2.5 rounded-full bg-[var(--c-accent)]" />}
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-[15px] font-semibold text-[var(--c-text)]">{st.role || "Seat"}</span>
+                  <span className="text-[13px] text-[var(--c-muted)]">{seatLine(st, feePercent)}</span>
+                </span>
+              </label>
+            );
+          })}
+        </Card>
+      )}
+
+      {!expired && asking === "take" && (
+        <Card className="flex flex-col gap-3">
           <p className="font-semibold">When are you available?</p>
           {windows.length > 0 ? (
-            <>
-              <div className="field">
-                <label className="label" htmlFor={`win-${jobId}`}>The customer&apos;s window</label>
-                <select
-                  id={`win-${jobId}`}
-                  className="select"
-                  value={windowIndex}
-                  onChange={(e) => pickWindow(Number(e.target.value))}
-                >
-                  {windows.map((x, i) => (
-                    <option key={i} value={i}>
-                      {dateLongDisplayNoYear(x.date)}
-                      {x.start ? `, ${timeDisplay(x.start)}` : ""}
-                      {x.end ? ` – ${timeDisplay(x.end)}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
+            <div className="field !mb-0">
+              <label className="label" htmlFor={`win-${jobId}`}>The customer&apos;s window</label>
+              <select
+                id={`win-${jobId}`}
+                className="select"
+                value={windowIndex}
+                onChange={(e) => pickWindow(Number(e.target.value))}
+              >
+                {windows.map((x, i) => (
+                  <option key={i} value={i}>
+                    {dateLongDisplayNoYear(x.date)}
+                    {x.start ? `, ${timeDisplay(x.start)}` : ""}
+                    {x.end ? ` – ${timeDisplay(x.end)}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
           ) : (
-            <div className="field">
+            <div className="field !mb-0">
               <label className="label" htmlFor={`day-${jobId}`}>Day</label>
               <input id={`day-${jobId}`} type="date" className="input" value={day} onChange={(e) => setDay(e.target.value)} />
             </div>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <div className="field">
+            <div className="field !mb-0">
               <label className="label" htmlFor={`from-${jobId}`}>From</label>
               <input
                 id={`from-${jobId}`}
@@ -191,7 +229,7 @@ export default function TakePass({
                 onChange={(e) => setFrom(e.target.value)}
               />
             </div>
-            <div className="field">
+            <div className="field !mb-0">
               <label className="label" htmlFor={`to-${jobId}`}>To</label>
               <input
                 id={`to-${jobId}`}
@@ -204,44 +242,24 @@ export default function TakePass({
               />
             </div>
           </div>
-          {seats.length > 0 && (
-            <div className="field">
-              <span className="label">Your seat</span>
-              {seats.map((st) => (
-                <label key={st.id} className="flex items-center gap-2 py-0.5 text-sm">
-                  <input
-                    type="radio"
-                    name={`seat-${jobId}`}
-                    className="size-4 accent-[var(--color-accent)]"
-                    checked={seatId === st.id}
-                    onChange={() => setSeatId(st.id)}
-                  />
-                  <span>
-                    {st.role || "Seat"} · {seatLine(st, feePercent)}
-                  </span>
-                </label>
-              ))}
-            </div>
-          )}
           <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn btn-primary flex-1"
+            <Button
+              variant="primary"
+              size="md"
+              className="flex-1"
               disabled={pending || !day || !from || !to}
               onClick={() => run(() => takeJob(jobId, seatId, day, from, to))}
             >
               {pending ? "Taking…" : "Take the job"}
-            </button>
-            <button type="button" className="btn" onClick={() => setAsking(null)}>
-              Back
-            </button>
+            </Button>
+            <Button onClick={() => setAsking(null)}>Back</Button>
           </div>
-        </div>
+        </Card>
       )}
 
-      {asking === "hold" && (
-        <div className="card card-pad space-y-2">
-          <label className="label" htmlFor={`hold-${jobId}`}>How long do you need to check your schedule?</label>
+      {!expired && asking === "hold" && (
+        <Card className="flex flex-col gap-3">
+          <label className="label !mb-0" htmlFor={`hold-${jobId}`}>How long do you need to check your schedule?</label>
           <select
             id={`hold-${jobId}`}
             className="select"
@@ -254,28 +272,45 @@ export default function TakePass({
               </option>
             ))}
           </select>
-          <p className="muted text-xs">Once per offer. Your dispatcher sees that you asked.</p>
+          <p className="text-[12px] text-[var(--c-faint)]">Once per offer. Your dispatcher sees that you asked.</p>
           <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn btn-primary flex-1"
+            <Button
+              variant="primary"
+              size="md"
+              className="flex-1"
               disabled={pending}
               onClick={() => run(() => holdOffer(jobId, minutes))}
             >
               Hold it for {minutes} min
-            </button>
-            <button type="button" className="btn" onClick={() => setAsking(null)}>
-              Back
-            </button>
+            </Button>
+            <Button onClick={() => setAsking(null)}>Back</Button>
           </div>
-        </div>
+        </Card>
       )}
 
-      {message && <p className="text-sm">{message}</p>}
+      {message && <p className="text-sm text-[var(--c-text)]">{message}</p>}
       {error && (
-        <p role="alert" className="text-sm text-[var(--color-danger)]">
+        <p role="alert" className="text-sm text-[var(--c-danger)]">
           {error}
         </p>
+      )}
+
+      {!expired && asking === null && (
+        <ActionBar className="sticky bottom-0">
+          {canPass && (
+            <Button size="lg" className="shrink-0 px-6" disabled={pending} onClick={() => run(() => passOffer(jobId))}>
+              Pass
+            </Button>
+          )}
+          {canPass && !held && (
+            <Button size="lg" className="shrink-0 px-6" disabled={pending} onClick={() => setAsking("hold")}>
+              Need time
+            </Button>
+          )}
+          <Button variant="primary" size="lg" className="min-w-0 flex-1" disabled={pending} onClick={() => setAsking("take")}>
+            Take
+          </Button>
+        </ActionBar>
       )}
     </div>
   );

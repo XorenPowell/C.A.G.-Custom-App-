@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { instantDisplay } from "@/lib/format";
 import { arriveWithPhoto, giveBackSeat, slide, uploadMyPhotos } from "../../actions";
+import SlideToConfirm from "@/ui/SlideToConfirm";
+import Button from "@/ui/Button";
+import Card from "@/ui/Card";
 
 export type DoneSlide = { kind: string; stop_position: number | null; occurred_at: string };
 export type MyPhoto = { kind: string; stop_position: number | null; taken_at: string };
@@ -165,14 +168,14 @@ export default function WorkerJobActions({
 
   return (
     <div className="space-y-4">
-      <ol className="card card-pad space-y-1 text-sm">
+      <ol className="ui-card space-y-1 text-[15px]">
         {steps.map((s, i) => {
           const at = doneAt(s, slides, photos, byStop);
           return (
             <li
               key={i}
-              className={`flex justify-between gap-3 border-b border-[var(--color-line)] py-1 last:border-0 ${
-                i === nextIndex ? "font-semibold" : at ? "" : "muted"
+              className={`flex justify-between gap-3 border-b border-[var(--c-border)] py-2 last:border-0 ${
+                i === nextIndex ? "font-semibold text-[var(--c-text)]" : at ? "text-[var(--c-text)]" : "text-[var(--c-muted)]"
               }`}
             >
               <span>
@@ -186,10 +189,10 @@ export default function WorkerJobActions({
       </ol>
 
       {next && canAct && (
-        <div className="card card-pad space-y-2">
+        <Card className="flex flex-col gap-3">
           {needsPhoto ? (
             <>
-              <label className="label" htmlFor="w-step-photo">
+              <label className="label !mb-0" htmlFor="w-step-photo">
                 {label(next)}
               </label>
               <input
@@ -207,32 +210,20 @@ export default function WorkerJobActions({
                   Take it when you are at the address. It starts the job and your clock.
                 </p>
               )}
-              <button
-                type="button"
-                className="btn btn-primary w-full"
-                disabled={pending}
-                onClick={() => sendStepPhoto(next)}
-              >
+              <Button variant="primary" size="lg" className="w-full" disabled={pending} onClick={() => sendStepPhoto(next)}>
                 {pending ? "Sending…" : next.kind === "arrive" ? "Send photo: I've arrived" : "Send After photo"}
-              </button>
+              </Button>
             </>
           ) : (
-            <button
-              type="button"
-              className="btn btn-primary w-full"
-              disabled={pending}
-              onClick={() => pressStep(next)}
-            >
-              {label(next)}
-            </button>
+            <SlideToConfirm label={label(next)} disabled={pending} onConfirm={() => pressStep(next)} />
           )}
-        </div>
+        </Card>
       )}
 
       {started && (
         <div>
           {!extraOpen ? (
-            <button type="button" className="text-sm underline" onClick={() => setExtraOpen(true)}>
+            <button type="button" className="link min-h-11 text-[15px] font-semibold" onClick={() => setExtraOpen(true)}>
               Add another photo (damage, other)
             </button>
           ) : (
@@ -277,7 +268,7 @@ export default function WorkerJobActions({
       {!started && (
         <div>
           {!givingBack ? (
-            <button type="button" className="text-sm underline" onClick={() => setGivingBack(true)}>
+            <button type="button" className="link min-h-11 text-[15px] font-semibold" onClick={() => setGivingBack(true)}>
               Give back my seat
             </button>
           ) : (
