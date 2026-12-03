@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useGlobalTransition } from "@/lib/useGlobalTransition";
 import Link from "next/link";
 import SaveBar from "@/components/SaveBar";
-import DispatchPicker from "@/components/DispatchPicker";
 import { TIME_STEP_SECONDS } from "@/lib/dates";
 import {
   AddButton,
@@ -17,7 +16,6 @@ import {
   TextInput,
 } from "@/components/Form";
 import { saveJob, type JobPayload } from "@/app/actions/jobs";
-import { assignWorker, removeWorker } from "@/app/actions/crew";
 import { optionsFor, type Lists } from "@/lib/lists";
 import { calculatedWorkerPay, effectiveWorkerPay, jobTotals, netWorkerPay } from "@/lib/calc";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
@@ -91,10 +89,27 @@ function windowSummary(w: WindowState): string {
   return [dateLongDisplayNoYear(w.date), range].filter(Boolean).join(", ");
 }
 
-/** Every section of the job ticket is a drop-down, closed until opened. */
+/** Every section of the job ticket is a drop-down. */
 function Section(props: Omit<React.ComponentProps<typeof FormSection>, "collapsible">) {
   return <FormSection collapsible {...props} />;
 }
+
+type SectionKey = "customer" | "details" | "classification" | "scheduling" | "pay" | "costs" | "money" | "summary";
+
+/**
+ * Which sections open on their own, by status: the ones the current step
+ * needs. Everything else stays on the page, closed, one click away.
+ */
+const OPEN_FOR: Record<string, SectionKey[]> = {
+  "Pending review": ["customer", "details", "classification", "scheduling", "pay", "summary"],
+  "Being reviewed": ["customer", "details", "classification", "scheduling", "pay", "summary"],
+  Quoted: ["pay", "summary"],
+  "Quote accepted": ["scheduling", "pay"],
+  Assigned: ["scheduling"],
+  "Pending deposit": ["money"],
+  Booked: ["scheduling"],
+  "Pending balance": ["pay", "costs", "money", "summary"],
+};
 
 export default function JobForm({
   job,
@@ -115,7 +130,6 @@ export default function JobForm({
   const [pending, start] = useGlobalTransition();
   const [error, setError] = useState<string | null>(null);
   const [status, setStatusMsg] = useState<string | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
 
   const [form, setForm] = useState({
     customer_name: job?.customer_name ?? "",
@@ -198,6 +212,19 @@ export default function JobForm({
       .map((w) => toWorkerState(w, entities)),
   );
 
+  // Seats are added and removed in the Crew panel. When that changes the
+  // crew, bring the list here in line and keep any unsaved pay edits.
+  const liveSeats = job?.job_workers;
+  useEffect(() => {
+    if (!liveSeats) return;
+    setWorkers((prev) =>
+      liveSeats
+        .filter((w) => !w.released_at)
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((w) => prev.find((p) => p.id === w.id) ?? toWorkerState(w, entities)),
+    );
+  }, [liveSeats, entities]);
+
   const [otherCosts, setOtherCosts] = useState<FeeState[]>(
     (job?.job_costs ?? []).map((c) => ({
       description: c.description ?? "",
@@ -227,47 +254,6 @@ export default function JobForm({
     patch({
       inquiry_source_id: id,
       partnership_id: id === partnershipReferralId ? form.partnership_id : "",
-    });
-  }
-
-  /**
-   * Autofill on add: when the job has a quoted pay per entity, the seat starts
-   * with that (flat, or hourly rate and estimated hours). Otherwise rates come
-   * from the entity's row for this job's service category. Standing fees are
-   * pre-loaded either way. Everything stays editable and nothing is ever
-   * written back to the profile.
-   */
-  function addWorker(entity: EntityFull) {
-    if (!job) return;
-    setPickerOpen(false);
-    start(async () => {
-      setError(null);
-      setStatusMsg(null);
-      const res = await assignWorker(job.id, entity.id);
-      if (res.error || !res.seat) {
-        setError(res.error ?? "Could not add the worker.");
-        return;
-      }
-      const seat = res.seat;
-      setWorkers((prev) => [...prev, toWorkerState(seat, entities)]);
-      router.refresh();
-    });
-  }
-
-  /** Takes the worker off the job straight away (not on Save). */
-  function removeWorkerRow(index: number) {
-    if (!job) return;
-    const w = workers[index];
-    start(async () => {
-      setError(null);
-      setStatusMsg(null);
-      const res = await removeWorker(job.id, w.id);
-      if (res.error) {
-        setError(res.error);
-        return;
-      }
-      setWorkers((prev) => prev.filter((x) => x.id !== w.id));
-      router.refresh();
     });
   }
 
@@ -391,18 +377,13 @@ export default function JobForm({
     });
   }
 
-  const namesRecord = useMemo(() => {
-    const rec: Record<string, string> = {};
-    for (const kind of Object.keys(lists) as (keyof Lists)[]) {
-      for (const item of lists[kind]) rec[item.id] = item.name;
-    }
-    return rec;
-  }, [lists]);
+  const openNow = OPEN_FOR[job?.status ?? "Pending review"] ?? [];
+  const open = (k: SectionKey) => openNow.includes(k);
 
   return (
     <>
       {/* ---------- customer ---------- */}
-      <Section title="Customer">
+      <Section title="Customer" defaultOpen={open("customer")}>
         <div className="grid-form">
           <TextInput
             label="Name"
@@ -432,7 +413,7 @@ export default function JobForm({
       </Section>
 
       {/* ---------- details ---------- */}
-      <Section title="Details">
+      <Section title="Details" defaultOpen={open("details")}>
         <TextArea
           value={form.details}
           onChange={(e) => patch({ details: e.target.value })}
@@ -441,7 +422,7 @@ export default function JobForm({
       </Section>
 
       {/* ---------- classification ---------- */}
-      <Section title="Classification">
+      <Section title="Classification" defaultOpen={open("classification")}>
         <div className="grid-form">
           <Select
             label="Service category"
@@ -520,30 +501,8 @@ export default function JobForm({
       </Section>
 
       {/* ---------- scheduling ---------- */}
-      <Section title="Scheduling">
+      <Section title="Scheduling" defaultOpen={open("scheduling")}>
         <div className="grid-form">
-          <div className="field">
-            <span className="label">Invoice date</span>
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                className="input"
-                value={form.date_of_invoice}
-                onChange={(e) => patch({ date_of_invoice: e.target.value })}
-              />
-              <button
-                type="button"
-                className="btn btn-sm shrink-0"
-                disabled={!form.date_of_invoice}
-                onClick={() => patch({ date_of_invoice: "" })}
-              >
-                Clear
-              </button>
-            </div>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">
-              Drives week/month grouping and the dashboard date range.
-            </p>
-          </div>
           <NumberInput
             label="Estimated duration (minutes)"
             step="15"
@@ -660,23 +619,15 @@ export default function JobForm({
       </Section>
 
       {/* ---------- workers ---------- */}
-      <Section
-        title={`Workers (${workers.length})`}
-        action={
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            disabled={!job || pending}
-            title={job ? undefined : "Save the job first"}
-            onClick={() => setPickerOpen(true)}
-          >
-            + Add worker
-          </button>
-        }
-      >
-        {/* Quoted pay per entity: each new seat starts with it. */}
+      <Section title={`Crew pay (${workers.length} of ${form.seats_needed || 1} seats)`} defaultOpen={open("pay")}>
+        <p className="muted mb-2 text-xs">
+          Until the job is done these figures are the quote. At Pending balance they are
+          corrected to what actually happened. Each worker sees only their own pay.
+          Workers are added in the Crew panel above.
+        </p>
+        {/* The starting pay: each new seat copies it, and the quote is sent from it. */}
         <div className="row-repeat mb-3">
-          <span className="mb-2 block font-bold">Quoted pay per entity</span>
+          <span className="mb-2 block font-bold">Starting pay per seat</span>
           <div className="grid grid-cols-2 gap-x-3">
             <NumberInput
               label="Seats needed"
@@ -727,7 +678,7 @@ export default function JobForm({
         </div>
 
         {workers.length === 0 && (
-          <p className="muted text-sm">No workers assigned.</p>
+          <p className="muted text-sm">No workers on the job yet.</p>
         )}
 
         {workers.map((w, i) => {
@@ -747,14 +698,6 @@ export default function JobForm({
                     w.entity_name
                   )}
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-danger"
-                  disabled={pending}
-                  onClick={() => removeWorkerRow(i)}
-                >
-                  Remove
-                </button>
               </div>
 
               <label className="mb-2 flex items-center gap-1.5 text-sm">
@@ -859,7 +802,7 @@ export default function JobForm({
                       patchWorker(i, { fees: w.fees.filter((_, j) => j !== fi) })
                     }
                   >
-                    âœ•
+                    ✕
                   </button>
                 </div>
               ))}
@@ -911,7 +854,7 @@ export default function JobForm({
       </Section>
 
       {/* ---------- other job costs ---------- */}
-      <Section title="Other Job Costs">
+      <Section title="Other job costs" defaultOpen={open("costs")}>
         <p className="muted mb-2 text-xs">
           Ad-hoc costs (parking, supplies, etc.) — added to worker pay and CAG before
           commission % and POS fee % are calculated.
@@ -950,8 +893,31 @@ export default function JobForm({
       </Section>
 
       {/* ---------- money ---------- */}
-      <Section title="Money">
+      <Section title="Money" defaultOpen={open("money")}>
         <div className="grid-form">
+          <div className="field">
+            <span className="label">Invoice date</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                className="input"
+                value={form.date_of_invoice}
+                onChange={(e) => patch({ date_of_invoice: e.target.value })}
+              />
+              <button
+                type="button"
+                className="btn btn-sm shrink-0"
+                disabled={!form.date_of_invoice}
+                onClick={() => patch({ date_of_invoice: "" })}
+              >
+                Clear
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              Drives week/month grouping and the dashboard date range.
+            </p>
+          </div>
+
           <NumberInput
             label="POS fee %"
             step="0.1"
@@ -995,7 +961,7 @@ export default function JobForm({
       </Section>
 
       {/* ---------- financial summary ---------- */}
-      <Section title="Financial Summary">
+      <Section title="Financial summary" defaultOpen={open("summary")}>
         <dl className="text-sm">
           <SummaryRow
             label="Worker pay (billed)"
@@ -1066,23 +1032,6 @@ export default function JobForm({
           placeholder="Anything the dispatcher needs on this job."
         />
       </Section>
-
-      {pickerOpen && (
-        <DispatchPicker
-          entities={entities}
-          serviceCategoryId={form.service_category_id || null}
-          zoneId={form.zone_id || null}
-          arrivalDates={
-            isBookedOrLater
-              ? [form.confirmed_arrival_date].filter(Boolean)
-              : windows.map((w) => w.date).filter(Boolean)
-          }
-          alreadyPicked={workers.map((w) => w.entity_id).filter(Boolean) as string[]}
-          names={namesRecord}
-          onPick={addWorker}
-          onClose={() => setPickerOpen(false)}
-        />
-      )}
 
       <SaveBar onSave={save} pending={pending} status={status} error={error} label="Save job" />
     </>

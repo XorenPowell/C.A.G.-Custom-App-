@@ -102,27 +102,32 @@ export async function slide(
   return { error: null };
 }
 
-/** Photos from my seat. The first Before photo moves an On the way job to Working. */
-export async function uploadMyPhotos(jobId: string, formData: FormData): Promise<WorkerResult> {
-  const denied = await workerOnly();
-  if (denied) return { error: denied };
+type PhotoFiles = { files: File[]; stopPosition: number | null; error: string | null };
 
-  const kindRaw = String(formData.get("kind") ?? "other");
-  const kind = (PHOTO_KINDS as readonly string[]).includes(kindRaw) ? kindRaw : "other";
+/** Reads and checks the photos and the stop from a photo form. */
+function readPhotos(formData: FormData): PhotoFiles {
   const stopRaw = String(formData.get("stop_position") ?? "");
   const stopPosition = stopRaw === "" ? null : Number(stopRaw);
-  if (stopPosition !== null && !Number.isInteger(stopPosition)) return { error: "Unknown stop." };
-  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length === 0) return { error: "Choose at least one photo." };
-  for (const f of files) {
-    if (!f.type.startsWith("image/")) return { error: `${f.name} is not an image.` };
-    if (f.size > MAX_BYTES) return { error: `${f.name} is larger than 10 MB.` };
+  if (stopPosition !== null && !Number.isInteger(stopPosition)) {
+    return { files: [], stopPosition: null, error: "Unknown stop." };
   }
+  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length === 0) return { files, stopPosition, error: "Choose at least one photo." };
+  for (const f of files) {
+    if (!f.type.startsWith("image/")) return { files, stopPosition, error: `${f.name} is not an image.` };
+    if (f.size > MAX_BYTES) return { files, stopPosition, error: `${f.name} is larger than 10 MB.` };
+  }
+  return { files, stopPosition, error: null };
+}
 
-  const { seat, error: seatError } = await mySeat(jobId);
-  if (seatError) return { error: seatError };
-  if (!seat) return { error: "You are not on this job." };
-
+/** Stores each file and records it against my seat. Returns how many were added. */
+async function storePhotos(
+  jobId: string,
+  seat: string,
+  kind: string,
+  stopPosition: number | null,
+  files: File[],
+): Promise<{ added: number; error: string | null }> {
   const supabase = await createClient();
   let added = 0;
   for (const f of files) {
@@ -131,7 +136,7 @@ export async function uploadMyPhotos(jobId: string, formData: FormData): Promise
     const { error: uploadError } = await supabase.storage
       .from("job-photos")
       .upload(path, f, { contentType: f.type, upsert: false });
-    if (uploadError) return { error: `${f.name}: ${uploadError.message}` };
+    if (uploadError) return { added, error: `${f.name}: ${uploadError.message}` };
 
     const { error: rowError } = await supabase.from("job_photos").insert({
       job_id: jobId,
@@ -140,9 +145,58 @@ export async function uploadMyPhotos(jobId: string, formData: FormData): Promise
       stop_position: stopPosition,
       storage_path: path,
     });
-    if (rowError) return { error: `${f.name}: ${rowError.message}` };
+    if (rowError) return { added, error: `${f.name}: ${rowError.message}` };
     added += 1;
   }
+  return { added, error: null };
+}
+
+/**
+ * Arrived and the arrival photo, as one step. The photo goes in first (as a
+ * "before" photo, which moves an On the way job to Working), then Arrived is
+ * recorded. So the clock never starts without a photo from the address.
+ */
+export async function arriveWithPhoto(jobId: string, formData: FormData): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  const { files, stopPosition, error: readError } = readPhotos(formData);
+  if (readError) return { error: readError };
+
+  const { seat, error: seatError } = await mySeat(jobId);
+  if (seatError) return { error: seatError };
+  if (!seat) return { error: "You are not on this job." };
+
+  const stored = await storePhotos(jobId, seat, "before", stopPosition, files.slice(0, 1));
+  if (stored.error) return { error: stored.error };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("job_slides").insert({
+    job_worker_id: seat,
+    kind: "arrive",
+    stop_position: stopPosition,
+    occurred_at: new Date().toISOString(),
+  });
+  if (error) return { error: `The photo was saved, but Arrived was not: ${error.message}` };
   refresh(jobId);
-  return { error: null, message: `Added ${added} photo${added === 1 ? "" : "s"}.` };
+  return { error: null, message: "Arrived. Your clock has started." };
+}
+
+/** Photos from my seat: the After photo at a stop, or damage / other. */
+export async function uploadMyPhotos(jobId: string, formData: FormData): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+
+  const kindRaw = String(formData.get("kind") ?? "other");
+  const kind = (PHOTO_KINDS as readonly string[]).includes(kindRaw) ? kindRaw : "other";
+  const { files, stopPosition, error: readError } = readPhotos(formData);
+  if (readError) return { error: readError };
+
+  const { seat, error: seatError } = await mySeat(jobId);
+  if (seatError) return { error: seatError };
+  if (!seat) return { error: "You are not on this job." };
+
+  const stored = await storePhotos(jobId, seat, kind, stopPosition, files);
+  if (stored.error) return { error: stored.error };
+  refresh(jobId);
+  return { error: null, message: `Added ${stored.added} photo${stored.added === 1 ? "" : "s"}.` };
 }

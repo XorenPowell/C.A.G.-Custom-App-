@@ -1,6 +1,6 @@
 import { chicagoTimeLabel } from "@/lib/dates";
 import type { DispatchBookOption } from "@/lib/home";
-import AssignInquiry from "@/components/AssignInquiry";
+import SetDispatcher from "@/components/SetDispatcher";
 
 export type UnassignedRow = {
   id: string;
@@ -54,7 +54,7 @@ export default function UnassignedInquiries({
                   {r.address || "No address"}
                 </div>
               </div>
-              <AssignInquiry jobId={r.id} books={books} />
+              <SetDispatcher jobId={r.id} currentBookId={null} books={books} />
             </li>
           ))}
         </ul>

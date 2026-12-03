@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, instantDisplay, timeDisplay } from "@/lib/format";
 import TakePass from "./TakePass";
+import ProfileTasks from "@/components/ProfileTasks";
 import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "./worker-jobs";
 
 function JobCard({ j, action }: { j: WorkerJobRow; action?: React.ReactNode }) {
@@ -57,6 +58,8 @@ export default async function WorkerHomePage() {
 
   return (
     <div className="space-y-6">
+      {/* Paperwork to sign stays at the top until it is done. */}
+      <ProfileTasks hideWhenEmpty />
       {offers.length > 0 && (
         <section>
           <h2 className="font-heading mb-2 text-lg font-bold">Offers</h2>

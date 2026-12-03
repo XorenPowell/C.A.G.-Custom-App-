@@ -41,9 +41,9 @@ export default async function AdminHubPage() {
       </div>
 
       <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <Link href="/admin/jobs" className="card card-pad block">
+        <Link href="/jobs" className="card card-pad block">
           <div className="font-heading text-base font-bold">All jobs</div>
-          <p className="muted mt-1 text-sm">Search every job, move it to a dispatcher, or archive it.</p>
+          <p className="muted mt-1 text-sm">Every job in every book. Filter by dispatcher, move a job to another one.</p>
         </Link>
         <Link href="/admin/accounts" className="card card-pad block">
           <div className="font-heading text-base font-bold">Accounts</div>

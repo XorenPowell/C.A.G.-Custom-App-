@@ -194,7 +194,7 @@ export default async function HomePage({
       <section className="mx-auto mt-4 max-w-6xl px-4">
         <QueueDate asOf={queue.asOf} today={todayISO()} />
 
-        <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+        <div className="mb-3 grid grid-cols-3 gap-2">
           <QueueTile
             label="Calls due"
             value={queue.calls.length}
@@ -207,7 +207,6 @@ export default async function HomePage({
             sub={overdueSub(queue.visits)}
             alert={queue.visits.some((v) => v.state === "overdue")}
           />
-          <QueueTile label="Booked today" value={bookedToday.length} sub="arrivals" alert={false} />
           <QueueTile
             label="No next action"
             value={queue.noAction.length}

@@ -27,6 +27,8 @@ type CustomerJob = {
   quote_total: number | null;
   quote_accepted_at: string | null;
   agreement_signed: boolean;
+  /** Once booked: each crew member's first name and vehicles (v_customer_jobs). */
+  crew: { first_name: string; vehicles: string[] | null }[] | null;
 };
 
 const QUOTE_COLUMNS =
@@ -108,7 +110,7 @@ export default async function CustomerJobsPage({
   const { data: needsName } = await supabase.rpc("my_needs_first_name");
   const { data, error } = await supabase
     .from("v_customer_jobs")
-    .select(`job_id, job_number, title, service, status, status_label, job_date, arrival_time, ${QUOTE_COLUMNS}`)
+    .select(`job_id, job_number, title, service, status, status_label, job_date, arrival_time, crew, ${QUOTE_COLUMNS}`)
     .order("job_date", { ascending: false, nullsFirst: false });
   const { data: agreement, error: agreementError } = await supabase
     .from("agreement_texts")
@@ -160,6 +162,14 @@ export default async function CustomerJobsPage({
                 <span className="shrink-0 text-xs text-[var(--text-faint)]">{j.job_number}</span>
               </div>
               <div className="mt-1 text-sm">{j.status_label}</div>
+              {j.crew?.length ? (
+                <div className="mt-1 text-sm">
+                  Your crew:{" "}
+                  {j.crew
+                    .map((c) => (c.vehicles?.length ? `${c.first_name} (${c.vehicles.join(", ")})` : c.first_name))
+                    .join(", ")}
+                </div>
+              ) : null}
               {j.job_date ? (
                 <div className="muted mt-1 text-sm">
                   {dateLongDisplayNoYear(j.job_date)}

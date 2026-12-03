@@ -2,82 +2,122 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { giveBackSeat, slide, uploadMyPhotos } from "../../actions";
+import { instantDisplay } from "@/lib/format";
+import { arriveWithPhoto, giveBackSeat, slide, uploadMyPhotos } from "../../actions";
 
-const PHOTO_KINDS: [string, string][] = [
-  ["before", "Before"],
-  ["after", "After (finished work)"],
-  ["stop", "Stop"],
-  ["damage", "Damage"],
-  ["other", "Other"],
-];
-
-export type DoneSlide = { kind: string; stop_position: number | null };
-
-/** The next step for this worker: which button to show. */
-type Next =
-  | { kind: "online" }
-  | { kind: "arrive"; stop: number | null }
-  | { kind: "leave"; stop: number }
-  | { kind: "complete" }
-  | { kind: "done" };
+export type DoneSlide = { kind: string; stop_position: number | null; occurred_at: string };
+export type MyPhoto = { kind: string; stop_position: number | null; taken_at: string };
 
 /**
- * Flat pay, or no stops: On the way → Arrived → Complete.
- * Hourly with stops: On the way → Arrived at stop 1 → Left stop 1 → … →
- * Arrived at the last stop → Complete.
+ * One step of the job, in order. "arrive" with photo is the arrival photo and
+ * Arrived in one go; "after" is the photo of the finished work at a stop.
  */
-function nextStep(done: DoneSlide[], byStop: boolean, stopCount: number): Next {
-  const has = (kind: string, stop: number | null = null) =>
-    done.some((s) => s.kind === kind && (stop === null || s.stop_position === stop));
-  if (has("complete")) return { kind: "done" };
-  if (!has("online")) return { kind: "online" };
-  if (!byStop) return has("arrive") ? { kind: "complete" } : { kind: "arrive", stop: null };
-  for (let i = 0; i < stopCount; i++) {
-    if (!has("arrive", i)) return { kind: "arrive", stop: i };
-    if (i < stopCount - 1 && !has("leave", i)) return { kind: "leave", stop: i };
+type Step =
+  | { kind: "online" }
+  | { kind: "arrive"; stop: number | null; photo: boolean }
+  | { kind: "after"; stop: number | null }
+  | { kind: "leave"; stop: number }
+  | { kind: "complete" };
+
+/**
+ * Flat pay, or no stops: On the way → Arrived (with the arrival photo) →
+ * After photo → Complete.
+ * Hourly with stops: On the way → Arrived at stop 1 (with the arrival photo)
+ * → After photo at stop 1 → Left stop 1 → Arrived at stop 2 → After photo at
+ * stop 2 → … → Complete. Only the first arrival needs a photo.
+ */
+function stepsFor(byStop: boolean, stopCount: number): Step[] {
+  if (!byStop) {
+    return [
+      { kind: "online" },
+      { kind: "arrive", stop: null, photo: true },
+      { kind: "after", stop: null },
+      { kind: "complete" },
+    ];
   }
-  return { kind: "complete" };
+  const steps: Step[] = [{ kind: "online" }];
+  for (let i = 0; i < stopCount; i++) {
+    steps.push({ kind: "arrive", stop: i, photo: i === 0 });
+    steps.push({ kind: "after", stop: i });
+    if (i < stopCount - 1) steps.push({ kind: "leave", stop: i });
+  }
+  steps.push({ kind: "complete" });
+  return steps;
+}
+
+/** When the step was done, or null if it is not done yet. */
+function doneAt(step: Step, slides: DoneSlide[], photos: MyPhoto[], byStop: boolean): string | null {
+  if (step.kind === "after") {
+    const p = photos.find(
+      (x) => x.kind === "after" && (!byStop || x.stop_position === step.stop),
+    );
+    return p?.taken_at ?? null;
+  }
+  const s = slides.find(
+    (x) =>
+      x.kind === step.kind &&
+      (step.kind === "online" || step.kind === "complete" || !byStop || x.stop_position === step.stop),
+  );
+  return s?.occurred_at ?? null;
 }
 
 /**
- * The worker's buttons on a job they are crewing: the next step, photos
- * (tagged to a stop on an hourly job with stops), and Give back my seat
- * before the job starts.
+ * The worker's job as one checklist: each step ticked with its time, and the
+ * next step as the one big button. Photos are steps, not a form: the arrival
+ * photo is taken with Arrived (it starts the job and the clock), and an After
+ * photo is taken before leaving each stop and before Complete. Anything
+ * else (damage, other) goes through "Add another photo".
  */
 export default function WorkerJobActions({
   jobId,
   status,
-  done,
+  slides,
+  photos,
   stops,
   byStop,
 }: {
   jobId: string;
   status: string;
-  /** Slides this worker has already pressed. */
-  done: DoneSlide[];
+  slides: DoneSlide[];
+  photos: MyPhoto[];
   /** One label per stop, in order (index = job_stops.position). */
   stops: string[];
   /** Hourly with stops: Arrived and Left for each stop. */
   byStop: boolean;
 }) {
   const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const stepFile = useRef<HTMLInputElement>(null);
+  const extraFile = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [givingBack, setGivingBack] = useState(false);
+  const [extraOpen, setExtraOpen] = useState(false);
 
-  const next = nextStep(done, byStop, stops.length);
-  const arrivedAny = done.some((s) => s.kind === "arrive");
-  const [photoKind, setPhotoKind] = useState(arrivedAny ? "after" : "before");
-  // The stop the worker is at, or last left: the default tag for a photo.
-  const atStop = Math.max(0, ...done.filter((s) => s.kind === "arrive" && s.stop_position !== null).map((s) => s.stop_position as number));
-  const [photoStop, setPhotoStop] = useState(String(atStop));
+  const stopLabel = (i: number | null) => (i === null ? "" : (stops[i] ?? `Stop ${i + 1}`));
+  const steps = stepsFor(byStop, stops.length);
+  const nextIndex = steps.findIndex((s) => !doneAt(s, slides, photos, byStop));
+  const next = nextIndex === -1 ? null : steps[nextIndex];
 
   const started = ["On the way", "Working", "Pending balance", "Completed"].includes(status);
-  const canGoOnline = next.kind === "online" && ["Booked", "On the way", "Working"].includes(status);
-  const stopLabel = (i: number) => stops[i] ?? `Stop ${i + 1}`;
+  // Steps can be pressed once the job is booked.
+  const canAct = ["Booked", "On the way", "Working"].includes(status);
+
+  function label(step: Step): string {
+    switch (step.kind) {
+      case "online":
+        return "On the way";
+      case "arrive":
+        return `${step.stop === null ? "Arrived" : `Arrived at ${stopLabel(step.stop)}`}${step.photo ? " + arrival photo" : ""}`;
+      case "after":
+        return step.stop === null ? "After photo of the finished work" : `After photo at ${stopLabel(step.stop)}`;
+      case "leave":
+        return `Left ${stopLabel(step.stop)}`;
+      case "complete":
+        return "Complete";
+    }
+  }
 
   function run(fn: () => Promise<{ error: string | null; message?: string }>) {
     start(async () => {
@@ -89,85 +129,173 @@ export default function WorkerJobActions({
         return;
       }
       if (res.message) setMessage(res.message);
+      if (stepFile.current) stepFile.current.value = "";
+      if (extraFile.current) extraFile.current.value = "";
       router.refresh();
     });
   }
 
+  /** The step's photo, from the camera or the phone's photos. */
+  function sendStepPhoto(step: Step) {
+    const files = stepFile.current?.files;
+    if (!files?.length) {
+      setError("Take or choose a photo first.");
+      return;
+    }
+    const fd = new FormData();
+    for (const f of Array.from(files)) fd.append("photos", f);
+    if (step.kind === "arrive") {
+      if (step.stop !== null) fd.set("stop_position", String(step.stop));
+      run(() => arriveWithPhoto(jobId, fd));
+    } else if (step.kind === "after") {
+      fd.set("kind", "after");
+      if (step.stop !== null) fd.set("stop_position", String(step.stop));
+      run(() => uploadMyPhotos(jobId, fd));
+    }
+  }
+
+  function pressStep(step: Step) {
+    if (step.kind === "online") run(() => slide(jobId, "online"));
+    else if (step.kind === "arrive" && !step.photo) run(() => slide(jobId, "arrive", step.stop));
+    else if (step.kind === "leave") run(() => slide(jobId, "leave", step.stop));
+    else if (step.kind === "complete") run(() => slide(jobId, "complete"));
+  }
+
+  const needsPhoto = next && ((next.kind === "arrive" && next.photo) || next.kind === "after");
+
   return (
     <div className="space-y-4">
-      <div className="grid gap-2">
-        {canGoOnline && (
-          <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => slide(jobId, "online"))}>
-            On the way
-          </button>
-        )}
-        {next.kind === "arrive" && (
-          <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => slide(jobId, "arrive", next.stop))}>
-            {next.stop === null ? "Arrived" : `Arrived at ${stopLabel(next.stop)}`}
-          </button>
-        )}
-        {next.kind === "leave" && (
-          <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => slide(jobId, "leave", next.stop))}>
-            Left {stopLabel(next.stop)}
-          </button>
-        )}
-        {next.kind === "complete" && (
-          <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => slide(jobId, "complete"))}>
-            Complete
-          </button>
-        )}
-      </div>
+      <ol className="card card-pad space-y-1 text-sm">
+        {steps.map((s, i) => {
+          const at = doneAt(s, slides, photos, byStop);
+          return (
+            <li
+              key={i}
+              className={`flex justify-between gap-3 border-b border-[var(--color-line)] py-1 last:border-0 ${
+                i === nextIndex ? "font-semibold" : at ? "" : "muted"
+              }`}
+            >
+              <span>
+                {at ? "✓ " : i === nextIndex ? "→ " : "· "}
+                {label(s)}
+              </span>
+              <span className="shrink-0">{at ? instantDisplay(at) : ""}</span>
+            </li>
+          );
+        })}
+      </ol>
 
-      {done.some((s) => s.kind === "online") && (
-        <form
-          className="card card-pad space-y-2"
-          action={(fd) => {
-            if (!fileRef.current?.files?.length) {
-              setError("Choose at least one photo.");
-              return;
-            }
-            run(async () => {
-              const res = await uploadMyPhotos(jobId, fd);
-              if (!res.error && fileRef.current) fileRef.current.value = "";
-              return res;
-            });
-          }}
-        >
-          <div className="field">
-            <label className="label" htmlFor="w-photos">Photos</label>
-            <input id="w-photos" ref={fileRef} name="photos" type="file" accept="image/*" multiple className="text-sm" disabled={pending} />
-          </div>
-          <div className="field">
-            <label className="label" htmlFor="w-photo-kind">Type</label>
-            <select id="w-photo-kind" name="kind" className="select" value={photoKind} onChange={(e) => setPhotoKind(e.target.value)} disabled={pending}>
-              {PHOTO_KINDS.map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </div>
-          {byStop && (
-            <div className="field">
-              <label className="label" htmlFor="w-photo-stop">Stop</label>
-              <select id="w-photo-stop" name="stop_position" className="select" value={photoStop} onChange={(e) => setPhotoStop(e.target.value)} disabled={pending}>
-                {stops.map((label, i) => (
-                  <option key={i} value={String(i)}>{label}</option>
-                ))}
-              </select>
-            </div>
+      {next && canAct && (
+        <div className="card card-pad space-y-2">
+          {needsPhoto ? (
+            <>
+              <label className="label" htmlFor="w-step-photo">
+                {label(next)}
+              </label>
+              <input
+                id="w-step-photo"
+                ref={stepFile}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                multiple={next.kind === "after"}
+                className="text-sm"
+                disabled={pending}
+              />
+              {next.kind === "arrive" && (
+                <p className="muted text-xs">
+                  Take it when you are at the address. It starts the job and your clock.
+                </p>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary w-full"
+                disabled={pending}
+                onClick={() => sendStepPhoto(next)}
+              >
+                {pending ? "Sending…" : next.kind === "arrive" ? "Send photo: I've arrived" : "Send After photo"}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary w-full"
+              disabled={pending}
+              onClick={() => pressStep(next)}
+            >
+              {label(next)}
+            </button>
           )}
-          <button type="submit" className="btn w-full" disabled={pending}>Upload</button>
-        </form>
+        </div>
+      )}
+
+      {started && (
+        <div>
+          {!extraOpen ? (
+            <button type="button" className="text-sm underline" onClick={() => setExtraOpen(true)}>
+              Add another photo (damage, other)
+            </button>
+          ) : (
+            <form
+              className="card card-pad space-y-2"
+              action={(fd) => {
+                if (!extraFile.current?.files?.length) {
+                  setError("Choose at least one photo.");
+                  return;
+                }
+                run(() => uploadMyPhotos(jobId, fd));
+              }}
+            >
+              <input ref={extraFile} name="photos" type="file" accept="image/*" multiple className="text-sm" disabled={pending} />
+              <select name="kind" className="select" defaultValue="damage" disabled={pending}>
+                <option value="damage">Damage</option>
+                <option value="other">Other</option>
+              </select>
+              {byStop && (
+                <select name="stop_position" className="select" disabled={pending} defaultValue="">
+                  <option value="">No stop</option>
+                  {stops.map((l, i) => (
+                    <option key={i} value={String(i)}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="flex gap-2">
+                <button type="submit" className="btn btn-sm" disabled={pending}>
+                  Upload
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setExtraOpen(false)}>
+                  Close
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       )}
 
       {!started && (
-        <div className="card card-pad space-y-2">
-          <div className="field">
-            <label className="label" htmlFor="w-give-back">Why (optional)</label>
-            <input id="w-give-back" className="input" value={note} onChange={(e) => setNote(e.target.value)} />
-          </div>
-          <button type="button" className="btn btn-danger w-full" disabled={pending} onClick={() => run(() => giveBackSeat(jobId, note))}>
-            Give back my seat
-          </button>
+        <div>
+          {!givingBack ? (
+            <button type="button" className="text-sm underline" onClick={() => setGivingBack(true)}>
+              Give back my seat
+            </button>
+          ) : (
+            <div className="card card-pad space-y-2">
+              <div className="field">
+                <label className="label" htmlFor="w-give-back">Why (optional)</label>
+                <input id="w-give-back" className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+              </div>
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={() => run(() => giveBackSeat(jobId, note))}>
+                  Give back my seat
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setGivingBack(false)}>
+                  Keep it
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

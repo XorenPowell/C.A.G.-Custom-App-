@@ -14,6 +14,9 @@ import {
   timeDisplay,
 } from "@/lib/format";
 import { getJobStatuses } from "@/lib/job-statuses";
+import { getMyProfile } from "@/lib/profile";
+import { getDispatchBookOptions } from "@/lib/home";
+import SetDispatcher from "@/components/SetDispatcher";
 
 const STATUS_TONE: Record<string, string> = {
   Inquiry: "border-[var(--color-line)] text-[var(--color-muted)]",
@@ -48,6 +51,12 @@ export default async function JobsPage({
 }) {
   const sp = await searchParams;
   const jobStatuses = await getJobStatuses();
+  // The Local Admin sees every book: a Dispatcher column and filter, and the
+  // control that moves a job between books.
+  const me = await getMyProfile();
+  const isLocalAdmin = me?.role === "local_admin";
+  const books = isLocalAdmin ? await getDispatchBookOptions() : [];
+  const bookName = new Map(books.map((b) => [b.id, b.owner_name]));
   const [lists, result, entities, partnerships] = await Promise.all([
     getLists(),
     getJobList(sp),
@@ -70,6 +79,7 @@ export default async function JobsPage({
     sp.zone,
     sp.entity,
     sp.partnership,
+    sp.book,
   ].some(Boolean);
 
   function SortHeader({ field, label }: { field: string; label: string }) {
@@ -139,6 +149,14 @@ export default async function JobsPage({
             value={sp.partnership ?? ""}
             options={partnerships.map((p) => ({ id: p.id, name: p.business_name }))}
           />
+          {isLocalAdmin && (
+            <FilterSelect
+              name="book"
+              label="Dispatcher"
+              value={sp.book ?? ""}
+              options={[{ id: "none", name: "Unassigned (no zone)" }, ...books.map((b) => ({ id: b.id, name: b.owner_name }))]}
+            />
+          )}
           <FilterCheckbox name="archived" label="Show archived" checked={sp.archived === "1"} />
           <FilterSelect
             name="sort"
@@ -169,7 +187,8 @@ export default async function JobsPage({
           {result.rows.map((j) => {
             const fin = result.financials.get(j.id);
             return (
-              <Link key={j.id} href={`/jobs/${j.id}`} className="card card-pad block">
+              <div key={j.id} className="card">
+              <Link href={`/jobs/${j.id}`} className="card-pad block">
                 <div className="flex items-start justify-between gap-2">
                   <span className="mono font-bold">{j.job_id}</span>
                   <span className={`badge ${STATUS_TONE[j.status] ?? ""}`}>{j.status}</span>
@@ -211,6 +230,15 @@ export default async function JobsPage({
                   </div>
                 )}
               </Link>
+              {isLocalAdmin && (
+                <div className="card-pad border-t border-[var(--color-line)] pt-2 text-xs">
+                  <div className="muted mb-1">
+                    {j.book_id ? `Dispatcher: ${bookName.get(j.book_id) ?? "unknown"}` : "Unassigned (no zone)"}
+                  </div>
+                  <SetDispatcher jobId={j.id} currentBookId={j.book_id} books={books} />
+                </div>
+              )}
+              </div>
             );
           })}
           {result.rows.length === 0 && (
@@ -231,6 +259,7 @@ export default async function JobsPage({
                   <th>Service</th>
                   <th>Source</th>
                   <th>Workers</th>
+                  {isLocalAdmin && <th>Dispatcher</th>}
                   <SortHeader field="status" label="Status" />
                   <SortHeader field="total_invoice_paid" label="Invoice" />
                   <th>Commission</th>
@@ -278,6 +307,14 @@ export default async function JobsPage({
                       <td className="text-xs">
                         {result.entityNames.get(j.id)?.join(", ") || "—"}
                       </td>
+                      {isLocalAdmin && (
+                        <td className="text-xs">
+                          <div className={j.book_id ? "" : "font-semibold text-[var(--color-warn)]"}>
+                            {j.book_id ? (bookName.get(j.book_id) ?? "unknown") : "Unassigned"}
+                          </div>
+                          <SetDispatcher jobId={j.id} currentBookId={j.book_id} books={books} />
+                        </td>
+                      )}
                       <td>
                         <span className={`badge ${STATUS_TONE[j.status] ?? ""}`}>{j.status}</span>
                         {j.direct_to_worker && (
@@ -301,7 +338,7 @@ export default async function JobsPage({
                 })}
                 {result.rows.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="muted">
+                    <td colSpan={isLocalAdmin ? 11 : 10} className="muted">
                       No jobs match these filters.
                     </td>
                   </tr>

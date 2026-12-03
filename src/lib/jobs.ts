@@ -51,6 +51,8 @@ export type JobFilters = {
   entity?: string;
   partnership?: string;
   archived?: string;
+  /** Dispatcher's book: a book id, or "none" for jobs in no book. */
+  book?: string;
   sort?: string;
   dir?: string;
   page?: string;
@@ -75,6 +77,7 @@ export type JobListRow = {
   total_invoice_paid: number;
   direct_to_worker: boolean;
   created_at: string;
+  book_id: string | null;
 };
 
 export type JobListResult = {
@@ -124,7 +127,7 @@ export async function getJobList(f: JobFilters): Promise<JobListResult> {
   let query = supabase
     .from("jobs")
     .select(
-      "id, job_id, customer_name, customer_phone, status, service_category_id, inquiry_source_id, zone_id, partnership_id, date_of_invoice, arrival_date, arrival_time, follow_up_at, total_invoice_paid, direct_to_worker, created_at",
+      "id, job_id, customer_name, customer_phone, status, service_category_id, inquiry_source_id, zone_id, partnership_id, date_of_invoice, arrival_date, arrival_time, follow_up_at, total_invoice_paid, direct_to_worker, created_at, book_id",
       { count: "exact" },
     );
 
@@ -141,6 +144,8 @@ export async function getJobList(f: JobFilters): Promise<JobListResult> {
   if (f.from) query = query.gte("date_of_invoice", f.from);
   if (f.to) query = query.lte("date_of_invoice", f.to);
   if (jobIdsForEntity) query = query.in("id", jobIdsForEntity);
+  if (f.book === "none") query = query.is("book_id", null);
+  else if (f.book) query = query.eq("book_id", f.book);
 
   if (f.q?.trim()) {
     const needle = f.q.trim().replace(/[%,()]/g, "");

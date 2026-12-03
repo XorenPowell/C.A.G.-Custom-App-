@@ -10,6 +10,13 @@ const nextConfig: NextConfig = {
   // One server, one cookie jar per host: each role signs in on its own host
   // so all four stay signed in side by side during development.
   allowedDevOrigins: ["worker.localhost", "customer.localhost", "admin.localhost"],
+  // Photos and PDFs go through server actions, which refuse bodies over 1 MB
+  // by default. A phone photo is often bigger.
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "12mb",
+    },
+  },
 };
 
 export default nextConfig;

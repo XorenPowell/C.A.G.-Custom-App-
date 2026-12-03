@@ -7,6 +7,7 @@ const TOOLS = [
   { href: "/admin/presets", label: "Presets" },
   { href: "/admin/zones", label: "Zones" },
   { href: "/admin/request-form", label: "Request form" },
+  { href: "/admin/paperwork", label: "Paperwork" },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

@@ -43,11 +43,14 @@ export function moduleFor(pathname: string): string | null {
  * - /w/... is the worker side only.
  * - /c/... is the customer side only.
  * - /admin/... is the Local Admin only.
+ * - /paperwork/... is any account (its own paperwork to sign).
  * - Everything else is the staff app: dispatcher and local admin.
  */
 export function canReach(role: Role, pathname: string): boolean {
   if (under(pathname, "/w")) return role === "worker";
   if (under(pathname, "/c")) return role === "customer";
   if (under(pathname, "/admin")) return role === "local_admin";
+  // Paperwork to sign: any account, each sees only its own (RLS).
+  if (under(pathname, "/paperwork")) return true;
   return role === "dispatcher" || role === "local_admin";
 }

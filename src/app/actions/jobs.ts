@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getMyProfile } from "@/lib/profile";
 import {
   fail,
   orNull,
@@ -240,10 +241,16 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
   return { ok: true, id: jobId };
 }
 
+/** Local Admin only. Refuses loudly when no row was deleted (a policy can block it silently). */
 export async function deleteJob(id: string): Promise<ActionResult> {
+  const me = await getMyProfile();
+  if (!me || me.status !== "active" || me.role !== "local_admin") {
+    return fail("Only a Local Admin can delete a job.");
+  }
   const supabase = await createClient();
-  const { error } = await supabase.from("jobs").delete().eq("id", id);
+  const { data, error } = await supabase.from("jobs").delete().eq("id", id).select("id");
   if (error) return fail(error.message);
+  if (!data || data.length === 0) return fail("The job was not deleted. It may already be gone, or you may not have access to it.");
   revalidatePath("/jobs", "layout");
   return { ok: true };
 }

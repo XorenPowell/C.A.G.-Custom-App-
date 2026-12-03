@@ -4,8 +4,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { reassignJob } from "@/app/actions/admin-jobs";
 
-/** Moves one job to another dispatcher's book. Local Admin only (checked on the server). */
-export default function ReassignJob({
+/**
+ * The one control for which dispatcher's book a job is in: send an
+ * unassigned job to a book, or move it to another. A job's book is one
+ * column (jobs.book_id); this is the only thing that changes it. Local Admin
+ * only (checked on the server).
+ */
+export default function SetDispatcher({
   jobId,
   currentBookId,
   books,

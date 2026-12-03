@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useGlobalTransition } from "@/lib/useGlobalTransition";
-import { sendToOpenBoard, skipOffer, startOffers } from "@/app/actions/crew";
+import { assignWorker, removeWorker, sendToOpenBoard, skipOffer, startOffers } from "@/app/actions/crew";
+import DispatchPicker from "@/components/DispatchPicker";
 import { instantDisplay } from "@/lib/format";
+import type { EntityFull } from "@/lib/types";
 
 export type CrewOffer = {
   id: string;
@@ -15,6 +18,8 @@ export type CrewOffer = {
   expires_at: string | null;
 };
 
+export type CrewSeat = { id: string; entity_id: string | null; is_leader: boolean };
+
 const OUTCOME_LABEL: Record<CrewOffer["outcome"], string> = {
   waiting: "Waiting",
   offered: "Offered now",
@@ -23,41 +28,60 @@ const OUTCOME_LABEL: Record<CrewOffer["outcome"], string> = {
   skipped: "Passed / withdrawn",
 };
 
+/** Hand pick works from Quote accepted until the job starts (assign_worker, migration 067). */
+const HAND_PICK_STATUSES = ["Quote accepted", "Assigned", "Pending deposit", "Booked"];
+
 /**
- * Assigning crew, besides hand pick (+ Add worker in Workers): offer the job
- * one worker at a time from an ordered list, or put it on the open board.
- * The database does the work (migration 067); this only calls it.
+ * The one place to put workers on a job. One picker (filtered to workers
+ * priced for the service, in the zone and free that day) feeds both ways in:
+ * Add now (hand pick, straight into a seat) and the offer list (offered one
+ * worker at a time). The open board is the last resort. Each seat's pay is
+ * set in the ticket's "Crew pay" section. The database does the work
+ * (migration 067); this only calls it.
  */
 export default function CrewAssign({
   jobId,
   status,
   seatsNeeded,
-  seatsTaken,
+  seats,
   queuedAt,
   pool,
   offers,
-  workers,
+  entities,
+  names,
+  serviceCategoryId,
+  zoneId,
+  arrivalDates,
 }: {
   jobId: string;
   status: string;
   seatsNeeded: number;
-  seatsTaken: number;
+  /** Seats still on the job, in order. */
+  seats: CrewSeat[];
   queuedAt: string | null;
   /** The saved offer list, in order. */
   pool: string[];
   /** Offers from the latest run, in order. */
   offers: CrewOffer[];
-  workers: { id: string; name: string }[];
+  entities: EntityFull[];
+  names: Record<string, string>;
+  serviceCategoryId: string | null;
+  zoneId: string | null;
+  arrivalDates: string[];
 }) {
   const router = useRouter();
   const [pending, start] = useGlobalTransition();
   const [error, setError] = useState<string | null>(null);
   const [list, setList] = useState<string[]>(pool);
-  const [pick, setPick] = useState("");
+  const [picker, setPicker] = useState<"now" | "offer" | null>(null);
 
-  const nameOf = (id: string) => workers.find((w) => w.id === id)?.name ?? "Removed entity";
-  const canAssign = status === "Quote accepted";
+  const nameOf = (id: string | null) =>
+    (id && entities.find((e) => e.id === id)?.entity_name) || "Removed entity";
+  const canOffer = status === "Quote accepted";
+  const canHandPick = HAND_PICK_STATUSES.includes(status);
   const offerOpen = offers.some((o) => o.outcome === "offered");
+  const seatsFull = seats.length >= seatsNeeded;
+  const onCrew = seats.map((s) => s.entity_id).filter(Boolean) as string[];
 
   function run(fn: () => Promise<{ error: string | null }>) {
     start(async () => {
@@ -80,102 +104,122 @@ export default function CrewAssign({
     });
   }
 
+  function pick(entity: EntityFull) {
+    const mode = picker;
+    setPicker(null);
+    if (mode === "offer") {
+      setList((prev) => (prev.includes(entity.id) ? prev : [...prev, entity.id]));
+      return;
+    }
+    run(async () => {
+      const res = await assignWorker(jobId, entity.id);
+      return { error: res.error };
+    });
+  }
+
   return (
     <div className="text-sm">
       <p className="mb-2">
-        Seats filled: <strong>{seatsTaken} of {seatsNeeded}</strong>
+        Seats filled: <strong>{seats.length} of {seatsNeeded}</strong>
         {queuedAt && status === "Quote accepted" && (
           <> · On the open board since {instantDisplay(queuedAt)}</>
         )}
       </p>
 
-      {!canAssign && (
+      {!canHandPick && (
         <p className="muted mb-2">
-          Offers and the open board work once the job is Quote accepted (it is {status}).
+          Workers can be added once the quote is accepted (this job is {status}).
         </p>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {/* ---------- offer one by one ---------- */}
+        {/* ---------- who is on the job ---------- */}
         <div>
-          <span className="label">Offer list (in order)</span>
-          {list.map((id, i) => (
-            <div key={id} className="mb-1 flex items-center gap-1">
+          <span className="label">On the job</span>
+          {seats.length === 0 && <p className="muted mb-2">Nobody yet.</p>}
+          {seats.map((s) => (
+            <div key={s.id} className="mb-1 flex items-center gap-2">
               <span className="flex-1">
-                {i + 1}. {nameOf(id)}
+                {s.entity_id ? (
+                  <Link href={`/roster/${s.entity_id}`} className="link">
+                    {nameOf(s.entity_id)}
+                  </Link>
+                ) : (
+                  "Unassigned"
+                )}
+                {s.is_leader ? " (leader)" : ""}
               </span>
-              <button type="button" className="btn btn-sm" disabled={i === 0} onClick={() => move(i, -1)}>
-                ↑
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={i === list.length - 1}
-                onClick={() => move(i, 1)}
-              >
-                ↓
-              </button>
               <button
                 type="button"
                 className="btn btn-sm btn-danger"
-                onClick={() => setList((prev) => prev.filter((x) => x !== id))}
+                disabled={pending}
+                onClick={() => run(() => removeWorker(jobId, s.id))}
               >
                 Remove
               </button>
             </div>
           ))}
-          <div className="mb-2 flex gap-1">
-            <select className="select" value={pick} onChange={(e) => setPick(e.target.value)}>
-              <option value="">Add a worker…</option>
-              {workers
-                .filter((w) => !list.includes(w.id))
-                .map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-            </select>
-            <button
-              type="button"
-              className="btn btn-sm shrink-0"
-              disabled={!pick}
-              onClick={() => {
-                setList((prev) => [...prev, pick]);
-                setPick("");
-              }}
-            >
-              Add
-            </button>
-          </div>
           <button
             type="button"
-            className="btn btn-sm btn-primary"
-            disabled={pending || !canAssign || list.length === 0}
-            onClick={() => run(() => startOffers(jobId, list))}
+            className="btn btn-sm btn-primary mt-1"
+            disabled={pending || !canHandPick || seatsFull}
+            title={seatsFull ? "Every seat is filled" : undefined}
+            onClick={() => setPicker("now")}
           >
-            {offers.length ? "Restart offers" : "Start offers"}
+            + Add now
           </button>
         </div>
 
-        {/* ---------- offers so far, and the open board ---------- */}
+        {/* ---------- offer one by one, then the open board ---------- */}
         <div>
-          {offers.length > 0 && (
-            <>
-            <span className="label">Offers</span>
-            <ol className="mb-2 space-y-1">
-              {offers.map((o) => (
-                <li key={o.id} className="flex justify-between gap-2">
-                  <span>{nameOf(o.entity_id)}</span>
-                  <span className={o.outcome === "offered" ? "font-semibold" : "muted"}>
-                    {OUTCOME_LABEL[o.outcome]}
-                    {o.outcome === "offered" && o.expires_at && ` · until ${instantDisplay(o.expires_at)}`}
-                  </span>
-                </li>
-              ))}
-            </ol>
-            </>
-          )}
-          <div className="flex flex-wrap gap-2">
+          <span className="label">Offer list (in order)</span>
+          {list.length === 0 && <p className="muted mb-2">No one on the list.</p>}
+          {list.map((id, i) => {
+            const offer = offers.find((o) => o.entity_id === id);
+            return (
+              <div key={id} className="mb-1 flex items-center gap-1">
+                <span className="flex-1">
+                  {i + 1}. {nameOf(id)}
+                  {offer && (
+                    <span className={`ml-1 text-xs ${offer.outcome === "offered" ? "font-semibold" : "muted"}`}>
+                      · {OUTCOME_LABEL[offer.outcome]}
+                      {offer.outcome === "offered" && offer.expires_at && ` until ${instantDisplay(offer.expires_at)}`}
+                    </span>
+                  )}
+                </span>
+                <button type="button" className="btn btn-sm" disabled={i === 0} onClick={() => move(i, -1)}>
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={i === list.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-danger"
+                  onClick={() => setList((prev) => prev.filter((x) => x !== id))}
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+          <div className="mt-1 flex flex-wrap gap-2">
+            <button type="button" className="btn btn-sm" onClick={() => setPicker("offer")}>
+              + Add to list
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={pending || !canOffer || list.length === 0 || seatsFull}
+              onClick={() => run(() => startOffers(jobId, list))}
+            >
+              {offers.length ? "Restart offers" : "Start offers"}
+            </button>
             <button
               type="button"
               className="btn btn-sm"
@@ -187,7 +231,7 @@ export default function CrewAssign({
             <button
               type="button"
               className="btn btn-sm"
-              disabled={pending || !canAssign || !!queuedAt}
+              disabled={pending || !canOffer || !!queuedAt || seatsFull}
               onClick={() => run(() => sendToOpenBoard(jobId))}
             >
               Send to open board
@@ -200,6 +244,20 @@ export default function CrewAssign({
         <p role="alert" className="mt-2 text-[var(--color-danger)]">
           {error}
         </p>
+      )}
+
+      {picker && (
+        <DispatchPicker
+          title={picker === "now" ? "Add now" : "Add to offer list"}
+          entities={entities}
+          serviceCategoryId={serviceCategoryId}
+          zoneId={zoneId}
+          arrivalDates={arrivalDates}
+          alreadyPicked={picker === "now" ? onCrew : [...onCrew, ...list]}
+          names={names}
+          onPick={pick}
+          onClose={() => setPicker(null)}
+        />
       )}
     </div>
   );

@@ -44,13 +44,11 @@ export async function proxy(request: NextRequest) {
   // the version probe are public — the probe has to be reachable without a
   // session to be useful for checking what is deployed.
   const path = request.nextUrl.pathname;
-  // /request is the guest request form: open to anyone, signed in or not.
+  // /api/request-form takes the website's HTML request form, from anyone.
   const isPublic =
     path === "/login" ||
     path === "/api/version" ||
-    path === "/api/request-form" ||
-    path === "/request" ||
-    path.startsWith("/request/");
+    path === "/api/request-form";
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

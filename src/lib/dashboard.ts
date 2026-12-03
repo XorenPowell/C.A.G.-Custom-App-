@@ -38,10 +38,22 @@ type JobRow = {
   created_at: string;
   completed_at: string | null;
   total_invoice_paid: number;
+  archived_from_status?: string | null;
 };
 
 const JOB_COLUMNS =
-  "id, status, service_category_id, inquiry_source_id, partnership_id, date_of_invoice, arrival_date, created_at, completed_at, total_invoice_paid";
+  "id, status, archived_from_status, service_category_id, inquiry_source_id, partnership_id, date_of_invoice, arrival_date, created_at, completed_at, total_invoice_paid";
+
+/**
+ * Archiving hides a job from lists, not from the numbers: an archived job
+ * counts as the status it had when it was archived (a completed job archived
+ * later is still revenue).
+ */
+function unarchive(rows: JobRow[]): JobRow[] {
+  return rows.map((j) =>
+    j.status === "Archived" && j.archived_from_status ? { ...j, status: j.archived_from_status } : j,
+  );
+}
 
 /** Reads every matching row, in pages, so nothing is silently truncated. */
 async function pageAll<T>(
@@ -117,7 +129,7 @@ export async function getDashboard(
 ): Promise<DashboardData> {
   const supabase = await createClient();
 
-  const jobs = await fetchJobsInRange(supabase, range);
+  const jobs = unarchive(await fetchJobsInRange(supabase, range));
   const jobIds = jobs.map((j) => j.id);
 
   const financials = await fetchFinancials(supabase, jobIds);

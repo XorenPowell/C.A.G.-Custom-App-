@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { dateLongDisplayNoYear, instantDisplay, phoneDisplay, timeDisplay } from "@/lib/format";
+import { dateLongDisplayNoYear, phoneDisplay, timeDisplay } from "@/lib/format";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import TakePass from "../../TakePass";
-import WorkerJobActions from "./WorkerJobActions";
+import WorkerJobActions, { type DoneSlide, type MyPhoto } from "./WorkerJobActions";
 import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "../../worker-jobs";
 
 type Detail = WorkerJobRow & {
@@ -18,13 +18,6 @@ type Detail = WorkerJobRow & {
   crew: { name: string; is_leader: boolean; is_me: boolean; phone: string | null }[] | null;
   dispatcher_name: string | null;
   dispatcher_phone: string | null;
-};
-
-const SLIDE_LABEL: Record<string, string> = {
-  online: "On the way",
-  arrive: "Arrived",
-  leave: "Left",
-  complete: "Complete",
 };
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -59,20 +52,29 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
   if (!data) notFound();
   const j = data as unknown as Detail;
 
-  let slides: { kind: string; occurred_at: string; stop_position: number | null }[] = [];
+  let slides: DoneSlide[] = [];
+  let photos: MyPhoto[] = [];
   let slideError: string | null = null;
   if (j.my_job_worker_id) {
-    const res = await supabase
-      .from("job_slides")
-      .select("kind, occurred_at, stop_position")
-      .eq("job_worker_id", j.my_job_worker_id)
-      .order("occurred_at");
-    slides = res.data ?? [];
-    slideError = res.error?.message ?? null;
+    const [slideRes, photoRes] = await Promise.all([
+      supabase
+        .from("job_slides")
+        .select("kind, occurred_at, stop_position")
+        .eq("job_worker_id", j.my_job_worker_id)
+        .order("occurred_at"),
+      supabase
+        .from("job_photos")
+        .select("kind, stop_position, taken_at")
+        .eq("job_worker_id", j.my_job_worker_id)
+        .order("taken_at"),
+    ]);
+    slides = slideRes.data ?? [];
+    photos = photoRes.data ?? [];
+    slideError = slideRes.error?.message ?? photoRes.error?.message ?? null;
   }
 
   const pay = payLine(j);
-  // Hourly jobs with stops are tracked stop by stop. A flat job is just Arrived, then Complete.
+  // Hourly jobs with stops are tracked stop by stop. A flat job is Arrived, an After photo, then Complete.
   const stopLabels = Array.from({ length: j.stop_count }, (_, i) => {
     const address = j.revealed ? j.stop_addresses?.[i] : null;
     return address ? `Stop ${i + 1}: ${address}` : `Stop ${i + 1}`;
@@ -159,22 +161,11 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
               Could not load your steps: {slideError}
             </p>
           )}
-          {slides.length > 0 && (
-            <div className="card card-pad text-sm">
-              {slides.map((s, i) => (
-                <Row
-                  key={i}
-                  label={`${SLIDE_LABEL[s.kind] ?? s.kind}${s.stop_position !== null ? ` · stop ${s.stop_position + 1}` : ""}`}
-                >
-                  {instantDisplay(s.occurred_at)}
-                </Row>
-              ))}
-            </div>
-          )}
           <WorkerJobActions
             jobId={j.job_id}
             status={j.status}
-            done={slides.map((s) => ({ kind: s.kind, stop_position: s.stop_position }))}
+            slides={slides}
+            photos={photos}
             stops={stopLabels}
             byStop={byStop}
           />

@@ -104,7 +104,18 @@ export default async function JobDetailPage({
   const allOffers = (offersRes.data ?? []) as (CrewOffer & { created_at: string })[];
   const latestRun = allOffers.reduce((m, o) => (o.created_at > m ? o.created_at : m), "");
   const offers = allOffers.filter((o) => o.created_at === latestRun);
-  const seatsTaken = job.job_workers.filter((w) => !w.released_at).length;
+  const seats = job.job_workers
+    .filter((w) => !w.released_at)
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((w) => ({ id: w.id, entity_id: w.entity_id, is_leader: w.is_leader }));
+  const namesRecord = Object.fromEntries(names);
+  const booked = !["Pending review", "Being reviewed", "Quoted", "Quote accepted", "Assigned", "Pending deposit"].includes(job.status);
+  const arrivalDates = booked
+    ? [job.confirmed_arrival_date].filter((d): d is string => !!d)
+    : job.job_arrival_windows.map((w) => w.date).filter((d): d is string => !!d);
+  const endingStatuses = statusRows.filter((r) => r.is_ending).map((r) => r.code);
+  const crewOpen = ["Quote accepted", "Assigned"].includes(job.status);
+  const photosOpen = ["On the way", "Working", "Pending balance"].includes(job.status);
   const currentIsClosed = statusRows.find((r) => r.code === job.status)?.is_closed ?? false;
   const labelFor = Object.fromEntries(statusRows.map((r) => [r.code, r.staff_label]));
 
@@ -136,7 +147,8 @@ export default async function JobDetailPage({
           )}
         </div>
 
-        {isDispatcher && job.status === "Pending review" && <StartReview jobId={job.id} />}
+        {/* A request is Being reviewed the moment staff open it. */}
+        {(isDispatcher || isLocalAdmin) && job.status === "Pending review" && <StartReview jobId={job.id} />}
 
         <JobStatusActions
           jobId={job.id}
@@ -144,9 +156,10 @@ export default async function JobDetailPage({
           currentIsClosed={currentIsClosed}
           moves={statusMoves}
           labelFor={labelFor}
+          endingStatuses={endingStatuses}
         />
 
-        <Section collapsible title={`Assign crew (${seatsTaken} of ${job.seats_needed})`}>
+        <Section collapsible defaultOpen={crewOpen} title={`Crew (${seats.length} of ${job.seats_needed})`}>
           {crewLoadError ? (
             <p role="alert" className="text-sm text-[var(--color-danger)]">
               Could not load the offers: {crewLoadError.message}
@@ -156,45 +169,60 @@ export default async function JobDetailPage({
               jobId={job.id}
               status={job.status}
               seatsNeeded={job.seats_needed}
-              seatsTaken={seatsTaken}
+              seats={seats}
               queuedAt={job.queued_at}
               pool={(poolRes.data ?? []).map((p) => p.entity_id as string)}
               offers={offers}
-              workers={entities
-                .filter((e) => e.status === "Active")
-                .map((e) => ({ id: e.id, name: e.entity_name }))}
+              entities={entities}
+              names={namesRecord}
+              serviceCategoryId={job.service_category_id}
+              zoneId={job.zone_id}
+              arrivalDates={arrivalDates}
             />
           )}
         </Section>
 
-        {/* Jobs leak the same way partnerships do: a deposit paid, then two
-            weeks of silence before the work starts. Same card, same rules. */}
-        <div className="mb-3">
-          <NextActionCard
-            jobId={job.id}
-            followUpAt={job.follow_up_at}
-            followUpNote={job.follow_up_note}
-            followUpKind={job.follow_up_kind}
-            tone={jobDue}
-            dueLabel={followUpLabel(job)}
-            emptyLabel={jobOpen ? "nothing booked" : job.status}
-            alarmWhenEmpty={jobOpen}
-            presets={presets}
-          >
-            {jobOpen ? (
-              <p className="note">
-                Chasing a deposit and confirming arrival are different calls — say which
-                in <strong>What for</strong> so the queue tells you why it is ringing.
-                This card saves on its own; the Save at the bottom is for the job itself.
-              </p>
-            ) : (
-              <p className="note">
-                This job is {job.status.toLowerCase()}, so no follow-up is expected. Book
-                one anyway to chase a review or check in later and it will appear in your
-                calls like any other.
-              </p>
-            )}
-            <div className="mt-3">
+        {/* One place for contact: call or text, log what happened and book the
+            next call, the planned actions, and the history. */}
+        <Section collapsible defaultOpen={jobOpen} title={`Contact and follow-up (${activity.length})`}>
+          <CommsActions
+            job={{
+              job_id: job.job_id,
+              customer_name: job.customer_name,
+              customer_phone: job.customer_phone,
+              arrival_windows: job.job_arrival_windows.map((w) => ({
+                date: w.date,
+                start_time: w.start_time,
+                end_time: w.end_time,
+              })),
+              confirmed_arrival_date: job.confirmed_arrival_date,
+              confirmed_arrival_time: job.confirmed_arrival_time,
+              estimated_duration_minutes: job.estimated_duration_minutes,
+              addresses: job.addresses,
+              details: job.details,
+              notes: job.notes,
+            }}
+            serviceCategory={lookup(names, job.service_category_id)}
+            zone={lookup(names, job.zone_id)}
+            entities={assigned}
+            templates={templates}
+          />
+          <p className="muted mb-3 mt-1 text-xs">
+            Texts fill in from the saved job. Save first if you just changed the time or address.
+          </p>
+
+          <div className="mb-3">
+            <NextActionCard
+              jobId={job.id}
+              followUpAt={job.follow_up_at}
+              followUpNote={job.follow_up_note}
+              followUpKind={job.follow_up_kind}
+              tone={jobDue}
+              dueLabel={followUpLabel(job)}
+              emptyLabel={jobOpen ? "nothing booked" : job.status}
+              alarmWhenEmpty={jobOpen}
+              presets={presets}
+            >
               <LogContact
                 jobId={job.id}
                 currentFollowUpAt={job.follow_up_at}
@@ -202,18 +230,9 @@ export default async function JobDetailPage({
                 compact
                 presets={presets}
               />
-            </div>
-          </NextActionCard>
-        </div>
-
-        <Section collapsible title="Photos">
-          <div className="mb-3">
-            <JobPhotoUpload jobId={job.id} />
+            </NextActionCard>
           </div>
-          <JobPhotoGallery jobId={job.id} />
-        </Section>
 
-        <Section collapsible title={`Activity (${activity.length})`}>
           <PlannedActions jobId={job.id} actions={planned} presets={presets} />
           <div className="mb-2 border-t border-[var(--color-line)] pt-2">
             <span className="label mb-0">History</span>
@@ -224,36 +243,11 @@ export default async function JobDetailPage({
           />
         </Section>
 
-        {/* Communication actions resolve templates against the saved record. */}
-        <Section collapsible title="Communication">
-          <div>
-            <CommsActions
-              job={{
-                job_id: job.job_id,
-                customer_name: job.customer_name,
-                customer_phone: job.customer_phone,
-                arrival_windows: job.job_arrival_windows.map((w) => ({
-                  date: w.date,
-                  start_time: w.start_time,
-                  end_time: w.end_time,
-                })),
-                confirmed_arrival_date: job.confirmed_arrival_date,
-                confirmed_arrival_time: job.confirmed_arrival_time,
-                estimated_duration_minutes: job.estimated_duration_minutes,
-                addresses: job.addresses,
-                details: job.details,
-                notes: job.notes,
-              }}
-              serviceCategory={lookup(names, job.service_category_id)}
-              zone={lookup(names, job.zone_id)}
-              entities={assigned}
-              templates={templates}
-            />
-            <p className="muted mt-2 text-xs">
-              Templates resolve against the saved job — save first if you have just
-              changed the time or address.
-            </p>
+        <Section collapsible defaultOpen={photosOpen} title="Photos">
+          <div className="mb-3">
+            <JobPhotoUpload jobId={job.id} />
           </div>
+          <JobPhotoGallery jobId={job.id} />
         </Section>
 
         <JobForm

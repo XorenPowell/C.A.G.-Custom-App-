@@ -14,9 +14,8 @@ export default function AppHeader({
   modules?: string[];
 }) {
   const pathname = usePathname();
-  if (pathname === "/login") return null;
-  // Guests have no staff header.
-  if (pathname === "/request" || pathname.startsWith("/request/")) return null;
+  // Paperwork pages are opened by every role and carry their own Back link.
+  if (pathname === "/login" || pathname === "/paperwork" || pathname.startsWith("/paperwork/")) return null;
   // Worker and customer screens have their own header.
   if (
     pathname === "/w" ||
