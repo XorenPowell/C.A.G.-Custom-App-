@@ -1,6 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
 import { acceptQuote, saveFirstName } from "./actions";
+import Card from "@/ui/Card";
+import Badge from "@/ui/Badge";
+import Button from "@/ui/Button";
+import StatusTrack from "@/ui/StatusTrack";
+import { statusTone, CUSTOMER_TRACK, trackIndex } from "@/ui/display";
 
 type CustomerJob = {
   job_id: string;
@@ -40,9 +45,9 @@ const QUOTE_COLUMNS =
 
 function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={`flex justify-between gap-3 ${strong ? "font-semibold" : ""}`}>
-      <span>{label}</span>
-      <span className="mono">{value}</span>
+    <div className={`flex justify-between gap-3 py-[9px] text-[15px] ${strong ? "font-semibold text-[var(--c-text)]" : "text-[var(--c-text)]"}`}>
+      <span className={strong ? "" : "text-[var(--c-muted)]"}>{label}</span>
+      <span className="mono font-medium">{value}</span>
     </div>
   );
 }
@@ -52,9 +57,11 @@ function Quote({ j, agreementBody }: { j: CustomerJob; agreementBody: string | n
   const crew = (j.quote_seat_lines ?? []).map((l) => `${l.role} ×${l.count}`).join(", ");
 
   return (
-    <div className="mt-3 border-t border-[var(--color-line)] pt-2 text-sm">
-      <div className="font-semibold">{j.quote_type === "fixed" ? "Quote" : "Estimate"}</div>
-      <div className="muted mb-1 text-xs">
+    <div className="flex flex-col border-t border-[var(--c-border)] pt-3">
+      <div className="text-[12px] font-semibold uppercase tracking-[0.72px] text-[var(--c-muted)]">
+        {j.quote_type === "fixed" ? "Quote" : "Estimate"}
+      </div>
+      <div className="mb-1 text-[13px] text-[var(--c-muted)]">
         Crew: {crew || `${j.quote_seats ?? 1} seat(s)`}
       </div>
       <Line label="Crew pay" value={money(j.quote_crew_pay ?? 0)} />
@@ -71,23 +78,25 @@ function Quote({ j, agreementBody }: { j: CustomerJob; agreementBody: string | n
       />
 
       {j.status === "Quoted" && (
-        <form action={acceptQuote} className="mt-3 space-y-2">
+        <form action={acceptQuote} className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="job_id" value={j.job_id} />
           {!j.agreement_signed && agreementBody && (
             <>
-              <details className="text-xs">
-                <summary className="cursor-pointer">Customer agreement</summary>
+              <details className="text-[13px] text-[var(--c-muted)]">
+                <summary className="link cursor-pointer">Customer agreement</summary>
                 <p className="mt-1 whitespace-pre-wrap">{agreementBody}</p>
               </details>
-              <div className="field">
+              <div className="field !mb-0">
                 <label className="label" htmlFor={`sign_${j.job_id}`}>
                   Full name (signs the customer agreement)
                 </label>
-                <input id={`sign_${j.job_id}`} name="signed_name" required className="input" autoComplete="name" />
+                <input id={`sign_${j.job_id}`} name="signed_name" required className="input h-[52px]" autoComplete="name" />
               </div>
             </>
           )}
-          <button type="submit" className="btn btn-primary w-full">Accept quote</button>
+          <Button type="submit" variant="primary" size="lg" className="w-full text-[17px]">
+            Accept quote
+          </Button>
         </form>
       )}
     </div>
@@ -134,49 +143,81 @@ export default async function CustomerJobsPage({
   const jobs = (data ?? []) as unknown as CustomerJob[];
 
   return (
-    <div className="space-y-4">
-      <h1 className="font-heading text-2xl font-bold">My jobs</h1>
+    <div className="flex min-w-0 flex-col gap-4">
+      <h1 className="font-heading text-[34px] font-extrabold leading-[1.18] tracking-[-0.51px] text-[var(--c-text)]">
+        My jobs
+      </h1>
       {pageError ? (
-        <p role="alert" className="card card-pad text-sm text-[var(--color-danger)]">{pageError}</p>
+        <p role="alert" className="ui-card text-sm text-[var(--c-danger)]">{pageError}</p>
       ) : null}
       {needsName === true ? (
-        <form action={saveFirstName} className="card card-pad space-y-3">
-          <p className="text-sm">Your job needs your first name before we can send it on.</p>
-          <div className="field">
-            <label className="label" htmlFor="first_name">First name</label>
-            <input id="first_name" name="first_name" required className="input" autoComplete="given-name" />
-          </div>
-          <button type="submit" className="btn btn-primary w-full">Save name</button>
-        </form>
+        <Card className="flex flex-col gap-3">
+          <p className="text-[15px] text-[var(--c-text)]">Your job needs your first name before we can send it on.</p>
+          <form action={saveFirstName} className="flex flex-col gap-3">
+            <div className="field !mb-0">
+              <label className="label" htmlFor="first_name">First name</label>
+              <input id="first_name" name="first_name" required className="input h-[52px]" autoComplete="given-name" />
+            </div>
+            <Button type="submit" variant="primary" size="lg" className="w-full text-[17px]">
+              Save name
+            </Button>
+          </form>
+        </Card>
       ) : null}
       {jobs.length === 0 ? (
-        <p className="muted text-sm">No jobs yet.</p>
+        <p className="text-[15px] text-[var(--c-muted)]">No jobs yet.</p>
       ) : (
-        <ul className="space-y-3">
-          {jobs.map((j) => (
-            <li key={j.job_id} className="card card-pad">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="font-heading font-semibold">{j.title || j.service || j.job_number}</span>
-                <span className="shrink-0 text-xs text-[var(--text-faint)]">{j.job_number}</span>
-              </div>
-              <div className="mt-1 text-sm">{j.status_label}</div>
-              {j.crew?.length ? (
-                <div className="mt-1 text-sm">
-                  Your crew:{" "}
-                  {j.crew
-                    .map((c) => (c.vehicles?.length ? `${c.first_name} (${c.vehicles.join(", ")})` : c.first_name))
-                    .join(", ")}
-                </div>
-              ) : null}
-              {j.job_date ? (
-                <div className="muted mt-1 text-sm">
-                  {dateLongDisplayNoYear(j.job_date)}
-                  {j.arrival_time ? ` · ${timeDisplay(j.arrival_time)}` : ""}
-                </div>
-              ) : null}
-              {j.quote_type ? <Quote j={j} agreementBody={agreement?.body ?? null} /> : null}
-            </li>
-          ))}
+        <ul className="flex flex-col gap-4">
+          {jobs.map((j) => {
+            const step = trackIndex(j.status);
+            return (
+              <li key={j.job_id}>
+                <Card className="flex flex-col gap-3">
+                  <div className="flex items-start gap-2">
+                    <p className="font-heading min-w-0 flex-1 text-[20px] font-bold leading-[1.18] tracking-[-0.3px] text-[var(--c-text)]">
+                      {j.title || j.service || j.job_number}
+                    </p>
+                    <Badge tone={statusTone(j.status)}>{j.status_label}</Badge>
+                  </div>
+                  {j.job_date ? (
+                    <p className="text-[15px] text-[var(--c-muted)]">
+                      {dateLongDisplayNoYear(j.job_date)}
+                      {j.arrival_time ? ` · ${timeDisplay(j.arrival_time)}` : ""}
+                    </p>
+                  ) : null}
+                  {step >= 0 && (
+                    <div className="flex flex-col gap-2">
+                      <StatusTrack steps={[...CUSTOMER_TRACK]} current={j.status} />
+                      <p className="text-[13px] font-semibold text-[var(--c-muted)]">
+                        Step {step + 1} of {CUSTOMER_TRACK.length} · {CUSTOMER_TRACK[step].label}
+                      </p>
+                    </div>
+                  )}
+                  {j.crew?.length ? (
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex shrink-0 -space-x-1">
+                        {j.crew.map((c, i) => (
+                          <span
+                            key={i}
+                            className="flex size-9 items-center justify-center rounded-full bg-[var(--c-raised)] text-[13px] font-semibold text-[var(--c-text)]"
+                          >
+                            {c.first_name.charAt(0).toUpperCase()}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="min-w-0 text-[14px] text-[var(--c-text)]">
+                        Your crew:{" "}
+                        {j.crew
+                          .map((c) => (c.vehicles?.length ? `${c.first_name} (${c.vehicles.join(", ")})` : c.first_name))
+                          .join(", ")}
+                      </p>
+                    </div>
+                  ) : null}
+                  {j.quote_type ? <Quote j={j} agreementBody={agreement?.body ?? null} /> : null}
+                </Card>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

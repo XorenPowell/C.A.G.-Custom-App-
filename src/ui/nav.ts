@@ -6,18 +6,18 @@
  * Staff nav stays in AppNav: its `module` keys are permission checks and
  * must stay with the code that enforces them.
  */
-export type TabItem = { href: string; label: string };
+export type TabItem = { href: string; label: string; icon?: "home" | "list" | "user" };
 
 export const WORKER_TABS: readonly TabItem[] = [
-  { href: "/w", label: "Jobs" },
-  { href: "/w/crew", label: "My crew" },
+  { href: "/w", label: "Jobs", icon: "list" },
+  { href: "/w/crew", label: "My crew", icon: "user" },
 ];
 
 /** Worker job pages have their own sticky action bar, so the tab bar steps aside there. */
 export const WORKER_TABS_HIDDEN_ON: readonly string[] = ["/w/jobs/"];
 
 export const CUSTOMER_TABS: readonly TabItem[] = [
-  { href: "/c", label: "Home" },
-  { href: "/c/jobs", label: "My jobs" },
-  { href: "/c/account", label: "My account" },
+  { href: "/c", label: "Home", icon: "home" },
+  { href: "/c/jobs", label: "My jobs", icon: "list" },
+  { href: "/c/account", label: "Account", icon: "user" },
 ];

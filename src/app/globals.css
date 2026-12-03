@@ -521,6 +521,9 @@ body:not([data-elevation="none"]) header {
   }
 
   /* ---- status track: steps in a row ---- */
+  .ui-track-on {
+    background: linear-gradient(90deg, var(--c-ring-a), var(--c-ring-b));
+  }
   .ui-track-dot {
     @apply h-2.5 w-2.5 rounded-full bg-[var(--c-border)];
   }
