@@ -6,6 +6,7 @@ const TOOLS = [
   { href: "/admin/accounts", label: "Accounts" },
   { href: "/admin/presets", label: "Presets" },
   { href: "/admin/zones", label: "Zones" },
+  { href: "/admin/dispatch", label: "Dispatch" },
   { href: "/admin/request-form", label: "Request form" },
   { href: "/admin/paperwork", label: "Paperwork" },
 ];

@@ -1,6 +1,8 @@
 import { money } from "@/lib/format";
 import { netWorkerPay } from "@/lib/calc";
 
+export type ArrivalWindow = { date: string; start: string | null; end: string | null };
+
 /** One row of v_worker_jobs, as the worker screens read it. */
 export type WorkerJobRow = {
   job_id: string;
@@ -16,6 +18,12 @@ export type WorkerJobRow = {
   my_job_worker_id: string | null;
   offer_outcome: string | null;
   expires_at: string | null;
+  /** When I opened my offer (the accept clock started), and any Need time I asked for. */
+  offer_opened_at: string | null;
+  offer_held_at: string | null;
+  offer_hold_minutes: number | null;
+  /** The customer's arrival windows: the limits for my availability. */
+  arrival_windows: ArrivalWindow[] | null;
   seats_needed: number;
   seats_taken: number;
   stop_count: number;
@@ -29,7 +37,7 @@ export type WorkerJobRow = {
 
 export const WORKER_LIST_COLUMNS =
   "job_id, job_number, title, service, zone, status, worker_status, job_date, arrival_time, on_crew, " +
-  "my_job_worker_id, offer_outcome, expires_at, seats_needed, seats_taken, stop_count, estimated_pay, quote_type, " +
+  "my_job_worker_id, offer_outcome, expires_at, offer_opened_at, offer_held_at, offer_hold_minutes, arrival_windows, seats_needed, seats_taken, stop_count, estimated_pay, quote_type, " +
   "quote_hourly_rate, quote_min_hours, quote_est_hours, transfer_fee_percent";
 
 /** What the worker is paid, after the transfer fee, and how. */

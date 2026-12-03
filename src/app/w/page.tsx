@@ -27,7 +27,7 @@ function JobCard({ j, action }: { j: WorkerJobRow; action?: React.ReactNode }) {
         )}
         {pay && <div className="mono text-sm">{pay}</div>}
         {j.offer_outcome === "offered" && !j.on_crew && j.expires_at && (
-          <div className="muted text-xs">Offer open until {instantDisplay(j.expires_at)}</div>
+          <div className="text-xs font-semibold">Open it before {instantDisplay(j.expires_at)}</div>
         )}
       </Link>
       {action}
@@ -38,11 +38,14 @@ function JobCard({ j, action }: { j: WorkerJobRow; action?: React.ReactNode }) {
 // The worker's home: offers to me, the open board, and the jobs I am on.
 export default async function WorkerHomePage() {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  // Offers whose clock ran out pass to the next worker before the list is read.
+  const { error: expireError } = await supabase.rpc("expire_my_offers");
+  const { data, error: readError } = await supabase
     .from("v_worker_jobs")
     .select(WORKER_LIST_COLUMNS)
     .order("job_date", { ascending: true, nullsFirst: false });
 
+  const error = expireError ?? readError;
   if (error) {
     return (
       <p role="alert" className="card card-pad text-sm text-[var(--color-danger)]">
@@ -65,7 +68,15 @@ export default async function WorkerHomePage() {
           <h2 className="font-heading mb-2 text-lg font-bold">Offers</h2>
           <ul className="space-y-3">
             {offers.map((j) => (
-              <JobCard key={j.job_id} j={j} action={<TakePass jobId={j.job_id} canPass />} />
+              <JobCard
+                key={j.job_id}
+                j={j}
+                action={
+                  <Link href={`/w/jobs/${j.job_id}`} className="btn btn-primary mt-2 w-full">
+                    Open the offer
+                  </Link>
+                }
+              />
             ))}
           </ul>
         </section>
@@ -78,7 +89,7 @@ export default async function WorkerHomePage() {
         ) : (
           <ul className="space-y-3">
             {board.map((j) => (
-              <JobCard key={j.job_id} j={j} action={<TakePass jobId={j.job_id} canPass={false} />} />
+              <JobCard key={j.job_id} j={j} action={<TakePass jobId={j.job_id} canPass={false} windows={j.arrival_windows ?? []} />} />
             ))}
           </ul>
         )}

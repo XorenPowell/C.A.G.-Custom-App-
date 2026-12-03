@@ -37,16 +37,58 @@ async function mySeat(jobId: string): Promise<{ seat: string | null; error: stri
   return { seat: (data?.my_job_worker_id as string | null) ?? null, error: null };
 }
 
-/** Take a seat: from my offer, or from the open board. */
-export async function takeJob(jobId: string): Promise<WorkerResult> {
+/**
+ * Take a seat, from my offer or the open board, saying when I am available:
+ * a day and a from/to time inside the customer's windows (take_offer checks).
+ */
+export async function takeJob(jobId: string, date: string, from: string, to: string): Promise<WorkerResult> {
   const denied = await workerOnly();
   if (denied) return { error: denied };
+  if (!date || !from || !to) return { error: "Say when you are available: a day and a from and to time." };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("take_offer", { p_job: jobId });
+  const { data, error } = await supabase.rpc("take_offer", {
+    p_job: jobId,
+    p_date: date,
+    p_from: from,
+    p_to: to,
+  });
   if (error) return { error: error.message };
   refresh(jobId);
   if (data === "already_gone") return { error: "This job is no longer open to you." };
   return { error: null, message: "You're on this job." };
+}
+
+/** I opened my offer: the accept clock starts (once). */
+export async function openOffer(jobId: string): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("open_offer", { p_job: jobId });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null };
+}
+
+/** Need time to check my schedule: the offer waits this many minutes (once). The dispatcher is alerted. */
+export async function holdOffer(jobId: string, minutes: number): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("hold_offer", { p_job: jobId, p_minutes: minutes });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null, message: `The offer waits ${minutes} min for you.` };
+}
+
+/** My countdown reached zero: time the offer out so the next worker gets it. */
+export async function expireOffer(jobId: string): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("expire_offers", { p_job: jobId });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null };
 }
 
 export async function passOffer(jobId: string): Promise<WorkerResult> {

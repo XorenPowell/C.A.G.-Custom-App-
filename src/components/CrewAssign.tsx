@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useGlobalTransition } from "@/lib/useGlobalTransition";
 import { assignWorker, removeWorker, sendToOpenBoard, skipOffer, startOffers } from "@/app/actions/crew";
 import DispatchPicker from "@/components/DispatchPicker";
-import { instantDisplay } from "@/lib/format";
+import { dateLongDisplayNoYear, instantDisplay, timeDisplay } from "@/lib/format";
 import type { EntityFull } from "@/lib/types";
 
 export type CrewOffer = {
@@ -16,9 +16,35 @@ export type CrewOffer = {
   outcome: "waiting" | "offered" | "taken" | "timed_out" | "skipped";
   offered_at: string | null;
   expires_at: string | null;
+  opened_at: string | null;
+  held_at: string | null;
+  hold_minutes: number | null;
 };
 
-export type CrewSeat = { id: string; entity_id: string | null; is_leader: boolean };
+export type CrewSeat = {
+  id: string;
+  entity_id: string | null;
+  is_leader: boolean;
+  /** When the worker said they are available (they pick it when they take the job). */
+  available_date: string | null;
+  available_from: string | null;
+  available_to: string | null;
+};
+
+/** "Thu, Dec 3, 9:00 AM – 1:00 PM", or null when the seat has none (a hand pick). */
+function availability(s: CrewSeat): string | null {
+  if (!s.available_date) return null;
+  const range = [s.available_from, s.available_to].filter(Boolean).map((t) => timeDisplay(t)).join(" – ");
+  return `${dateLongDisplayNoYear(s.available_date)}${range ? `, ${range}` : ""}`;
+}
+
+/** What is happening with one offer, in plain words. */
+function offerState(o: CrewOffer): string {
+  if (o.outcome !== "offered") return OUTCOME_LABEL[o.outcome];
+  if (o.held_at) return `Asked for ${o.hold_minutes} min to check their schedule`;
+  if (o.opened_at) return "Opened it";
+  return "Offered, not opened yet";
+}
 
 const OUTCOME_LABEL: Record<CrewOffer["outcome"], string> = {
   waiting: "Waiting",
@@ -148,6 +174,7 @@ export default function CrewAssign({
                   "Unassigned"
                 )}
                 {s.is_leader ? " (leader)" : ""}
+                {availability(s) && <span className="muted block text-xs">Available {availability(s)}</span>}
               </span>
               <button
                 type="button"
@@ -182,7 +209,7 @@ export default function CrewAssign({
                   {i + 1}. {nameOf(id)}
                   {offer && (
                     <span className={`ml-1 text-xs ${offer.outcome === "offered" ? "font-semibold" : "muted"}`}>
-                      · {OUTCOME_LABEL[offer.outcome]}
+                      · {offerState(offer)}
                       {offer.outcome === "offered" && offer.expires_at && ` until ${instantDisplay(offer.expires_at)}`}
                     </span>
                   )}

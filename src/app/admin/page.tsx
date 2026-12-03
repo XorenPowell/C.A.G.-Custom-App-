@@ -1,3 +1,4 @@
+import AlertsPanel from "@/components/AlertsPanel";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getMyProfile } from "@/lib/profile";
@@ -24,6 +25,10 @@ export default async function AdminHubPage() {
     <section className="mx-auto max-w-6xl px-4 pt-5">
       <h1 className="font-heading text-2xl font-bold md:text-3xl">Home</h1>
       <p className="muted mt-1 text-sm">Highest-level settings for the business.</p>
+
+      <div className="mt-4">
+        <AlertsPanel />
+      </div>
 
       <div className="mt-4">
         <UnassignedInquiries

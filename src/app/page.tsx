@@ -1,3 +1,4 @@
+import AlertsPanel from "@/components/AlertsPanel";
 import Link from "next/link";
 import { getDashboard } from "@/lib/dashboard";
 import { getBookedToday, getNewRequests, getWorkQueue } from "@/lib/home";
@@ -96,6 +97,10 @@ export default async function HomePage({
           </Link>
         </p>
       </section>
+
+      <div className="mx-auto mt-4 max-w-6xl px-4">
+        <AlertsPanel />
+      </div>
 
       {/* ---------- new requests and booked today, side by side on desktop ---------- */}
       <section className="mx-auto mt-4 grid max-w-6xl gap-4 px-4 md:grid-cols-2">

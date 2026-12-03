@@ -273,6 +273,9 @@ export default function JobForm({
     setStatusMsg(null);
   }
 
+  // The job's own % (its dispatcher's, migration 076); a new job uses the company default.
+  const commissionPercent = Number(job?.commission_percent_snapshot ?? settings.default_commission_percent);
+
   const totals = useMemo(
     () =>
       jobTotals(
@@ -284,11 +287,11 @@ export default function JobForm({
         workers.map((w) => ({ ...w, fees: w.fees })),
         otherCosts,
         {
-          default_commission_percent: settings.default_commission_percent,
+          default_commission_percent: commissionPercent,
           deposit_fee_percent: settings.deposit_fee_percent,
         },
       ),
-    [form, workers, otherCosts, settings.default_commission_percent, settings.deposit_fee_percent],
+    [form, workers, otherCosts, commissionPercent, settings.deposit_fee_percent],
   );
 
   // Total Invoice Paid auto-fills from the target invoice until the
@@ -512,10 +515,12 @@ export default function JobForm({
           />
         </div>
 
-        {isBookedOrLater ? (
+        {(isBookedOrLater || form.status === "Assigned" || form.status === "Pending deposit") && (
           <>
             <p className="muted mb-2 text-xs">
-              Job is Booked — this is the confirmed schedule, not a candidate window.
+              {isBookedOrLater
+                ? "Job is Booked — this is the confirmed schedule, not a candidate window."
+                : "Set the confirmed arrival from the crew's availability (Crew panel) before booking."}
             </p>
             <div className="grid-form">
               <TextInput
@@ -532,7 +537,8 @@ export default function JobForm({
               />
             </div>
           </>
-        ) : (
+        )}
+        {!isBookedOrLater && (
           <>
             <p className="muted mb-2 text-xs">
               Up to three optional arrival windows — fill in what you know.
@@ -976,7 +982,7 @@ export default function JobForm({
             <SummaryRow label="Other job costs" value={money(totals.otherCostsTotal)} />
           )}
           <SummaryRow
-            label={`Commission (${settings.default_commission_percent}%)`}
+            label={`Commission (${commissionPercent}%)`}
             value={money(totals.commissionTarget)}
           />
           <SummaryRow

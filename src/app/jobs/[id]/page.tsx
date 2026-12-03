@@ -89,17 +89,19 @@ export default async function JobDetailPage({
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
   const supabase = await createClient();
+  // An offer whose clock ran out passes to the next worker before the crew is read.
+  const { error: expireError } = await supabase.rpc("expire_offers", { p_job: id });
   const [statusRows, statusMoves, poolRes, offersRes] = await Promise.all([
     getJobStatuses(),
     getStatusMoves(),
     supabase.from("job_pool").select("entity_id, position").eq("job_id", id).order("position"),
     supabase
       .from("job_offers")
-      .select("id, entity_id, position, outcome, offered_at, expires_at, created_at")
+      .select("id, entity_id, position, outcome, offered_at, expires_at, opened_at, held_at, hold_minutes, created_at")
       .eq("job_id", id)
       .order("position"),
   ]);
-  const crewLoadError = poolRes.error ?? offersRes.error;
+  const crewLoadError = expireError ?? poolRes.error ?? offersRes.error;
   // Only the latest run of offers: one run is inserted at once, so it shares created_at.
   const allOffers = (offersRes.data ?? []) as (CrewOffer & { created_at: string })[];
   const latestRun = allOffers.reduce((m, o) => (o.created_at > m ? o.created_at : m), "");
@@ -107,7 +109,14 @@ export default async function JobDetailPage({
   const seats = job.job_workers
     .filter((w) => !w.released_at)
     .sort((a, b) => a.sort_order - b.sort_order)
-    .map((w) => ({ id: w.id, entity_id: w.entity_id, is_leader: w.is_leader }));
+    .map((w) => ({
+      id: w.id,
+      entity_id: w.entity_id,
+      is_leader: w.is_leader,
+      available_date: w.available_date,
+      available_from: w.available_from,
+      available_to: w.available_to,
+    }));
   const namesRecord = Object.fromEntries(names);
   const booked = !["Pending review", "Being reviewed", "Quoted", "Quote accepted", "Assigned", "Pending deposit"].includes(job.status);
   const arrivalDates = booked

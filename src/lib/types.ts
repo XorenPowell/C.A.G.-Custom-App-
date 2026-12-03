@@ -286,6 +286,8 @@ export type CardReceipt = {
 export type Job = {
   id: string;
   job_id: string;
+  /** This job's commission %: its dispatcher's, or the company default (migration 076). */
+  commission_percent_snapshot: number | null;
   customer_name: string | null;
   customer_phone: string | null;
   customer_type: CustomerType | null;
@@ -367,6 +369,10 @@ export type JobWorker = {
   /** Whose phone/name a template uses for {{poc_name}}/{{poc_phone}} when no specific recipient is targeted. */
   is_leader: boolean;
   sort_order: number;
+  /** When the worker said they can do the job (migration 075). Null for a hand pick. */
+  available_date: string | null;
+  available_from: string | null;
+  available_to: string | null;
   job_worker_fees: JobWorkerFee[];
 };
 

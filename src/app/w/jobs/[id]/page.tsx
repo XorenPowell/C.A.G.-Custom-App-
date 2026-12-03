@@ -8,6 +8,9 @@ import WorkerJobActions, { type DoneSlide, type MyPhoto } from "./WorkerJobActio
 import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "../../worker-jobs";
 
 type Detail = WorkerJobRow & {
+  my_available_date: string | null;
+  my_available_from: string | null;
+  my_available_to: string | null;
   revealed: boolean;
   customer_name: string | null;
   customer_phone: string | null;
@@ -33,14 +36,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export default async function WorkerJobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
-  const { data, error } = await supabase
+  // An offer whose clock ran out passes on before the page is read.
+  const { error: expireError } = await supabase.rpc("expire_offers", { p_job: id });
+  const { data: timing } = await supabase
+    .from("v_app_settings")
+    .select("need_time_default_minutes, need_time_max_minutes")
+    .maybeSingle();
+  const { data, error: readError } = await supabase
     .from("v_worker_jobs")
     .select(
       `${WORKER_LIST_COLUMNS}, revealed, customer_name, customer_phone, stop_addresses, site_details, ` +
-        "description, needs, crew, dispatcher_name, dispatcher_phone",
+        "description, needs, crew, dispatcher_name, dispatcher_phone, my_available_date, my_available_from, my_available_to",
     )
     .eq("job_id", id)
     .maybeSingle();
+  const error = expireError ?? readError;
 
   if (error) {
     return (
@@ -101,6 +111,13 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
           </Row>
         )}
         {j.zone && <Row label="Area">{j.zone}</Row>}
+        {j.on_crew && j.my_available_date && (
+          <Row label="I'm available">
+            {dateLongDisplayNoYear(j.my_available_date)}
+            {j.my_available_from ? `, ${timeDisplay(j.my_available_from)}` : ""}
+            {j.my_available_to ? ` – ${timeDisplay(j.my_available_to)}` : ""}
+          </Row>
+        )}
         <Row label="Seats">
           {j.seats_taken} of {j.seats_needed}
         </Row>
@@ -151,7 +168,17 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
       ) : null}
 
       {!j.on_crew && (j.offer_outcome === "offered" || j.worker_status === "Open board") && (
-        <TakePass jobId={j.job_id} canPass={j.offer_outcome === "offered"} />
+        <TakePass
+          jobId={j.job_id}
+          canPass={j.offer_outcome === "offered"}
+          expiresAt={j.offer_outcome === "offered" ? j.expires_at : null}
+          opens={j.offer_outcome === "offered"}
+          opened={!!j.offer_opened_at}
+          held={!!j.offer_held_at}
+          windows={j.arrival_windows ?? []}
+          holdDefault={timing?.need_time_default_minutes ?? 3}
+          holdMax={timing?.need_time_max_minutes ?? 10}
+        />
       )}
 
       {j.on_crew && (
