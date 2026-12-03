@@ -27,6 +27,8 @@ export type JobWorkerPayload = {
   pay_type: "hourly" | "flat";
   flat_pay: number | string | null;
   is_leader: boolean;
+  role: string | null;
+  min_hours: number | string | null;
   fees: { description: string | null; amount: number | string }[];
 };
 
@@ -63,13 +65,7 @@ export type JobPayload = {
   invoice_ref: string | null;
   notes: string | null;
   details: string | null;
-  seats_needed: number | string;
   /** Quoted pay per entity. Null clears it. */
-  quote_type: "fixed" | "estimate" | null;
-  quote_fixed_total: number | string | null;
-  quote_hourly_rate: number | string | null;
-  quote_min_hours: number | string | null;
-  quote_est_hours: number | string | null;
   workers: JobWorkerPayload[];
   other_costs: JobCostPayload[];
 };
@@ -102,17 +98,6 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
     invoice_ref: orNull(payload.invoice_ref),
     notes: orNull(payload.notes),
     details: orNull(payload.details),
-    seats_needed: Math.min(10, Math.max(1, toInt(payload.seats_needed) || 1)),
-    quote_type: payload.quote_type,
-    // Only the fields for the chosen type are kept, so a switch never leaves stale numbers.
-    quote_fixed_total:
-      payload.quote_type === "fixed" ? toNullableNum(payload.quote_fixed_total) : null,
-    quote_hourly_rate:
-      payload.quote_type === "estimate" ? toNullableNum(payload.quote_hourly_rate) : null,
-    quote_min_hours:
-      payload.quote_type === "estimate" ? toNullableNum(payload.quote_min_hours) : null,
-    quote_est_hours:
-      payload.quote_type === "estimate" ? toNullableNum(payload.quote_est_hours) : null,
   };
 
   let jobId = payload.id;
@@ -145,8 +130,9 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
     if (stopError) return fail(stopError.message);
   }
 
-  // Each seat's pay and leader flag are updated in place. Who is on the job
-  // changes only through assign_worker / remove_worker (migration 067), so a
+  // Each seat's role, pay and leader flag are updated in place. Seats are
+  // added and deleted (add_seat / delete_seat) and filled (assign_worker,
+  // take_offer) only through the database functions (migration 078), so a
   // save never deletes a seat and its slides.
   for (const [index, w] of payload.workers.entries()) {
     const { data, error } = await supabase
@@ -162,6 +148,8 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
         pay_type: w.pay_type,
         flat_pay: w.pay_type === "flat" ? toNullableNum(w.flat_pay) : null,
         is_leader: w.is_leader,
+        role: orNull(w.role ?? ""),
+        min_hours: w.pay_type === "hourly" ? toNullableNum(w.min_hours) : null,
         sort_order: index,
       })
       .eq("id", w.id)

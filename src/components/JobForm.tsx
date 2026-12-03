@@ -16,6 +16,7 @@ import {
   TextInput,
 } from "@/components/Form";
 import { saveJob, type JobPayload } from "@/app/actions/jobs";
+import { addSeat, deleteSeat } from "@/app/actions/crew";
 import { optionsFor, type Lists } from "@/lib/lists";
 import { calculatedWorkerPay, effectiveWorkerPay, jobTotals, netWorkerPay } from "@/lib/calc";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
@@ -49,6 +50,12 @@ type WorkerState = {
   pay_type: "hourly" | "flat";
   flat_pay: string;
   is_leader: boolean;
+  /** What the seat is for, e.g. Driver or Helper. */
+  role: string;
+  /** Hourly seats are paid at least this many hours. */
+  min_hours: string;
+  /** Someone is in the seat (an entity). False = an open seat. */
+  filled: boolean;
   fees: FeeState[];
 };
 
@@ -60,8 +67,11 @@ function toWorkerState(w: JobWorker, entities: EntityFull[]): WorkerState {
     id: w.id,
     entity_id: w.entity_id,
     entity_name: w.entity_id
-      ? (entities.find((e) => e.id === w.entity_id)?.entity_name ?? "Removed entity")
-      : "Unassigned",
+      ? `${entities.find((e) => e.id === w.entity_id)?.entity_name ?? "Removed entity"}${w.crew_member_id ? " (crew member)" : ""}`
+      : "Open seat",
+    role: w.role ?? "",
+    min_hours: str(w.min_hours),
+    filled: !!w.entity_id,
     regular_hours: str(w.regular_hours),
     regular_rate: str(w.regular_rate),
     travel_hours: str(w.travel_hours),
@@ -151,12 +161,6 @@ export default function JobForm({
     invoice_ref: job?.invoice_ref ?? "",
     notes: job?.notes ?? "",
     details: job?.details ?? "",
-    seats_needed: str(job?.seats_needed ?? 1),
-    quote_type: (job?.quote_type ?? "") as "fixed" | "estimate" | "",
-    quote_fixed_total: str(job?.quote_fixed_total),
-    quote_hourly_rate: str(job?.quote_hourly_rate),
-    quote_min_hours: str(job?.quote_min_hours),
-    quote_est_hours: str(job?.quote_est_hours),
   });
 
   const [addresses, setAddresses] = useState<string[]>(
@@ -221,7 +225,14 @@ export default function JobForm({
       liveSeats
         .filter((w) => !w.released_at)
         .sort((a, b) => a.sort_order - b.sort_order)
-        .map((w) => prev.find((p) => p.id === w.id) ?? toWorkerState(w, entities)),
+        .map((w) => {
+          const fresh = toWorkerState(w, entities);
+          const kept = prev.find((p) => p.id === w.id);
+          // Keep unsaved pay edits; who is in the seat always comes from the server.
+          return kept
+            ? { ...kept, entity_id: fresh.entity_id, entity_name: fresh.entity_name, filled: fresh.filled }
+            : fresh;
+        }),
     );
   }, [liveSeats, entities]);
 
@@ -254,6 +265,27 @@ export default function JobForm({
     patch({
       inquiry_source_id: id,
       partnership_id: id === partnershipReferralId ? form.partnership_id : "",
+    });
+  }
+
+  /** Adds an open seat (starts like the last one). Saved straight away, not on Save. */
+  function addSeatRow() {
+    if (!job) return;
+    start(async () => {
+      setError(null);
+      const res = await addSeat(job.id);
+      if (res.error) setError(res.error);
+      else router.refresh();
+    });
+  }
+
+  function deleteSeatRow(seatId: string) {
+    if (!job) return;
+    start(async () => {
+      setError(null);
+      const res = await deleteSeat(job.id, seatId);
+      if (res.error) setError(res.error);
+      else router.refresh();
     });
   }
 
@@ -342,12 +374,6 @@ export default function JobForm({
         invoice_ref: form.invoice_ref,
         notes: form.notes,
         details: form.details,
-        seats_needed: form.seats_needed,
-        quote_type: form.quote_type || null,
-        quote_fixed_total: form.quote_fixed_total || null,
-        quote_hourly_rate: form.quote_hourly_rate || null,
-        quote_min_hours: form.quote_min_hours || null,
-        quote_est_hours: form.quote_est_hours || null,
         workers: workers.map((w) => ({
           id: w.id,
           entity_id: w.entity_id,
@@ -361,6 +387,8 @@ export default function JobForm({
           pay_type: w.pay_type,
           flat_pay: w.flat_pay || null,
           is_leader: w.is_leader,
+          role: w.role || null,
+          min_hours: w.min_hours || null,
           fees: w.fees,
         })),
         other_costs: otherCosts,
@@ -380,10 +408,9 @@ export default function JobForm({
     });
   }
 
-  // A crew's seat row can fill several seats (migration 077).
-  const seatsFilled = (job?.job_workers ?? [])
-    .filter((w) => !w.released_at)
-    .reduce((n, w) => n + (w.seat_count ?? 1), 0);
+  const seatsFilled = workers.filter((w) => w.filled).length;
+  // From Pending balance on, a seat's hours are what was worked, not the estimate.
+  const isDone = ["Pending balance", "Completed"].includes(job?.status ?? "");
   const openNow = OPEN_FOR[job?.status ?? "Pending review"] ?? [];
   const open = (k: SectionKey) => openNow.includes(k);
 
@@ -629,67 +656,25 @@ export default function JobForm({
       </Section>
 
       {/* ---------- workers ---------- */}
-      <Section title={`Crew pay (${seatsFilled} of ${form.seats_needed || 1} seats)`} defaultOpen={open("pay")}>
+      <Section
+        title={`Seats (${seatsFilled} of ${workers.length} filled)`}
+        defaultOpen={open("pay")}
+        action={
+          job ? (
+            <button type="button" className="btn btn-sm" disabled={pending} onClick={addSeatRow}>
+              + Add seat
+            </button>
+          ) : undefined
+        }
+      >
         <p className="muted mb-2 text-xs">
-          Until the job is done these figures are the quote. At Pending balance they are
-          corrected to what actually happened. Each worker sees only their own pay.
-          Workers are added in the Crew panel above.
+          Each seat has its own role and pay; the quote is the sum of the seats. Until the job
+          is done these figures are the estimate. At Pending balance they are corrected to what
+          actually happened. Each worker sees only their own pay. Workers go into seats in the
+          Crew panel above.
         </p>
-        {/* The starting pay: each new seat copies it, and the quote is sent from it. */}
-        <div className="row-repeat mb-3">
-          <span className="mb-2 block font-bold">Starting pay per seat</span>
-          <div className="grid grid-cols-2 gap-x-3">
-            <NumberInput
-              label="Seats needed"
-              step="1"
-              min="1"
-              max="10"
-              value={form.seats_needed}
-              onChange={(e) => patch({ seats_needed: e.target.value })}
-            />
-            <Select
-              label="Pay type"
-              value={form.quote_type}
-              onChange={(e) => patch({ quote_type: e.target.value as "fixed" | "estimate" | "" })}
-            >
-              <option value="">Not set</option>
-              <option value="estimate">Hourly</option>
-              <option value="fixed">Flat</option>
-            </Select>
-            {form.quote_type === "fixed" && (
-              <MoneyInput
-                label="Flat pay"
-                value={form.quote_fixed_total}
-                onChange={(e) => patch({ quote_fixed_total: e.target.value })}
-              />
-            )}
-            {form.quote_type === "estimate" && (
-              <>
-                <MoneyInput
-                  label="Hourly rate"
-                  value={form.quote_hourly_rate}
-                  onChange={(e) => patch({ quote_hourly_rate: e.target.value })}
-                />
-                <NumberInput
-                  label="Minimum hrs"
-                  step="0.25"
-                  value={form.quote_min_hours}
-                  onChange={(e) => patch({ quote_min_hours: e.target.value })}
-                />
-                <NumberInput
-                  label="Estimated hrs"
-                  step="0.25"
-                  value={form.quote_est_hours}
-                  onChange={(e) => patch({ quote_est_hours: e.target.value })}
-                />
-              </>
-            )}
-          </div>
-        </div>
 
-        {workers.length === 0 && (
-          <p className="muted text-sm">No workers on the job yet.</p>
-        )}
+        {!job && <p className="muted text-sm">Save the job first, then add its seats.</p>}
 
         {workers.map((w, i) => {
           const calc = calculatedWorkerPay(w);
@@ -700,25 +685,46 @@ export default function JobForm({
             <div key={w.key} className="row-repeat mb-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="font-bold">
+                  Seat {i + 1}
+                  {" · "}
                   {w.entity_id ? (
                     <Link href={`/roster/${w.entity_id}`} className="link">
                       {w.entity_name}
                     </Link>
                   ) : (
-                    w.entity_name
+                    <span className="muted font-normal">{w.entity_name}</span>
                   )}
                 </span>
+                {!w.filled && workers.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    disabled={pending}
+                    onClick={() => deleteSeatRow(w.id)}
+                  >
+                    Delete seat
+                  </button>
+                )}
               </div>
 
-              <label className="mb-2 flex items-center gap-1.5 text-sm">
-                <input
-                  type="checkbox"
-                  checked={w.is_leader}
-                  onChange={(e) => setLeader(i, e.target.checked)}
-                  className="size-4 accent-[var(--color-accent)]"
-                />
-                Leader
-              </label>
+              <TextInput
+                label="Role"
+                placeholder="Driver, Helper…"
+                value={w.role}
+                onChange={(e) => patchWorker(i, { role: e.target.value })}
+              />
+
+              {w.filled && (
+                <label className="mb-2 flex items-center gap-1.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={w.is_leader}
+                    onChange={(e) => setLeader(i, e.target.checked)}
+                    className="size-4 accent-[var(--color-accent)]"
+                  />
+                  Leader
+                </label>
+              )}
 
               <Select
                 label="Pay type"
@@ -739,17 +745,24 @@ export default function JobForm({
 
               {w.pay_type === "hourly" && (
               <div className="grid grid-cols-2 gap-x-3">
+                <MoneyInput
+                  label="Hourly rate"
+                  value={w.regular_rate}
+                  onChange={(e) => patchWorker(i, { regular_rate: e.target.value })}
+                />
                 <NumberInput
-                  label="Regular hrs"
+                  label={isDone ? "Hours worked" : "Estimated hrs"}
                   step="0.25"
                   value={w.regular_hours}
                   onChange={(e) => patchWorker(i, { regular_hours: e.target.value })}
                 />
-                <MoneyInput
-                  label="Regular rate"
-                  value={w.regular_rate}
-                  onChange={(e) => patchWorker(i, { regular_rate: e.target.value })}
+                <NumberInput
+                  label="Minimum hrs"
+                  step="0.25"
+                  value={w.min_hours}
+                  onChange={(e) => patchWorker(i, { min_hours: e.target.value })}
                 />
+                <span />
                 <NumberInput
                   label="Travel hrs"
                   step="0.25"

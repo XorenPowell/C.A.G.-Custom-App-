@@ -89,7 +89,15 @@ export default async function WorkerHomePage() {
         ) : (
           <ul className="space-y-3">
             {board.map((j) => (
-              <JobCard key={j.job_id} j={j} action={<TakePass jobId={j.job_id} canPass={false} windows={j.arrival_windows ?? []} />} />
+              <JobCard key={j.job_id} j={j} action={
+                  <TakePass
+                    jobId={j.job_id}
+                    canPass={false}
+                    windows={j.arrival_windows ?? []}
+                    seats={j.open_seats ?? []}
+                    feePercent={j.transfer_fee_percent}
+                  />
+                } />
             ))}
           </ul>
         )}

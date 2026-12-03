@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useGlobalTransition } from "@/lib/useGlobalTransition";
-import { assignWorker, removeWorker, sendToOpenBoard, setSeatCount, skipOffer, startOffers } from "@/app/actions/crew";
+import { assignWorker, removeWorker, sendToOpenBoard, skipOffer, startOffers } from "@/app/actions/crew";
 import DispatchPicker from "@/components/DispatchPicker";
-import { dateLongDisplayNoYear, instantDisplay, isCrewEntity, timeDisplay } from "@/lib/format";
+import { dateLongDisplayNoYear, instantDisplay, timeDisplay } from "@/lib/format";
 import type { EntityFull } from "@/lib/types";
 
 export type CrewOffer = {
@@ -25,10 +25,10 @@ export type CrewSeat = {
   id: string;
   entity_id: string | null;
   is_leader: boolean;
-  /** How many of the job's seats it fills (a crew can fill several). */
-  seat_count: number;
-  /** For a crew: the people it named as coming. */
-  coming: string[];
+  /** What the seat is for, e.g. Driver or Helper. */
+  role: string | null;
+  /** When a crew put one of its people in the seat: their name. */
+  member_name: string | null;
   /** When the worker said they are available (they pick it when they take the job). */
   available_date: string | null;
   available_from: string | null;
@@ -62,17 +62,16 @@ const OUTCOME_LABEL: Record<CrewOffer["outcome"], string> = {
 const HAND_PICK_STATUSES = ["Quote accepted", "Assigned", "Pending deposit", "Booked"];
 
 /**
- * The one place to put workers on a job. One picker (filtered to workers
+ * The one place to put workers on a job. The seats are planned on the ticket
+ * (role and pay, in the Seats section). One picker (filtered to workers
  * priced for the service, in the zone and free that day) feeds both ways in:
- * Add now (hand pick, straight into a seat) and the offer list (offered one
- * worker at a time). The open board is the last resort. Each seat's pay is
- * set in the ticket's "Crew pay" section. The database does the work
- * (migration 067); this only calls it.
+ * Fill (hand pick into that seat) and the offer list (the ticket is offered
+ * one worker at a time; the worker picks a seat). The open board is the last
+ * resort. The database does the work (migrations 067, 078); this only calls it.
  */
 export default function CrewAssign({
   jobId,
   status,
-  seatsNeeded,
   seats,
   queuedAt,
   pool,
@@ -85,8 +84,7 @@ export default function CrewAssign({
 }: {
   jobId: string;
   status: string;
-  seatsNeeded: number;
-  /** Seats still on the job, in order. */
+  /** Every seat on the job, open ones included, in order. */
   seats: CrewSeat[];
   queuedAt: string | null;
   /** The saved offer list, in order. */
@@ -103,17 +101,18 @@ export default function CrewAssign({
   const [pending, start] = useGlobalTransition();
   const [error, setError] = useState<string | null>(null);
   const [list, setList] = useState<string[]>(pool);
-  const [picker, setPicker] = useState<"now" | "offer" | null>(null);
+  // "offer" adds to the offer list; a seat id hand picks into that seat.
+  const [picker, setPicker] = useState<string | null>(null);
 
   const nameOf = (id: string | null) =>
     (id && entities.find((e) => e.id === id)?.entity_name) || "Removed entity";
   const canOffer = status === "Quote accepted";
   const canHandPick = HAND_PICK_STATUSES.includes(status);
   const offerOpen = offers.some((o) => o.outcome === "offered");
-  const filled = seats.reduce((n, s) => n + s.seat_count, 0);
-  const seatsFull = filled >= seatsNeeded;
-  const entityOf = (id: string | null) => entities.find((e) => e.id === id);
-  const onCrew = seats.map((s) => s.entity_id).filter(Boolean) as string[];
+  const filled = seats.filter((s) => s.entity_id).length;
+  const seatsFull = filled >= seats.length;
+  // A worker sits in one seat; a crew's people can sit in more, but the crew is hand picked once.
+  const onCrew = [...new Set(seats.map((s) => s.entity_id).filter(Boolean) as string[])];
 
   function run(fn: () => Promise<{ error: string | null }>) {
     start(async () => {
@@ -143,8 +142,9 @@ export default function CrewAssign({
       setList((prev) => (prev.includes(entity.id) ? prev : [...prev, entity.id]));
       return;
     }
+    if (!mode) return;
     run(async () => {
-      const res = await assignWorker(jobId, entity.id);
+      const res = await assignWorker(jobId, entity.id, mode);
       return { error: res.error };
     });
   }
@@ -152,7 +152,7 @@ export default function CrewAssign({
   return (
     <div className="text-sm">
       <p className="mb-2">
-        Seats filled: <strong>{filled} of {seatsNeeded}</strong>
+        Seats filled: <strong>{filled} of {seats.length}</strong>
         {queuedAt && status === "Quote accepted" && (
           <> · On the open board since {instantDisplay(queuedAt)}</>
         )}
@@ -167,63 +167,49 @@ export default function CrewAssign({
       <div className="grid gap-4 md:grid-cols-2">
         {/* ---------- who is on the job ---------- */}
         <div>
-          <span className="label">On the job</span>
-          {seats.length === 0 && <p className="muted mb-2">Nobody yet.</p>}
-          {seats.map((s) => (
-            <div key={s.id} className="mb-1 flex items-center gap-2">
+          <span className="label">Seats</span>
+          {seats.length === 0 && <p className="muted mb-2">No seats yet. Add them under Seats below.</p>}
+          {seats.map((s, i) => (
+            <div key={s.id} className="mb-2 flex items-start gap-2">
               <span className="flex-1">
+                <span className="font-semibold">
+                  {i + 1}. {s.role || "Seat"}
+                </span>
+                {" · "}
                 {s.entity_id ? (
-                  <Link href={`/roster/${s.entity_id}`} className="link">
-                    {nameOf(s.entity_id)}
-                  </Link>
+                  <>
+                    <Link href={`/roster/${s.entity_id}`} className="link">
+                      {nameOf(s.entity_id)}
+                    </Link>
+                    {s.member_name ? ` (${s.member_name})` : ""}
+                    {s.is_leader ? " (leader)" : ""}
+                  </>
                 ) : (
-                  "Unassigned"
+                  <span className="muted">Open</span>
                 )}
-                {s.is_leader ? " (leader)" : ""}
-                {s.seat_count > 1 ? ` · ${s.seat_count} seats` : ""}
                 {availability(s) && <span className="muted block text-xs">Available {availability(s)}</span>}
-                {s.coming.length > 0 && <span className="muted block text-xs">Coming: {s.coming.join(", ")}</span>}
               </span>
-              {(() => {
-                const e = entityOf(s.entity_id);
-                if (!e || !isCrewEntity(e)) return null;
-                // A crew can fill several seats; the most it can take is what is still open.
-                const most = s.seat_count + (seatsNeeded - filled);
-                return (
-                  <select
-                    className="select h-8 w-20 text-sm"
-                    aria-label="Seats this crew fills"
-                    value={s.seat_count}
-                    disabled={pending}
-                    onChange={(ev) => run(() => setSeatCount(jobId, s.id, Number(ev.target.value)))}
-                  >
-                    {Array.from({ length: most }, (_, i) => i + 1).map((n) => (
-                      <option key={n} value={n}>
-                        {n} seat{n === 1 ? "" : "s"}
-                      </option>
-                    ))}
-                  </select>
-                );
-              })()}
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                disabled={pending}
-                onClick={() => run(() => removeWorker(jobId, s.id))}
-              >
-                Remove
-              </button>
+              {s.entity_id ? (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-danger"
+                  disabled={pending}
+                  onClick={() => run(() => removeWorker(jobId, s.id))}
+                >
+                  Remove
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={pending || !canHandPick}
+                  onClick={() => setPicker(s.id)}
+                >
+                  Fill
+                </button>
+              )}
             </div>
           ))}
-          <button
-            type="button"
-            className="btn btn-sm btn-primary mt-1"
-            disabled={pending || !canHandPick || seatsFull}
-            title={seatsFull ? "Every seat is filled" : undefined}
-            onClick={() => setPicker("now")}
-          >
-            + Add now
-          </button>
         </div>
 
         {/* ---------- offer one by one, then the open board ---------- */}
@@ -304,12 +290,12 @@ export default function CrewAssign({
 
       {picker && (
         <DispatchPicker
-          title={picker === "now" ? "Add now" : "Add to offer list"}
+          title={picker === "offer" ? "Add to offer list" : `Fill seat: ${seats.find((x) => x.id === picker)?.role || "Seat"}`}
           entities={entities}
           serviceCategoryId={serviceCategoryId}
           zoneId={zoneId}
           arrivalDates={arrivalDates}
-          alreadyPicked={picker === "now" ? onCrew : [...onCrew, ...list]}
+          alreadyPicked={picker === "offer" ? [...onCrew, ...list] : onCrew}
           names={names}
           onPick={pick}
           onClose={() => setPicker(null)}

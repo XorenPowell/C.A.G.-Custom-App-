@@ -3,6 +3,17 @@ import { netWorkerPay } from "@/lib/calc";
 
 export type ArrivalWindow = { date: string; start: string | null; end: string | null };
 
+export type OpenSeat = {
+  id: string;
+  role: string | null;
+  pay_type: "hourly" | "flat";
+  rate: number;
+  est_hours: number;
+  min_hours: number | null;
+  /** The seat's pay before the transfer fee. */
+  pay: number;
+};
+
 /** One row of v_worker_jobs, as the worker screens read it. */
 export type WorkerJobRow = {
   job_id: string;
@@ -26,11 +37,14 @@ export type WorkerJobRow = {
   arrival_windows: ArrivalWindow[] | null;
   seats_needed: number;
   seats_taken: number;
-  /** How many seats my entity fills on this job, and whether I am a crew (migration 077). */
-  my_seat_count: number;
+  /** Whether I am an individual or a crew (migration 077). */
   my_entity_kind: "individual" | "crew" | "vendor" | null;
-  /** The crew members I named for this job. */
-  my_member_ids: string[] | null;
+  /** My seat's role, once I am on the job. */
+  my_seat_role: string | null;
+  /** The seats still open on the ticket, each with its role and pay (migration 078). */
+  open_seats: OpenSeat[] | null;
+  /** Seats my crew's people fill (I am the crew leader). */
+  my_crew_seats: { id: string; role: string | null; member_id: string; member_name: string }[] | null;
   stop_count: number;
   estimated_pay: number | null;
   quote_type: "fixed" | "estimate" | null;
@@ -42,16 +56,25 @@ export type WorkerJobRow = {
 
 export const WORKER_LIST_COLUMNS =
   "job_id, job_number, title, service, zone, status, worker_status, job_date, arrival_time, on_crew, " +
-  "my_job_worker_id, offer_outcome, expires_at, offer_opened_at, offer_held_at, offer_hold_minutes, arrival_windows, seats_needed, seats_taken, my_seat_count, my_entity_kind, my_member_ids, stop_count, estimated_pay, quote_type, " +
+  "my_job_worker_id, offer_outcome, expires_at, offer_opened_at, offer_held_at, offer_hold_minutes, arrival_windows, seats_needed, seats_taken, my_entity_kind, my_seat_role, open_seats, my_crew_seats, stop_count, estimated_pay, quote_type, " +
   "quote_hourly_rate, quote_min_hours, quote_est_hours, transfer_fee_percent";
 
 /** What the worker is paid, after the transfer fee, and how. */
 export function payLine(j: WorkerJobRow): string | null {
   if (j.estimated_pay === null) return null;
   const net = money(netWorkerPay(Number(j.estimated_pay), j.transfer_fee_percent));
-  if (j.quote_type === "estimate" && !j.on_crew) {
-    const rate = money(netWorkerPay(Number(j.quote_hourly_rate ?? 0), j.transfer_fee_percent));
-    return `${net} est · ${rate}/hr, min ${j.quote_min_hours ?? 0} hrs`;
+  if (!j.on_crew) {
+    // Before taking it: the open seats' pay, which can differ seat to seat.
+    const seats = j.open_seats ?? [];
+    return seats.length > 1 ? `up to ${net}` : `${net}${seats[0]?.pay_type === "flat" ? " flat" : " est"}`;
   }
-  return `${net}${j.quote_type === "fixed" ? " flat" : ""}`;
+  return net;
+}
+
+/** One seat's pay as the worker gets it: "$65.00/hr · est 4 hrs (min 2)" or "$196.00 flat". */
+export function seatLine(st: OpenSeat, feePercent: number): string {
+  if (st.pay_type === "flat") return `${money(netWorkerPay(Number(st.pay), feePercent))} flat`;
+  const rate = money(netWorkerPay(Number(st.rate), feePercent));
+  const min = st.min_hours ? ` (min ${st.min_hours})` : "";
+  return `${rate}/hr · est ${st.est_hours} hrs${min}`;
 }

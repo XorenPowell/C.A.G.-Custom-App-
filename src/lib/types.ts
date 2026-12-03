@@ -371,8 +371,12 @@ export type JobWorker = {
   /** Whose phone/name a template uses for {{poc_name}}/{{poc_phone}} when no specific recipient is targeted. */
   is_leader: boolean;
   sort_order: number;
-  /** How many of the job's seats this entity fills: 1, or more for a crew (migration 077). */
-  seat_count: number;
+  /** What the seat is for, e.g. Driver or Helper (migration 078). */
+  role: string | null;
+  /** Hourly seats are paid at least this many hours. */
+  min_hours: number | null;
+  /** When a crew fills the seat with one of its people: who. */
+  crew_member_id: string | null;
   /** When the worker said they can do the job (migration 075). Null for a hand pick. */
   available_date: string | null;
   available_from: string | null;

@@ -17,6 +17,8 @@ type CustomerJob = {
   quote_min_hours: number | null;
   quote_est_hours: number | null;
   quote_seats: number | null;
+  /** The seats by role, e.g. Driver x1, Helper x2 (migration 078). */
+  quote_seat_lines: { role: string; count: number }[] | null;
   quote_crew_pay: number | null;
   quote_other_costs: number | null;
   quote_commission_percent: number | null;
@@ -32,7 +34,7 @@ type CustomerJob = {
 };
 
 const QUOTE_COLUMNS =
-  "quote_type, quote_fixed_total, quote_hourly_rate, quote_min_hours, quote_est_hours, quote_seats, " +
+  "quote_type, quote_fixed_total, quote_hourly_rate, quote_min_hours, quote_est_hours, quote_seats, quote_seat_lines, " +
   "quote_crew_pay, quote_other_costs, quote_commission_percent, quote_commission, " +
   "quote_pos_fee_percent, quote_pos_fee, quote_cag_fee, quote_total, quote_accepted_at, agreement_signed";
 
@@ -47,17 +49,13 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 
 /** The quote as pay plus fees, the same figures the dispatcher's ticket uses. */
 function Quote({ j, agreementBody }: { j: CustomerJob; agreementBody: string | null }) {
-  const seats = j.quote_seats ?? 1;
-  const perEntity =
-    j.quote_type === "fixed"
-      ? `${money(j.quote_fixed_total ?? 0)} flat`
-      : `${money(j.quote_hourly_rate ?? 0)}/hr · min ${j.quote_min_hours ?? 0} hrs · est ${j.quote_est_hours ?? 0} hrs`;
+  const crew = (j.quote_seat_lines ?? []).map((l) => `${l.role} ×${l.count}`).join(", ");
 
   return (
     <div className="mt-3 border-t border-[var(--color-line)] pt-2 text-sm">
       <div className="font-semibold">{j.quote_type === "fixed" ? "Quote" : "Estimate"}</div>
       <div className="muted mb-1 text-xs">
-        Crew pay: {perEntity}{seats > 1 ? ` × ${seats}` : ""}
+        Crew: {crew || `${j.quote_seats ?? 1} seat(s)`}
       </div>
       <Line label="Crew pay" value={money(j.quote_crew_pay ?? 0)} />
       {(j.quote_other_costs ?? 0) !== 0 && (

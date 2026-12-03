@@ -24,11 +24,12 @@ function refresh(jobId: string) {
   revalidatePath("/");
 }
 
-/** Hand pick: puts the worker in an open seat and returns the new seat with its fees. */
+/** Hand pick: puts the worker in a seat and returns the filled seat with its fees. */
 export async function assignWorker(
   jobId: string,
   entityId: string,
-  seats = 1,
+  /** The seat to fill; null = the first open one. */
+  intoSeat: string | null = null,
 ): Promise<{ error: string | null; seat: JobWorker | null }> {
   const denied = await staffOnly();
   if (denied) return { error: denied, seat: null };
@@ -37,7 +38,7 @@ export async function assignWorker(
   const { data: seatId, error } = await supabase.rpc("assign_worker", {
     p_job: jobId,
     p_entity: entityId,
-    p_seats: seats,
+    p_seat: intoSeat,
   });
   if (error) return { error: error.message, seat: null };
 
@@ -63,12 +64,23 @@ export async function removeWorker(jobId: string, jobWorkerId: string): Promise<
   return { error: null };
 }
 
-/** How many of the job's seats a crew fills (migration 077). Pay is corrected in Crew pay. */
-export async function setSeatCount(jobId: string, seatId: string, seats: number): Promise<CrewResult> {
+/** Adds an open seat, starting like the last one (migration 078). */
+export async function addSeat(jobId: string): Promise<CrewResult> {
   const denied = await staffOnly();
   if (denied) return { error: denied };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_seat_count", { p_seat: seatId, p_seats: seats });
+  const { error } = await supabase.rpc("add_seat", { p_job: jobId });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null };
+}
+
+/** Deletes an open seat. */
+export async function deleteSeat(jobId: string, seatId: string): Promise<CrewResult> {
+  const denied = await staffOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_seat", { p_seat: seatId });
   if (error) return { error: error.message };
   refresh(jobId);
   return { error: null };

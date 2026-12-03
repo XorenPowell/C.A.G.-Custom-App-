@@ -15,6 +15,8 @@ export type WorkerInput = {
   pay_type: PayType;
   flat_pay: number | string | null;
   regular_hours: number | string | null;
+  /** Hourly seats are paid at least this many hours (migration 078). */
+  min_hours?: number | string | null;
   regular_rate: number | string | null;
   travel_hours: number | string | null;
   travel_rate: number | string | null;
@@ -70,7 +72,7 @@ export function otherJobCostsTotal(costs: OtherCostInput[]): number {
 }
 
 /**
- * Hourly: (regular_hours × regular_rate) + (travel_hours × travel_rate)
+ * Hourly: (regular_hours, at least min_hours, × regular_rate) + (travel_hours × travel_rate)
  * + (other_hours × other_rate) + sum(fees).
  * Flat: flat_pay + sum(fees).
  */
@@ -78,7 +80,7 @@ export function calculatedWorkerPay(w: WorkerInput): number {
   const base =
     w.pay_type === "flat"
       ? n(w.flat_pay)
-      : n(w.regular_hours) * n(w.regular_rate) +
+      : Math.max(n(w.regular_hours), n(w.min_hours ?? 0)) * n(w.regular_rate) +
         n(w.travel_hours) * n(w.travel_rate) +
         n(w.other_hours) * n(w.other_rate);
   return round2(base + workerFeesTotal(w.fees));

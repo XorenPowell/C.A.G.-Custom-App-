@@ -43,10 +43,10 @@ async function mySeat(jobId: string): Promise<{ seat: string | null; error: stri
  */
 export async function takeJob(
   jobId: string,
+  seatId: string | null,
   date: string,
   from: string,
   to: string,
-  seats = 1,
 ): Promise<WorkerResult> {
   const denied = await workerOnly();
   if (denied) return { error: denied };
@@ -54,10 +54,10 @@ export async function takeJob(
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("take_offer", {
     p_job: jobId,
+    p_seat: seatId,
     p_date: date,
     p_from: from,
     p_to: to,
-    p_seats: seats,
   });
   if (error) return { error: error.message };
   refresh(jobId);
@@ -287,13 +287,25 @@ export async function setCrewMemberActive(memberId: string, active: boolean): Pr
   return { error: null };
 }
 
-/** Names who from my crew is coming on this job, up to the seats I fill. */
-export async function setWhosComing(jobId: string, seatId: string, memberIds: string[]): Promise<WorkerResult> {
+/** As crew leader on this job, put one of my people in an open seat (migration 078). */
+export async function fillSeatWithMember(jobId: string, seatId: string, memberId: string): Promise<WorkerResult> {
+  const denied = await workerOnly();
+  if (denied) return { error: denied };
+  if (!memberId) return { error: "Pick someone from your crew." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("fill_seat_with_member", { p_seat: seatId, p_member: memberId });
+  if (error) return { error: error.message };
+  refresh(jobId);
+  return { error: null };
+}
+
+/** Take one of my people back off a seat before the job starts. */
+export async function unfillMemberSeat(jobId: string, seatId: string): Promise<WorkerResult> {
   const denied = await workerOnly();
   if (denied) return { error: denied };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_seat_members", { p_seat: seatId, p_members: memberIds });
+  const { error } = await supabase.rpc("unfill_member_seat", { p_seat: seatId });
   if (error) return { error: error.message };
   refresh(jobId);
-  return { error: null, message: "Saved who is coming." };
+  return { error: null };
 }

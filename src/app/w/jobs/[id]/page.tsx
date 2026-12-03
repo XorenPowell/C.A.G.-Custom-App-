@@ -4,9 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, phoneDisplay, timeDisplay } from "@/lib/format";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import TakePass from "../../TakePass";
-import WhosComing from "./WhosComing";
+import CrewSeats from "./CrewSeats";
 import WorkerJobActions, { type DoneSlide, type MyPhoto } from "./WorkerJobActions";
-import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "../../worker-jobs";
+import { WORKER_LIST_COLUMNS, payLine, seatLine, type WorkerJobRow } from "../../worker-jobs";
 
 type Detail = WorkerJobRow & {
   my_available_date: string | null;
@@ -19,7 +19,7 @@ type Detail = WorkerJobRow & {
   site_details: string | null;
   description: string | null;
   needs: string[] | null;
-  crew: { name: string; is_leader: boolean; is_me: boolean; phone: string | null }[] | null;
+  crew: { name: string; role: string | null; is_leader: boolean; is_me: boolean; phone: string | null }[] | null;
   dispatcher_name: string | null;
   dispatcher_phone: string | null;
 };
@@ -127,9 +127,19 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
         )}
         <Row label="Seats">
           {j.seats_taken} of {j.seats_needed}
-          {j.on_crew && j.my_seat_count > 1 ? ` · ${j.my_seat_count} are your crew's` : ""}
+          {j.on_crew && j.my_crew_seats?.length ? ` · ${j.my_crew_seats.length + 1} are your crew's` : ""}
         </Row>
+        {j.on_crew && j.my_seat_role && <Row label="My seat">{j.my_seat_role}</Row>}
         {pay && <Row label="My pay">{pay}</Row>}
+        {!j.on_crew && (j.open_seats?.length ?? 0) > 0 && (
+          <Row label="Open seats">
+            {(j.open_seats ?? []).map((st) => (
+              <div key={st.id}>
+                {st.role || "Seat"} · {seatLine(st, j.transfer_fee_percent)}
+              </div>
+            ))}
+          </Row>
+        )}
         {j.revealed && j.customer_name && <Row label="Customer">{j.customer_name}</Row>}
         {j.revealed && j.customer_phone && (
           <Row label="Phone">
@@ -166,6 +176,7 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
           <span className="label">Crew</span>
           {j.crew.map((c, i) => (
             <div key={i}>
+              {c.role ? `${c.role}: ` : ""}
               {c.name}
               {c.is_leader ? " (leader)" : ""}
               {c.is_me ? " (you)" : ""}
@@ -186,21 +197,18 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
           windows={j.arrival_windows ?? []}
           holdDefault={timing?.need_time_default_minutes ?? 3}
           holdMax={timing?.need_time_max_minutes ?? 10}
-          maxSeats={
-            j.my_entity_kind && j.my_entity_kind !== "individual"
-              ? Math.max(1, Math.min(j.seats_needed - j.seats_taken, crewMembers?.length ?? 0))
-              : 1
-          }
+          seats={j.open_seats ?? []}
+          feePercent={j.transfer_fee_percent}
         />
       )}
 
-      {j.on_crew && j.my_job_worker_id && j.my_entity_kind && j.my_entity_kind !== "individual" && (
-        <WhosComing
+      {j.on_crew && j.my_entity_kind && j.my_entity_kind !== "individual" && (
+        <CrewSeats
           jobId={j.job_id}
-          seatId={j.my_job_worker_id}
-          seats={j.my_seat_count}
+          canFill={j.status === "Quote accepted"}
+          openSeats={j.open_seats ?? []}
+          myCrewSeats={j.my_crew_seats ?? []}
           members={crewMembers ?? []}
-          chosen={j.my_member_ids ?? []}
         />
       )}
 

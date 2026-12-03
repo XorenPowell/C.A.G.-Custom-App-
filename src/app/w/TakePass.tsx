@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { dateLongDisplayNoYear, timeDisplay } from "@/lib/format";
 import { expireOffer, holdOffer, openOffer, passOffer, takeJob } from "./actions";
-import type { ArrivalWindow } from "./worker-jobs";
+import { seatLine, type ArrivalWindow, type OpenSeat } from "./worker-jobs";
 
 function secondsLeft(expiresAt: string | null): number | null {
   if (!expiresAt) return null;
@@ -35,7 +35,8 @@ export default function TakePass({
   windows = [],
   holdDefault = 3,
   holdMax = 10,
-  maxSeats = 1,
+  seats = [],
+  feePercent = 0,
 }: {
   jobId: string;
   canPass: boolean;
@@ -48,8 +49,10 @@ export default function TakePass({
   windows?: ArrivalWindow[];
   holdDefault?: number;
   holdMax?: number;
-  /** A crew can take several seats: up to the open seats and its people on file. */
-  maxSeats?: number;
+  /** The ticket's open seats: the worker takes one of them. */
+  seats?: OpenSeat[];
+  /** The transfer fee, so the pay shown is what the worker gets. */
+  feePercent?: number;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -62,7 +65,7 @@ export default function TakePass({
   const [to, setTo] = useState(windows[0]?.end?.slice(0, 5) ?? "");
   const [day, setDay] = useState(windows[0]?.date ?? "");
   const [minutes, setMinutes] = useState(holdDefault);
-  const [seatCount, setSeatCount] = useState(1);
+  const [seatId, setSeatId] = useState<string | null>(seats[0]?.id ?? null);
   const expiredSent = useRef(false);
   const openSent = useRef(false);
 
@@ -201,21 +204,23 @@ export default function TakePass({
               />
             </div>
           </div>
-          {maxSeats > 1 && (
+          {seats.length > 0 && (
             <div className="field">
-              <label className="label" htmlFor={`seats-${jobId}`}>Seats for your crew</label>
-              <select
-                id={`seats-${jobId}`}
-                className="select"
-                value={seatCount}
-                onChange={(e) => setSeatCount(Number(e.target.value))}
-              >
-                {Array.from({ length: maxSeats }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
+              <span className="label">Your seat</span>
+              {seats.map((st) => (
+                <label key={st.id} className="flex items-center gap-2 py-0.5 text-sm">
+                  <input
+                    type="radio"
+                    name={`seat-${jobId}`}
+                    className="size-4 accent-[var(--color-accent)]"
+                    checked={seatId === st.id}
+                    onChange={() => setSeatId(st.id)}
+                  />
+                  <span>
+                    {st.role || "Seat"} · {seatLine(st, feePercent)}
+                  </span>
+                </label>
+              ))}
             </div>
           )}
           <div className="flex gap-2">
@@ -223,7 +228,7 @@ export default function TakePass({
               type="button"
               className="btn btn-primary flex-1"
               disabled={pending || !day || !from || !to}
-              onClick={() => run(() => takeJob(jobId, day, from, to, seatCount))}
+              onClick={() => run(() => takeJob(jobId, seatId, day, from, to))}
             >
               {pending ? "Taking…" : "Take the job"}
             </button>
