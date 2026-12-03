@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import UiTopBar from "@/ui/TopBar";
+import { signOut } from "@/app/actions/auth";
 import Card from "@/ui/Card";
 import Badge from "@/ui/Badge";
 import StatusTrack from "@/ui/StatusTrack";
@@ -158,9 +159,16 @@ export default async function JobDetailPage({
       <UiTopBar
         title={job.job_id}
         left={
-          <Link href="/jobs" aria-label="Back to jobs" className="flex h-11 w-11 items-center justify-center text-[22px] text-[var(--c-text)]">
+          <Link href="/jobs" aria-label="Back to jobs" className="flex h-11 w-11 items-center justify-center text-[24px] leading-none text-[var(--c-text)]">
             ‹
           </Link>
+        }
+        right={
+          <form action={signOut} className="md:hidden">
+            <button type="submit" className="btn btn-sm">
+              Sign out
+            </button>
+          </form>
         }
       />
       <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-32 pt-3 md:px-6 md:pt-5">

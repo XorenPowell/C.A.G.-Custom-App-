@@ -34,10 +34,14 @@ export default function AppHeader({
   const { items, activeHref } = navFor(pathname, isLocalAdmin, modules);
   const activeLabel = items.find((i) => i.href === activeHref)?.label ?? "C.A.G.";
   const atHome = pathname === "/" || pathname === "/admin";
+  // The job ticket brings its own top bar (back, job id, sign-out), so the
+  // staff phone bar steps aside there: never two headers on one screen.
+  const ownTopBar = /^\/jobs\/[^/]+$/.test(pathname) && pathname !== "/jobs/new";
 
   return (
     <>
       {/* Phone: one glass top bar. */}
+      {!ownTopBar && (
       <header className="ui-glass sticky top-0 z-30 border-b border-[var(--c-border)] pt-[env(safe-area-inset-top)] md:hidden">
         <div className="mx-auto flex w-full items-center gap-1 px-2 py-1">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center">
@@ -62,6 +66,7 @@ export default function AppHeader({
           </form>
         </div>
       </header>
+      )}
 
       {/* Desktop: brand, pill row, sign-out. */}
       <header className="ui-glass sticky top-0 z-30 hidden border-b border-[var(--c-border)] md:block">
