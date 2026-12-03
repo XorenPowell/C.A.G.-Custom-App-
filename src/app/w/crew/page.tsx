@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import SubBar from "../SubBar";
 import CrewMembers, { type CrewMember } from "./CrewMembers";
 
 // My crew: the people a crew account has on file. When the crew takes a job
@@ -14,9 +14,7 @@ export default async function MyCrewPage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/w" className="text-sm underline">
-        ← My jobs
-      </Link>
+      <SubBar title="My crew" back="/w/profile" backLabel="Back to profile" />
       <h1 className="font-heading text-2xl font-bold">My crew</h1>
       {error ? (
         <p role="alert" className="card card-pad text-sm text-[var(--color-danger)]">

@@ -10,11 +10,15 @@ export type TabItem = { href: string; label: string; icon?: "home" | "list" | "u
 
 export const WORKER_TABS: readonly TabItem[] = [
   { href: "/w", label: "Jobs", icon: "list" },
-  { href: "/w/crew", label: "My crew", icon: "user" },
+  { href: "/w/profile", label: "Profile", icon: "user" },
 ];
 
-/** Worker job pages have their own sticky action bar, so the tab bar steps aside there. */
-export const WORKER_TABS_HIDDEN_ON: readonly string[] = ["/w/jobs/"];
+/**
+ * Worker sub-pages with their own top bar (back arrow and title) and no tab
+ * bar: job pages, the profile sub-pages and My crew. The layout bar and the
+ * tab bar both step aside under these prefixes.
+ */
+export const WORKER_SUBPAGE_PREFIXES: readonly string[] = ["/w/jobs/", "/w/profile/", "/w/crew"];
 
 export const CUSTOMER_TABS: readonly TabItem[] = [
   { href: "/c", label: "Home", icon: "home" },
