@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Badge from "@/ui/Badge";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useGlobalTransition } from "@/lib/useGlobalTransition";
@@ -150,8 +151,8 @@ export default function CrewAssign({
   }
 
   return (
-    <div className="text-sm">
-      <p className="mb-2">
+    <div className="text-[15px]">
+      <p className="mb-2 text-[var(--c-muted)]">
         Seats filled: <strong>{filled} of {seats.length}</strong>
         {queuedAt && status === "Quote accepted" && (
           <> · On the open board since {instantDisplay(queuedAt)}</>
@@ -166,16 +167,16 @@ export default function CrewAssign({
 
       <div className="grid gap-4 md:grid-cols-2">
         {/* ---------- who is on the job ---------- */}
-        <div>
+        <div className="flex flex-col">
           <span className="label">Seats</span>
           {seats.length === 0 && <p className="muted mb-2">No seats yet. Add them under Seats below.</p>}
           {seats.map((s, i) => (
-            <div key={s.id} className="mb-2 flex items-start gap-2">
-              <span className="flex-1">
-                <span className="font-semibold">
+            <div key={s.id} className="flex items-center gap-3 border-b border-[var(--c-border)] py-2.5 last:border-b-0">
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold text-[var(--c-text)]">
                   {i + 1}. {s.role || "Seat"}
                 </span>
-                {" · "}
+                <span className="block text-[14px] text-[var(--c-muted)]">
                 {s.entity_id ? (
                   <>
                     <Link href={`/roster/${s.entity_id}`} className="link">
@@ -188,6 +189,7 @@ export default function CrewAssign({
                   <span className="muted">Open</span>
                 )}
                 {availability(s) && <span className="muted block text-xs">Available {availability(s)}</span>}
+                </span>
               </span>
               {s.entity_id ? (
                 <button
@@ -213,28 +215,34 @@ export default function CrewAssign({
         </div>
 
         {/* ---------- offer one by one, then the open board ---------- */}
-        <div>
+        <div className="flex flex-col">
           <span className="label">Offer list (in order)</span>
           {list.length === 0 && <p className="muted mb-2">No one on the list.</p>}
           {list.map((id, i) => {
             const offer = offers.find((o) => o.entity_id === id);
             return (
-              <div key={id} className="mb-1 flex items-center gap-1">
-                <span className="flex-1">
-                  {i + 1}. {nameOf(id)}
-                  {offer && (
-                    <span className={`ml-1 text-xs ${offer.outcome === "offered" ? "font-semibold" : "muted"}`}>
-                      · {offerState(offer)}
-                      {offer.outcome === "offered" && offer.expires_at && ` until ${instantDisplay(offer.expires_at)}`}
-                    </span>
-                  )}
+              <div key={id} className="flex items-center gap-2 py-1.5">
+                <span
+                  aria-hidden
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--c-raised)] text-[12px] font-semibold text-[var(--c-text)]"
+                >
+                  {(nameOf(id) || "?").charAt(0).toUpperCase()}
                 </span>
-                <button type="button" className="btn btn-sm" disabled={i === 0} onClick={() => move(i, -1)}>
+                <span className="min-w-0 flex-1 truncate font-medium text-[var(--c-text)]">
+                  {i + 1}. {nameOf(id)}
+                </span>
+                {offer && (
+                  <Badge tone={offer.outcome === "offered" ? "warn" : "neutral"}>
+                    {offerState(offer)}
+                    {offer.outcome === "offered" && offer.expires_at && ` · ${instantDisplay(offer.expires_at)}`}
+                  </Badge>
+                )}
+                <button type="button" className="btn btn-sm !px-2" disabled={i === 0} onClick={() => move(i, -1)}>
                   ↑
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm !px-2"
                   disabled={i === list.length - 1}
                   onClick={() => move(i, 1)}
                 >
@@ -242,7 +250,7 @@ export default function CrewAssign({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm btn-danger"
+                  className="btn btn-sm btn-danger !px-2"
                   onClick={() => setList((prev) => prev.filter((x) => x !== id))}
                 >
                   ✕
@@ -283,7 +291,7 @@ export default function CrewAssign({
       </div>
 
       {error && (
-        <p role="alert" className="mt-2 text-[var(--color-danger)]">
+        <p role="alert" className="mt-2 text-[var(--c-danger)]">
           {error}
         </p>
       )}

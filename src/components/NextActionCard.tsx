@@ -11,10 +11,10 @@ import { FOLLOW_UP_KINDS, FOLLOW_UP_LABELS, type FollowUpKind } from "@/lib/type
 type Tone = "overdue" | "today" | "upcoming" | "none";
 
 const BADGE: Record<Tone, string> = {
-  overdue: "border-[var(--color-danger)] text-[var(--color-danger)]",
-  today: "border-[var(--color-warn)] text-[var(--color-warn)]",
-  upcoming: "border-[var(--color-line)] text-[var(--color-muted)]",
-  none: "border-[var(--color-danger)] text-[var(--color-danger)]",
+  overdue: "badge-danger",
+  today: "badge-warn",
+  upcoming: "badge-neutral",
+  none: "badge-danger",
 };
 
 /**
@@ -111,15 +111,7 @@ export default function NextActionCard({
   }
 
   return (
-    <section
-      className={`card ${
-        alarming
-          ? "border-[var(--color-danger)]"
-          : tone === "none"
-            ? ""
-            : "border-[var(--color-accent)]"
-      }`}
-    >
+    <section className="ui-card !p-0">
       <div className="section-title flex items-center justify-between gap-2">
         <span>Next action</span>
         <span
@@ -136,6 +128,18 @@ export default function NextActionCard({
       </div>
 
       <div className="card-pad">
+        {followUpAt && tone !== "none" && (
+          <div className="mb-3 flex items-center gap-3 rounded-[var(--r-input)] bg-[var(--c-warn-soft)] p-3">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden className="shrink-0 text-[var(--c-warn)]">
+              <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.8" />
+              <path d="M10 6v4l2.5 1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-[var(--c-text)]">{followUpNote || "Next action"}</p>
+              <p className="text-[14px] text-[var(--c-warn)]">{dueLabel}</p>
+            </div>
+          </div>
+        )}
         <div className="field">
           <span className="label">What kind</span>
           <div className="-mx-1 flex gap-1 overflow-x-auto px-1 [&>*]:shrink-0">
@@ -227,13 +231,13 @@ export default function NextActionCard({
               Save next action
             </button>
           )}
-          <span className="self-center text-xs text-[var(--color-muted)]">
+          <span className="self-center text-xs text-[var(--c-muted)]">
             {pending ? "saving…" : saved ? "saved" : dirty ? "unsaved" : ""}
           </span>
         </div>
 
         {error && (
-          <p className="mt-2 border border-[var(--color-danger)] px-2 py-2 text-sm text-[var(--color-danger)]">
+          <p className="mt-2 rounded-[12px] bg-[var(--c-danger-soft)] px-3 py-2 text-sm text-[var(--c-danger)]">
             {error}
           </p>
         )}

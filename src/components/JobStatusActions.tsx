@@ -97,67 +97,22 @@ export default function JobStatusActions({
   }
 
   return (
-    <div className="card card-pad mb-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <span className="label mb-0">Now</span>
-          <div className="font-heading text-lg font-bold">{labelFor[currentStatus] ?? currentStatus}</div>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <span className="text-[12px] font-semibold uppercase tracking-[0.72px] text-[var(--c-muted)]">Now</span>
+        <div className="font-heading text-[24px] font-extrabold leading-[1.18] tracking-[-0.36px] text-[var(--c-text)]">
+          {labelFor[currentStatus] ?? currentStatus}
         </div>
-        {(endings.length > 0 || overrides.length > 0) && (
-          <div className="flex flex-wrap gap-2">
-            {overrides.length > 0 && (
-              <details className="relative">
-                <summary className="btn btn-sm cursor-pointer list-none">Override ▾</summary>
-                <div className="absolute right-0 z-20 mt-1 flex w-56 flex-col gap-1 border border-[var(--color-line)] bg-[var(--color-surface)] p-2">
-                  <p className="muted text-xs">
-                    The crew does these from their phones. Use only when they can&apos;t: it skips
-                    their photos and hours.
-                  </p>
-                  {overrides.map((m) => (
-                    <button
-                      key={m.action_key}
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={pending}
-                      onClick={() => press(m)}
-                    >
-                      {m.button_label}
-                    </button>
-                  ))}
-                </div>
-              </details>
-            )}
-            {endings.length > 0 && (
-              <details className="relative">
-                <summary className="btn btn-sm cursor-pointer list-none">End job ▾</summary>
-                <div className="absolute right-0 z-20 mt-1 flex w-48 flex-col gap-1 border border-[var(--color-line)] bg-[var(--color-surface)] p-2">
-                  {endings.map((m) => (
-                    <button
-                      key={m.action_key}
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={pending}
-                      onClick={() => press(m)}
-                    >
-                      {m.button_label}
-                    </button>
-                  ))}
-                </div>
-              </details>
-            )}
-          </div>
-        )}
+        {NOW_HINT[currentStatus] && <p className="text-[15px] leading-snug text-[var(--c-muted)]">{NOW_HINT[currentStatus]}</p>}
       </div>
 
-      {NOW_HINT[currentStatus] && <p className="muted mt-1 text-sm">{NOW_HINT[currentStatus]}</p>}
-
       {main.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex flex-col gap-2">
           {main.map((m) => (
             <button
               key={m.action_key}
               type="button"
-              className={`btn btn-sm ${m.needs_reason ? "" : "btn-primary"}`}
+              className={`btn ui-btn-lg w-full text-[17px] ${m.needs_reason ? "" : "btn-primary"}`}
               disabled={pending}
               onClick={() => press(m)}
               title={m.description}
@@ -168,8 +123,53 @@ export default function JobStatusActions({
         </div>
       )}
 
+      {(endings.length > 0 || overrides.length > 0) && (
+        <div className="flex gap-2">
+          {overrides.length > 0 && (
+            <details className="relative min-w-0 flex-1">
+              <summary className="btn ui-btn-md w-full cursor-pointer list-none">Override ▾</summary>
+              <div className="ui-card absolute left-0 right-0 z-20 mt-2 flex flex-col gap-1 !p-2 shadow-[var(--shadow-btn-primary)]">
+                <p className="px-2 pt-1 text-[12px] text-[var(--c-faint)]">
+                  The crew does these from their phones. Use only when they can&apos;t: it skips
+                  their photos and hours.
+                </p>
+                {overrides.map((m) => (
+                  <button
+                    key={m.action_key}
+                    type="button"
+                    className="btn ui-btn-md w-full justify-start"
+                    disabled={pending}
+                    onClick={() => press(m)}
+                  >
+                    {m.button_label}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+          {endings.length > 0 && (
+            <details className="relative min-w-0 flex-1">
+              <summary className="btn btn-danger ui-btn-md w-full cursor-pointer list-none">End job ▾</summary>
+              <div className="ui-card absolute left-0 right-0 z-20 mt-2 flex flex-col gap-1 !p-2 shadow-[var(--shadow-btn-primary)]">
+                {endings.map((m) => (
+                  <button
+                    key={m.action_key}
+                    type="button"
+                    className="btn btn-danger ui-btn-md w-full justify-start"
+                    disabled={pending}
+                    onClick={() => press(m)}
+                  >
+                    {m.button_label}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
+
       {reasonFor && (
-        <div className="mt-3 space-y-2">
+        <div className="flex flex-col gap-2">
           <label className="label" htmlFor="status-reason">
             Reason for {reasonFor.button_label}
           </label>
@@ -203,7 +203,7 @@ export default function JobStatusActions({
       )}
 
       {error && (
-        <p role="alert" className="mt-2 text-sm text-[var(--color-danger)]">
+        <p role="alert" className="text-sm text-[var(--c-danger)]">
           {error}
         </p>
       )}
