@@ -147,12 +147,15 @@ export default async function JobDetailPage({
   const currentIsClosed = statusRows.find((r) => r.code === job.status)?.is_closed ?? false;
   const labelFor = Object.fromEntries(statusRows.map((r) => [r.code, r.staff_label]));
 
-  // The track shows the live path only: ending and closed statuses are left out.
-  const trackRows = statusRows.filter((r) => !r.is_ending && !r.is_closed);
+  // The track is the live path, ending with its first closed status (Completed).
+  // Ending statuses (Cancelled, Lost…) and anything after that step stay off it.
+  const liveRows = statusRows.filter((r) => !r.is_ending);
+  const firstClosed = liveRows.findIndex((r) => r.is_closed);
+  const trackRows = firstClosed >= 0 ? liveRows.slice(0, firstClosed + 1) : liveRows;
   const statusSteps = trackRows.map((r) => ({ key: r.code, label: r.staff_label }));
   const statusIndex = trackRows.findIndex((r) => r.code === job.status);
   const currentRow = statusRows.find((r) => r.code === job.status);
-  const currentEnded = !!currentRow && (currentRow.is_ending || currentRow.is_closed);
+  const currentEnded = !!currentRow && statusIndex < 0 && (currentRow.is_ending || currentRow.is_closed);
 
   return (
     <>
