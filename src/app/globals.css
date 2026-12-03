@@ -41,6 +41,13 @@
   --c-pill-on: #13233a;
   --c-glass: rgba(255, 255, 255, 0.6);
 
+  /* Login: photo overlay, glass card, text on the photo. */
+  --c-overlay-top: rgba(11, 22, 40, 0.45);
+  --c-overlay-bottom: rgba(11, 22, 40, 0.72);
+  --c-glass-card: rgba(255, 255, 255, 0.86);
+  --c-glass-edge: rgba(255, 255, 255, 0.6);
+  --c-on-photo: rgba(255, 255, 255, 0.75);
+
   /* Primary button ring: brand -> soft sand, NOT the Figma yellow (owner rejected it). */
   --c-ring-a: #2a7de1;
   --c-ring-b: #7cc8ee;
@@ -101,10 +108,6 @@
   --radius-input: var(--r-input);
   --radius-badge: var(--r-badge);
 
-  /* ---- fonts (variables supplied by next/font in layout.tsx) ---- */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    sans-serif;
-  --font-heading: var(--font-jakarta), var(--font-sans);
 }
 
 @theme {
@@ -126,6 +129,11 @@
   --radius-btn: var(--r-btn);
   --radius-input: var(--r-input);
   --radius-badge: var(--r-badge);
+
+  /* ---- fonts (variables supplied by next/font in layout.tsx) ---- */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  --font-heading: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 * {
@@ -198,7 +206,7 @@ textarea {
 
   /* ---- forms ---- */
   .label {
-    @apply mb-1.5 block text-[10px] font-bold uppercase tracking-[0.8px] text-[var(--color-muted)];
+    @apply mb-1.5 block text-[13px] font-semibold leading-snug text-[var(--color-muted)];
   }
   .input,
   .select,
@@ -572,5 +580,28 @@ body:not([data-elevation="none"]) header {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ---- login: photo, overlay, glass card, logo ---- */
+@layer components {
+  .login-bg {
+    background-image: url("/brand/login-bg.jpg");
+    background-size: cover;
+    background-position: center;
+  }
+  .login-overlay {
+    background: linear-gradient(180deg, var(--c-overlay-top), var(--c-overlay-bottom));
+  }
+  .login-logo {
+    filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.85));
+  }
+  .login-card {
+    @apply w-[245px] md:w-[294px] rounded-[24px] border px-[18px] pb-[18px] pt-[22px];
+    background: var(--c-glass-card);
+    border-color: var(--c-glass-edge);
+    -webkit-backdrop-filter: blur(30px);
+    backdrop-filter: blur(30px);
+    box-shadow: 0 20px 50px -10px rgba(5, 13, 26, 0.35);
   }
 }

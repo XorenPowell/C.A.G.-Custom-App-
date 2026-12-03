@@ -10,6 +10,7 @@ import {
   verifyPhoneCode,
   type PhoneStep,
 } from "@/app/actions/phone-auth";
+import Button from "@/ui/Button";
 
 const START: PhoneStep = { error: null };
 
@@ -40,13 +41,37 @@ export default function PhoneSignIn() {
     )?.error ?? null;
 
   return (
-    <div className="card card-pad w-full max-w-sm">
-      <h1 className="h1 mb-1">C.A.G.</h1>
-      <p className="muted mb-4 text-sm">Call A Guy Chicago</p>
+    <div className="login-card flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-heading text-[28px] font-extrabold leading-[1.2] tracking-[-0.42px] text-[var(--c-text)]">
+          Sign in
+        </h1>
+        {step === "phone" && (
+          <p className="text-[15px] leading-snug text-[var(--c-muted)]">
+            Use the phone number you gave us. We&apos;ll text you if it&apos;s your first time.
+          </p>
+        )}
+        {step === "password" && <p className="text-[15px] leading-snug text-[var(--c-muted)]">{phone}</p>}
+        {step === "create" && (
+          <p className="text-[15px] leading-snug text-[var(--c-muted)]">
+            New here? Create a password for {phone}. We will text you a code to confirm it.
+          </p>
+        )}
+        {step === "reset" && (
+          <p className="text-[15px] leading-snug text-[var(--c-muted)]">
+            Enter the code we texted to your phone, then a new password.
+          </p>
+        )}
+        {step === "code" && (
+          <p className="text-[15px] leading-snug text-[var(--c-muted)]">
+            Enter the 6-digit code we texted to your phone.
+          </p>
+        )}
+      </div>
 
       {step === "phone" && (
-        <form action={phoneAction}>
-          <div className="field">
+        <form action={phoneAction} className="flex flex-col gap-3">
+          <div className="field !mb-0">
             <label className="label" htmlFor="phone">
               Phone number
             </label>
@@ -57,7 +82,8 @@ export default function PhoneSignIn() {
               inputMode="tel"
               autoComplete="tel"
               required
-              className="input"
+              placeholder="(312) 555-0142"
+              className="input h-[52px]"
             />
           </div>
           <Submit pending={phonePending} label="Continue" />
@@ -65,10 +91,9 @@ export default function PhoneSignIn() {
       )}
 
       {step === "password" && (
-        <form action={passwordAction}>
+        <form action={passwordAction} className="flex flex-col gap-3">
           <input type="hidden" name="phone" value={phone} />
-          <p className="muted mb-3 text-sm">{phone}</p>
-          <div className="field">
+          <div className="field !mb-0">
             <label className="label" htmlFor="password">
               Password
             </label>
@@ -78,14 +103,14 @@ export default function PhoneSignIn() {
               type="password"
               autoComplete="current-password"
               required
-              className="input"
+              className="input h-[52px]"
             />
           </div>
           <Submit pending={passwordPending} label="Sign in" />
           <button
             type="submit"
             formAction={resetAction}
-            className="link mt-3 text-sm"
+            className="link text-center text-[15px] font-semibold"
             disabled={resetPending}
           >
             {resetPending ? "Sending code…" : "Forgot password? Text me a code"}
@@ -94,12 +119,9 @@ export default function PhoneSignIn() {
       )}
 
       {step === "reset" && (
-        <form action={resetConfirmAction}>
+        <form action={resetConfirmAction} className="flex flex-col gap-3">
           <input type="hidden" name="phone" value={resetState.phone ?? resetConfirmState.phone ?? ""} />
-          <p className="muted mb-3 text-sm">
-            Enter the code we texted to your phone, then a new password.
-          </p>
-          <div className="field">
+          <div className="field !mb-0">
             <label className="label" htmlFor="reset-code">
               Code
             </label>
@@ -110,10 +132,10 @@ export default function PhoneSignIn() {
               autoComplete="one-time-code"
               maxLength={6}
               required
-              className="input"
+              className="input h-[52px]"
             />
           </div>
-          <div className="field">
+          <div className="field !mb-0">
             <label className="label" htmlFor="reset-password">
               New password
             </label>
@@ -124,7 +146,7 @@ export default function PhoneSignIn() {
               autoComplete="new-password"
               minLength={8}
               required
-              className="input"
+              className="input h-[52px]"
             />
           </div>
           <Submit pending={resetConfirmPending} label="Save new password" />
@@ -132,12 +154,9 @@ export default function PhoneSignIn() {
       )}
 
       {step === "create" && (
-        <form action={createAction}>
+        <form action={createAction} className="flex flex-col gap-3">
           <input type="hidden" name="phone" value={phone} />
-          <p className="muted mb-3 text-sm">
-            New here? Create a password for {phone}. We will text you a code to confirm it.
-          </p>
-          <div className="field">
+          <div className="field !mb-0">
             <label className="label" htmlFor="new-password">
               Create a password
             </label>
@@ -148,7 +167,7 @@ export default function PhoneSignIn() {
               autoComplete="new-password"
               minLength={8}
               required
-              className="input"
+              className="input h-[52px]"
             />
           </div>
           <Submit pending={createPending} label="Send code" />
@@ -156,10 +175,9 @@ export default function PhoneSignIn() {
       )}
 
       {step === "code" && (
-        <form action={codeAction}>
+        <form action={codeAction} className="flex flex-col gap-3">
           <input type="hidden" name="phone" value={createState.phone ?? codeState.phone ?? ""} />
-          <p className="muted mb-3 text-sm">Enter the 6-digit code we texted to your phone.</p>
-          <div className="field">
+          <div className="field !mb-0">
             <label className="label" htmlFor="code">
               Code
             </label>
@@ -170,7 +188,7 @@ export default function PhoneSignIn() {
               autoComplete="one-time-code"
               maxLength={6}
               required
-              className="input"
+              className="input h-[52px]"
             />
           </div>
           <Submit pending={codePending} label="Confirm" />
@@ -178,17 +196,14 @@ export default function PhoneSignIn() {
       )}
 
       {error && (
-        <p
-          role="alert"
-          className="mt-3 border border-[var(--color-danger)] bg-[var(--panel-raised)] px-2 py-2 text-sm text-[var(--color-danger)]"
-        >
+        <p role="alert" className="rounded-[12px] bg-[var(--c-panel)] px-3 py-2 text-sm text-[var(--c-danger)]">
           {error}
         </p>
       )}
 
-      <p className="muted mt-4 text-sm">
+      <p className="text-center text-[15px] font-semibold">
         <a className="link" href="/login?mode=email">
-          Staff: sign in with email
+          Staff? Sign in with email
         </a>
       </p>
     </div>
@@ -197,8 +212,8 @@ export default function PhoneSignIn() {
 
 function Submit({ pending, label }: { pending: boolean; label: string }) {
   return (
-    <button type="submit" className="btn btn-primary mt-2 w-full" disabled={pending}>
+    <Button type="submit" variant="primary" size="lg" className="w-full text-[17px]" disabled={pending}>
       {pending ? "Please wait…" : label}
-    </button>
+    </Button>
   );
 }
