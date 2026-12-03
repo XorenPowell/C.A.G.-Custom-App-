@@ -572,6 +572,64 @@ body:not([data-elevation="none"]) header {
 /* ---- background glow markup (rendered by src/ui/BackgroundGlow) ---- */
 /* defined above with .bg-glow */
 
+/* ---- phone width guardrails (375px) -----------------------------------
+   Unlayered on purpose: these beat utility classes. A form control, a file
+   picker or a picture can never be wider than the column it sits in, and
+   long words wrap instead of pushing the page past the right edge. */
+.input,
+.select,
+.textarea,
+input,
+select,
+textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+input[type="file"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+img,
+video,
+canvas,
+svg,
+iframe {
+  max-width: 100%;
+}
+img,
+video {
+  height: auto;
+}
+.grid > *,
+.card,
+.ui-card,
+.card-pad,
+.app-content > * {
+  min-width: 0;
+}
+body {
+  overflow-wrap: break-word;
+}
+p,
+li,
+td,
+th,
+dd,
+dt,
+label,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  overflow-wrap: anywhere;
+}
+
 /* ---- reduced motion: nothing moves, nothing fades ---- */
 @media (prefers-reduced-motion: reduce) {
   .btn,

@@ -54,6 +54,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Only a Local Admin sees the Admin link in the top nav.
   const me = await getMyProfile();
   const isLocalAdmin = me?.status === "active" && me.role === "local_admin";
+  // The staff phone bars belong to the staff app only. Worker and customer
+  // layouts draw their own single top bar and tab bar.
+  const staff = me?.status === "active" && (me.role === "dispatcher" || me.role === "local_admin");
   // The modules this account may use. Drives which top-nav items appear.
   const modules = me?.status === "active" ? await getMyModules() : [];
   // Set by signIn when guest requests could not be linked. Cannot be cleared
@@ -73,7 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <GlobalLoadingProvider>
             {/* AppHeader renders the top bar, the scrolling content area and the
                 bottom tab bar, in that order. AppNav hides itself on /login. */}
-            <AppHeader isLocalAdmin={isLocalAdmin} modules={modules}>
+            <AppHeader isLocalAdmin={isLocalAdmin} modules={modules} staff={staff}>
               {flash === "claim_failed" && (
                 <div className="mx-auto mt-4 max-w-6xl px-4">
                   <p

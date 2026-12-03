@@ -55,10 +55,10 @@ export default async function AdminPaperworkPage() {
   const rows = (requests ?? []) as Request[];
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-5">
+    <section className="mx-auto w-full min-w-0 max-w-6xl px-4 pt-5">
       <h1 className="font-heading text-2xl font-bold md:text-3xl">Paperwork</h1>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <div className="card card-pad">
+      <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="card card-pad min-w-0">
           <h2 className="font-heading font-semibold">Send a document</h2>
           <p className="muted mt-1 text-sm">It shows up as a task for that person until they sign.</p>
           <div className="mt-3">
@@ -66,16 +66,16 @@ export default async function AdminPaperworkPage() {
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <h2 className="font-heading mb-2 font-semibold">Sent</h2>
           {rows.length === 0 ? (
             <p className="muted text-sm">Nothing sent yet.</p>
           ) : (
             <ul className="space-y-3">
               {rows.map((r) => (
-                <li key={r.id} className="card card-pad">
+                <li key={r.id} className="card card-pad min-w-0">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-heading font-semibold">{r.title}</span>
+                    <span className="font-heading min-w-0 break-words font-semibold">{r.title}</span>
                     <span className="shrink-0 text-xs text-[var(--text-faint)]">
                       {r.status === "signed" ? "Signed" : "Pending"}
                     </span>

@@ -15,10 +15,13 @@ import { signOut } from "@/app/actions/auth";
 export default function AppHeader({
   isLocalAdmin = false,
   modules = [],
+  staff = false,
   children,
 }: {
   isLocalAdmin?: boolean;
   modules?: string[];
+  /** True only for dispatcher and local admin. Other roles draw their own bars. */
+  staff?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -27,6 +30,7 @@ export default function AppHeader({
   // The content area is the only scroller, on every route, so it is rendered
   // on every branch below and the bars are added around it.
   const content = <div className="app-content">{children}</div>;
+  if (!staff) return content;
   if (pathname === "/login" || pathname === "/paperwork" || pathname.startsWith("/paperwork/")) return content;
   // Worker and customer screens have their own header.
   if (
