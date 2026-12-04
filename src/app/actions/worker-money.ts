@@ -98,3 +98,25 @@ export async function removeUnavailable(id: string): Promise<ActionResult> {
   revalidatePath("/w/profile/availability");
   return ok();
 }
+
+export type RevealedAccount = { account: string | null; routing: string | null; holder: string | null; bank: string | null };
+
+/**
+ * Local Admin only: the full bank numbers for one ACH method. The database
+ * checks the role and logs every reveal before returning anything.
+ */
+export async function revealPayoutAccount(
+  methodId: string,
+): Promise<{ ok: true; data: RevealedAccount } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("reveal_payout_account", { p_method: methodId });
+  if (error) return { ok: false, error: error.message };
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { account_number: string | null; routing_number: string | null; holder: string | null; bank: string | null }
+    | undefined;
+  if (!row) return { ok: false, error: "No bank details are saved for this method." };
+  return {
+    ok: true,
+    data: { account: row.account_number, routing: row.routing_number, holder: row.holder, bank: row.bank },
+  };
+}

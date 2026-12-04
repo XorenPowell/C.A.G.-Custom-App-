@@ -15,6 +15,9 @@ import {
 import AvailabilityEditor from "./AvailabilityEditor";
 import WorkerAccount from "./WorkerAccount";
 import { getMyProfile } from "@/lib/profile";
+import { getEntityPayMethods, getEntityUnavailable, maskedLine, PAY_KINDS } from "@/lib/worker-money";
+import { describeUnavailable } from "@/lib/unavailability";
+import RevealBank from "./RevealBank";
 
 export default async function EntityDetailPage({
   params,
@@ -29,6 +32,12 @@ export default async function EntityDetailPage({
     getMyProfile(),
   ]);
   if (!entity) notFound();
+
+  const isLA = me?.role === "local_admin";
+  const [cantWork, payMethods] = await Promise.all([
+    getEntityUnavailable(id),
+    isLA ? getEntityPayMethods(id) : Promise.resolve(null),
+  ]);
 
   const names = nameMap(lists);
   const stats = entityStats(history);
@@ -111,6 +120,62 @@ export default async function EntityDetailPage({
             />
           </div>
         </section>
+
+        {/* ---------- times the worker said they can't work (set in their app) ---------- */}
+        <section className="card mb-3">
+          <div className="section-title">Can&apos;t work (set by the worker)</div>
+          <div className="card-pad">
+            {cantWork.error ? (
+              <p role="alert" className="text-sm text-[var(--color-danger)]">
+                Could not load these times: {cantWork.error}
+              </p>
+            ) : cantWork.rows.length === 0 ? (
+              <p className="muted text-sm">The worker hasn&apos;t added any times they can&apos;t work.</p>
+            ) : (
+              <ul className="flex flex-col gap-1 text-sm">
+                {cantWork.rows.map((b) => (
+                  <li key={b.id}>
+                    {describeUnavailable(b)}
+                    {b.label ? <span className="muted"> · {b.label}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        {/* ---------- payout details: Local Admin only ---------------------------------- */}
+        {isLA && payMethods && (
+          <section className="card mb-3">
+            <div className="section-title">Payout details</div>
+            <div className="card-pad">
+              {payMethods.error ? (
+                <p role="alert" className="text-sm text-[var(--color-danger)]">
+                  Could not load payout details: {payMethods.error}
+                </p>
+              ) : payMethods.rows.length === 0 ? (
+                <p className="muted text-sm">The worker hasn&apos;t added a payout method yet.</p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {payMethods.rows.map((m) => (
+                    <li key={m.id} className="text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong>{PAY_KINDS.find((k) => k.kind === m.kind)?.label ?? m.kind}</strong>
+                        {m.is_preferred && (
+                          <span className="badge border-[var(--color-good)] text-[var(--color-good)]">Preferred</span>
+                        )}
+                      </div>
+                      <div>{maskedLine(m)}</div>
+                      {m.kind === "ach" && m.ach_holder && <div className="muted">Account holder: {m.ach_holder}</div>}
+                      {m.label && <div className="muted">{m.label}</div>}
+                      {m.kind === "ach" && <RevealBank methodId={m.id} />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* ---------- profile ------------------------------------------------ */}
         <section className="card mb-3">

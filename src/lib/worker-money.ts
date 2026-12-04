@@ -135,3 +135,33 @@ export async function getMyRemovedJobs(): Promise<{ rows: RemovedJob[]; error: s
   if (error) return { rows: [], error: error.message };
   return { rows: (data ?? []) as RemovedJob[], error: null };
 }
+
+// ---------- staff views of one worker (Roster) ------------------------------------
+
+/** The "can't work" blocks one worker set. Staff read them through RLS. */
+export async function getEntityUnavailable(
+  entityId: string,
+): Promise<{ rows: Unavailable[]; error: string | null }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("entity_unavailability")
+    .select("id, on_date, end_date, weekday, start_time, end_time, label")
+    .eq("entity_id", entityId)
+    .order("weekday", { nullsFirst: false })
+    .order("on_date", { nullsFirst: false });
+  return { rows: (data ?? []) as Unavailable[], error: error?.message ?? null };
+}
+
+/** One worker's payout methods, masked. Shown to the Local Admin on the Roster. */
+export async function getEntityPayMethods(
+  entityId: string,
+): Promise<{ rows: PayMethod[]; error: string | null }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("worker_payout_methods")
+    .select("id, kind, handle, label, is_preferred, ach_holder, ach_bank, ach_account_last4, ach_routing_last4")
+    .eq("entity_id", entityId)
+    .order("is_preferred", { ascending: false })
+    .order("created_at");
+  return { rows: (data ?? []) as PayMethod[], error: error?.message ?? null };
+}
