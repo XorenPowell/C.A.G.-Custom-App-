@@ -85,7 +85,10 @@ export default function CrewAssign({
   serviceCategoryId,
   zoneId,
   arrivalDates,
+  leadMin = 15,
 }: {
+  /** The be-online minimum the Local Admin set; a seat can be raised, never lowered. */
+  leadMin?: number;
   jobId: string;
   status: string;
   /** Every seat on the job, open ones included, in order. */
@@ -226,10 +229,10 @@ export default function CrewAssign({
                       <input
                         type="number"
                         inputMode="numeric"
-                        min={0}
+                        min={leadMin}
                         max={240}
                         className="input !w-16"
-                        placeholder="15"
+                        placeholder={String(leadMin)}
                         defaultValue={s.online_lead_minutes ?? ""}
                         disabled={pending}
                         aria-label="Minutes before arrival to be online"

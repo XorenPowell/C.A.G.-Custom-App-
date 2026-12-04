@@ -48,3 +48,14 @@ export async function saveBookCommission(bookId: string, percent: string): Promi
   revalidatePath("/admin/dispatch");
   return { error: null, message: `Saved. ${data ?? 0} open job${data === 1 ? "" : "s"} updated.` };
 }
+
+/** The be-online minimum (minutes before arrival). Seats start here; dispatchers may only raise it. */
+export async function saveOnlineLeadMin(minutes: number): Promise<DispatchResult> {
+  const denied = await localAdminOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_online_lead_min", { p_minutes: Math.round(minutes) });
+  if (error) return { error: error.message };
+  revalidatePath("/admin/dispatch");
+  return { error: null, message: "Saved." };
+}

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getMyProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
-import { BookCommissionRow, OfferTimingForm } from "./DispatchForms";
+import { BookCommissionRow, OfferTimingForm, OnlineLeadForm } from "./DispatchForms";
 
 // Dispatch settings the Local Admin owns: how long offers wait (and how much
 // time a worker may ask for), and each dispatcher's commission %.
@@ -14,7 +14,7 @@ export default async function DispatchSettingsPage() {
   const [settingsRes, booksRes] = await Promise.all([
     supabase
       .from("settings")
-      .select("offer_open_seconds, offer_accept_seconds, need_time_default_minutes, need_time_max_minutes, default_commission_percent")
+      .select("offer_open_seconds, offer_accept_seconds, need_time_default_minutes, need_time_max_minutes, default_commission_percent, online_lead_minutes_default")
       .eq("id", true)
       .maybeSingle(),
     supabase.from("dispatch_books").select("id, name, owner_id, commission_percent").order("name"),
@@ -51,6 +51,12 @@ export default async function DispatchSettingsPage() {
               holdDefault={s.need_time_default_minutes}
               holdMax={s.need_time_max_minutes}
             />
+          </div>
+        </div>
+        <div className="card">
+          <div className="section-title">Be online by</div>
+          <div className="card-pad">
+            <OnlineLeadForm minutes={s.online_lead_minutes_default ?? 15} />
           </div>
         </div>
         <div className="card">

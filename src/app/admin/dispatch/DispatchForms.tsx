@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveBookCommission, saveOfferTiming } from "./actions";
+import { saveBookCommission, saveOfferTiming, saveOnlineLeadMin } from "./actions";
 
 function Feedback({ error, message }: { error: string | null; message: string | null }) {
   if (error)
@@ -125,5 +125,56 @@ export function BookCommissionRow({
       </div>
       <Feedback error={error} message={message} />
     </li>
+  );
+}
+
+/** Be online by: the minimum minutes before arrival. Dispatchers can raise a seat, never lower it. */
+export function OnlineLeadForm({ minutes }: { minutes: number }) {
+  const router = useRouter();
+  const [value, setValue] = useState(minutes);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <div className="space-y-3">
+      <div className="field">
+        <label className="label" htmlFor="online-lead-min">
+          Minutes before arrival (minimum)
+        </label>
+        <input
+          id="online-lead-min"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={240}
+          className="input"
+          value={value}
+          onChange={(e) => setValue(Number(e.target.value))}
+        />
+        <p className="muted mt-1 text-xs">
+          Every seat starts here. A dispatcher can give a seat more time, never less.
+        </p>
+      </div>
+      <button
+        type="button"
+        className="btn btn-primary btn-sm"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            setError(null);
+            setMessage(null);
+            const res = await saveOnlineLeadMin(value);
+            if (res.error) setError(res.error);
+            else {
+              setMessage(res.message ?? "Saved.");
+              router.refresh();
+            }
+          })
+        }
+      >
+        {pending ? "Saving…" : "Save"}
+      </button>
+      <Feedback error={error} message={message} />
+    </div>
   );
 }

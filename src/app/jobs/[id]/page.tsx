@@ -283,6 +283,7 @@ export default async function JobDetailPage({
                   serviceCategoryId={job.service_category_id}
                   zoneId={job.zone_id}
                   arrivalDates={arrivalDates}
+                  leadMin={(settings as { online_lead_minutes_default?: number }).online_lead_minutes_default ?? 15}
                 />
               )}
             </Section>

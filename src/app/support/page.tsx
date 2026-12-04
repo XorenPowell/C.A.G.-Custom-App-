@@ -27,7 +27,7 @@ export default async function SupportPage() {
           Report a problem
         </Link>
       </div>
-      <p className="muted text-sm">Or email support@callaguychicago.com.</p>
+      <p className="muted text-sm">Or email contact@callaguychicago.com.</p>
       {error ? (
         <ErrorCard what="your messages" message={error.message} />
       ) : rows.length === 0 ? (
