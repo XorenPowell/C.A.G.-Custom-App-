@@ -428,7 +428,8 @@ export default async function CustomerJobPage({
       </Card>
 
       <div className="flex flex-col gap-2">
-        <ReportDamage jobId={id} />
+        {/* Damage can only happen once the crew has started. */}
+        {["On the way", "Working", "Pending balance", "Completed"].includes(j.status) && <ReportDamage jobId={id} />}
         <Link href={`/support/new?job=${encodeURIComponent(id)}`} className="btn ui-btn-md w-full">
           Contact support
         </Link>
