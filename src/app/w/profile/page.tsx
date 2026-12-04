@@ -30,6 +30,19 @@ export default async function WorkerProfilePage() {
     .maybeSingle();
   const isCrew = entity ? isCrewEntity(entity) : false;
 
+  // Photo and home address live on the profile (082); the account pages edit them.
+  const { data: prof } = await supabase
+    .from("profiles")
+    .select("photo_path, home_line1, home_city")
+    .eq("id", me.id)
+    .maybeSingle();
+  let photoUrl: string | null = null;
+  if (prof?.photo_path) {
+    const res = await supabase.storage.from("profile-photos").createSignedUrl(prof.photo_path, 600);
+    photoUrl = res.data?.signedUrl ?? null;
+  }
+  const address = [prof?.home_line1, prof?.home_city].filter(Boolean).join(", ");
+
   const rows: { href: string; label: string }[] = [
     { href: "/w/profile/paperwork", label: "Paperwork" },
     { href: "/w/profile/tasks", label: "Tasks" },
@@ -44,22 +57,30 @@ export default async function WorkerProfilePage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-1 pt-2 text-center">
-        <div
-          aria-hidden
-          className="font-heading flex size-28 items-center justify-center rounded-full bg-[var(--c-accent-soft)] text-[36px] font-extrabold text-[var(--c-accent)]"
-        >
-          {initialsOf(me.full_name)}
-        </div>
+        {photoUrl ? (
+          // A signed, short-lived URL from private storage.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photoUrl} alt="Your profile photo" className="size-28 rounded-full object-cover" />
+        ) : (
+          <div
+            aria-hidden
+            className="font-heading flex size-28 items-center justify-center rounded-full bg-[var(--c-accent-soft)] text-[36px] font-extrabold text-[var(--c-accent)]"
+          >
+            {initialsOf(me.full_name)}
+          </div>
+        )}
         <h1 className="font-heading pt-2 text-[26px] font-extrabold leading-tight text-[var(--c-text)]">
           {me.full_name || "No name yet"}
         </h1>
-        <p className="muted text-sm">Photo upload coming soon</p>
+        <a href="/account/profile" className="text-sm font-semibold text-[var(--c-accent)] underline">
+          {photoUrl ? "Change photo" : "Add a photo"}
+        </a>
       </div>
 
       <Card className="px-4">
-        <ListRow last>
+        <ListRow last href="/account/address">
           <span className="text-[16px] font-semibold">Home address</span>
-          <span className="muted ml-auto text-sm">Coming soon</span>
+          <span className="muted ml-auto min-w-0 truncate pl-3 text-sm">{address || "Add"}</span>
         </ListRow>
       </Card>
 
@@ -74,7 +95,7 @@ export default async function WorkerProfilePage() {
       </Card>
 
       {/* Account basics: details, address, password, notifications, agreements, support, legal, delete. */}
-      <AccountMenu />
+      <AccountMenu exclude={["/account/address"]} />
 
       <form action={signOut}>
         <button type="submit" className="btn ui-btn-md w-full">

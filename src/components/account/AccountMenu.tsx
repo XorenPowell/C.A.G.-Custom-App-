@@ -16,8 +16,10 @@ const BASE_ROWS = [
 ];
 
 /** The account menu rows. Every role shows the same list; each row opens its own page. */
-export default function AccountMenu({ only }: { only?: string[] }) {
-  const rows = only ? BASE_ROWS.filter((r) => only.includes(r.href)) : BASE_ROWS;
+export default function AccountMenu({ only, exclude }: { only?: string[]; exclude?: string[] }) {
+  const rows = (only ? BASE_ROWS.filter((r) => only.includes(r.href)) : BASE_ROWS).filter(
+    (r) => !exclude?.includes(r.href),
+  );
   return (
     <Card className="px-4">
       <ul>

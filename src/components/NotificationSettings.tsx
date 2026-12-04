@@ -39,6 +39,13 @@ export default function NotificationSettings({ settings }: { settings: Notificat
 
   return (
     <div className="flex flex-col gap-3">
+      <p className="muted text-sm">
+        Texts only go out once you turn on{" "}
+        <a href="/account/sms" className="font-semibold text-[var(--c-text)] underline">
+          Text messages
+        </a>{" "}
+        in your account.
+      </p>
       {error && (
         <p role="alert" className="font-semibold text-[var(--color-danger)]">
           {error}

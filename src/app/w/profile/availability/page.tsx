@@ -20,7 +20,7 @@ export default async function WorkerAvailabilityPage() {
   return (
     <div className="flex flex-col gap-4">
       <SubBar title="Times I can't work" back="/w/profile" backLabel="Back to profile" />
-      <p className="muted text-sm">Anything you don't block out counts as open. Dispatch sees these when they pick a crew.</p>
+      <p className="muted text-sm">Anything you don't block out counts as open. Your dispatcher sees these on your profile.</p>
       <Card className="p-4">
         <AvailabilityForm blocks={blocks} />
       </Card>
