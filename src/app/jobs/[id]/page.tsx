@@ -30,6 +30,7 @@ import { getPartnerships } from "@/lib/partnerships";
 import { getLists, getSettings, getTemplates, lookup, nameMap, partnershipReferralId } from "@/lib/data";
 import { effectiveWorkerPay, netWorkerPay } from "@/lib/calc";
 import { instantDisplay } from "@/lib/format";
+import NowDetails from "@/components/NowDetails";
 import JobStatusActions from "@/components/JobStatusActions";
 import JobPhotoUpload from "@/components/JobPhotoUpload";
 import StartReview from "@/components/StartReview";
@@ -64,7 +65,7 @@ export default async function JobDetailPage({
   // The customer payment link, due date and receipt (customer_payments, newest row).
   const { data: payment } = await (await createClient())
     .from("customer_payments")
-    .select("square_link, due_on, receipt_url")
+    .select("square_link, due_on, receipt_url, status, amount_invoiced, amount_paid")
     .eq("job_id", id)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -153,6 +154,17 @@ export default async function JobDetailPage({
       available_from: w.available_from,
       available_to: w.available_to,
     }));
+  const nowSeats = seats
+    .filter((s) => s.entity_id)
+    .map((s) => {
+      const w = job.job_workers.find((x) => x.id === s.id);
+      const full = s.member_name ?? entities.find((e) => e.id === s.entity_id)?.entity_name ?? "Worker";
+      return {
+        id: s.id,
+        first_name: full.split(" ")[0],
+        hours: !w || w.pay_type === "flat" ? null : Number(w.regular_hours) + Number(w.travel_hours) + Number(w.other_hours),
+      };
+    });
   const namesRecord = Object.fromEntries(names);
   // Who has answered a new time (migration 084).
   let timeAnswers: TimeAnswer[] = [];
@@ -253,6 +265,16 @@ export default async function JobDetailPage({
                 moves={statusMoves}
                 labelFor={labelFor}
                 endingStatuses={endingStatuses}
+              />
+              <NowDetails
+                jobId={job.id}
+                status={job.status}
+                quoteType={job.quote_type}
+                financials={financials}
+                payment={payment}
+                seats={nowSeats}
+                totalInvoicePaid={Number(job.total_invoice_paid) || 0}
+                completedAt={job.completed_at}
               />
             </Card>
 

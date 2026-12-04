@@ -104,6 +104,19 @@ function Section(props: Omit<React.ComponentProps<typeof FormSection>, "collapsi
   return <FormSection collapsible {...props} />;
 }
 
+/**
+ * A section body that is read-only until the dispatcher taps Edit details.
+ * The form saves from state (saveJob(payload)), not from a posted <form>, so
+ * disabled fields are never dropped or blanked on save.
+ */
+function Lockable({ locked, children }: { locked: boolean; children: React.ReactNode }) {
+  return (
+    <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0 disabled:opacity-70">
+      {children}
+    </fieldset>
+  );
+}
+
 type SectionKey = "customer" | "details" | "classification" | "scheduling" | "pay" | "costs" | "money" | "summary";
 
 /**
@@ -417,11 +430,28 @@ export default function JobForm({
   const isDone = ["Pending balance", "Completed"].includes(job?.status ?? "");
   const openNow = OPEN_FOR[job?.status ?? "Pending review"] ?? [];
   const open = (k: SectionKey) => openNow.includes(k);
+  // Sections this step doesn't need are read-only until Edit details is tapped.
+  // A new job has nothing to protect, so it is never locked.
+  const [editAll, setEditAll] = useState(false);
+  const lockedFor = (k: SectionKey) => !!job && !editAll && !open(k);
+  const anyLocked = !!job && (["customer", "details", "classification", "scheduling", "pay", "costs", "money", "summary"] as SectionKey[]).some((k) => !open(k));
 
   return (
     <>
+      {anyLocked && (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="min-w-0 text-[13px] text-[var(--c-muted)]">
+            {editAll ? "Every section is open to edit." : "Sections this step doesn't need are read-only."}
+          </p>
+          <button type="button" className="btn btn-sm shrink-0" onClick={() => setEditAll((v) => !v)}>
+            {editAll ? "Lock details" : "Edit details"}
+          </button>
+        </div>
+      )}
+
       {/* ---------- customer ---------- */}
       <Section title="Customer" defaultOpen={open("customer")}>
+<Lockable locked={lockedFor("customer")}>
         <div className="grid-form">
           <TextInput
             label="Name"
@@ -448,19 +478,23 @@ export default function JobForm({
             ))}
           </Select>
         </div>
+      </Lockable>
       </Section>
 
       {/* ---------- details ---------- */}
       <Section title="Details" defaultOpen={open("details")}>
+<Lockable locked={lockedFor("details")}>
         <TextArea
           value={form.details}
           onChange={(e) => patch({ details: e.target.value })}
           placeholder="Parking, gate codes, access instructions — anything worth texting to the customer or worker."
         />
+      </Lockable>
       </Section>
 
       {/* ---------- classification ---------- */}
       <Section title="Classification" defaultOpen={open("classification")}>
+<Lockable locked={lockedFor("classification")}>
         <div className="grid-form">
           <Select
             label="Service category"
@@ -536,10 +570,12 @@ export default function JobForm({
             </span>
           </span>
         </label>
+      </Lockable>
       </Section>
 
       {/* ---------- scheduling ---------- */}
       <Section title="Scheduling" defaultOpen={open("scheduling")}>
+<Lockable locked={lockedFor("scheduling")}>
         <div className="grid-form">
           <NumberInput
             label="Estimated duration (minutes)"
@@ -657,6 +693,7 @@ export default function JobForm({
           </div>
         ))}
         <AddButton onClick={() => setAddresses((p) => [...p, ""])}>Add stop</AddButton>
+      </Lockable>
       </Section>
 
       {/* ---------- workers ---------- */}
@@ -671,6 +708,7 @@ export default function JobForm({
           ) : undefined
         }
       >
+<Lockable locked={lockedFor("pay")}>
         <p className="muted mb-2 text-xs">
           Each seat has its own role and pay; the quote is the sum of the seats. Until the job
           is done these figures are the estimate. At Pending balance they are corrected to what
@@ -878,10 +916,12 @@ export default function JobForm({
             </div>
           );
         })}
+      </Lockable>
       </Section>
 
       {/* ---------- other job costs ---------- */}
       <Section title="Other job costs" defaultOpen={open("costs")}>
+<Lockable locked={lockedFor("costs")}>
         <p className="muted mb-2 text-xs">
           Ad-hoc costs (parking, supplies, etc.) — added to worker pay and CAG before
           commission % and POS fee % are calculated.
@@ -917,10 +957,12 @@ export default function JobForm({
         >
           Add cost
         </AddButton>
+      </Lockable>
       </Section>
 
       {/* ---------- money ---------- */}
       <Section title="Money" defaultOpen={open("money")}>
+<Lockable locked={lockedFor("money")}>
         <div className="grid-form">
           <div className="field">
             <span className="label">Invoice date</span>
@@ -985,10 +1027,12 @@ export default function JobForm({
             Reset to calculated
           </button>
         </div>
+      </Lockable>
       </Section>
 
       {/* ---------- financial summary ---------- */}
       <Section title="Financial summary" defaultOpen={open("summary")}>
+<Lockable locked={lockedFor("summary")}>
         <dl className="text-sm">
           <SummaryRow
             label="Worker pay (billed)"
@@ -1049,6 +1093,7 @@ export default function JobForm({
             Reset to auto
           </button>
         </div>
+      </Lockable>
       </Section>
 
       {/* ---------- notes ---------- */}
