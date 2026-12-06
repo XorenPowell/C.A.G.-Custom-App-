@@ -79,13 +79,15 @@ export default async function EntityDetailPage({
               {entity.profile_id ? (
                 <p className="text-sm">
                   Has a login. The worker signs in with the POC phone
-                  {entity.poc_phone ? ` (${phoneDisplay(entity.poc_phone)})` : ""} and sees this
+                  {entity.poc_phone ? ` (${phoneDisplay(entity.poc_phone)})` : ""}
+                  {entity.poc_email ? ` or email (${entity.poc_email})` : ""} and sees this
                   roster entry&apos;s jobs.
                 </p>
               ) : (
                 <WorkerAccount
                   entityId={entity.id}
                   pocPhone={entity.poc_phone ? phoneDisplay(entity.poc_phone) : null}
+                  pocEmail={entity.poc_email}
                 />
               )}
             </div>
@@ -188,6 +190,14 @@ export default async function EntityDetailPage({
                   {" · "}
                   <a className="link" href={`tel:${phoneLinkTarget(entity.poc_phone)}`}>
                     {phoneDisplay(entity.poc_phone)}
+                  </a>
+                </>
+              )}
+              {entity.poc_email && (
+                <>
+                  {" · "}
+                  <a className="link" href={`mailto:${entity.poc_email}`}>
+                    {entity.poc_email}
                   </a>
                 </>
               )}

@@ -5,7 +5,15 @@ import { useState, useTransition } from "react";
 import { createWorkerAccount } from "./actions";
 
 /** Local Admin: create the login for this roster entry, by its POC phone. */
-export default function WorkerAccount({ entityId, pocPhone }: { entityId: string; pocPhone: string | null }) {
+export default function WorkerAccount({
+  entityId,
+  pocPhone,
+  pocEmail,
+}: {
+  entityId: string;
+  pocPhone: string | null;
+  pocEmail: string | null;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -14,7 +22,8 @@ export default function WorkerAccount({ entityId, pocPhone }: { entityId: string
   return (
     <div className="text-sm">
       <p className="mb-2">
-        No login yet. The login uses the POC phone{pocPhone ? ` (${pocPhone})` : ""}.
+        No login yet. The login uses the POC phone{pocPhone ? ` (${pocPhone})` : " (none yet)"} and POC
+        email{pocEmail ? ` (${pocEmail})` : " (none yet)"}. Either one works to sign in; add one in Edit if both are empty.
       </p>
       <button
         type="button"

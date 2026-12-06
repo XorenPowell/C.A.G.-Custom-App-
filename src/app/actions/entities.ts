@@ -20,6 +20,7 @@ export type EntityPayload = {
   worker_names: string[];
   poc_name: string | null;
   poc_phone: string | null;
+  poc_email: string | null;
   status: EntityStatus;
   zone_id: string | null;
   vehicle_type_ids: string[];
@@ -65,6 +66,7 @@ export async function saveEntity(payload: EntityPayload): Promise<ActionResult> 
     worker_names: payload.worker_names.map((w) => w.trim()).filter(Boolean),
     poc_name: orNull(payload.poc_name),
     poc_phone: orNull(payload.poc_phone),
+    poc_email: orNull(payload.poc_email)?.toLowerCase() ?? null,
     status: payload.status,
     zone_id: payload.zone_id || null,
     vehicle_type_ids: payload.vehicle_type_ids,

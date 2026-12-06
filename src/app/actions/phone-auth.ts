@@ -7,30 +7,44 @@ import { createClient } from "@/lib/supabase/server";
 import { getMyProfile } from "@/lib/profile";
 import { homeFor } from "@/lib/roles";
 import { DEVICE_COOKIE, FLASH_COOKIE } from "@/lib/device";
+import { toE164 } from "@/lib/contact";
 
 // Phone-first sign-in for customers. The screen asks for a phone number, then
 // either a password (existing account) or a new password and a code texted to
 // the phone (new account). Verifying the phone links the customer's jobs.
 
-export type PhoneStep = { error: string | null; phone?: string; exists?: boolean; sent?: boolean };
+export type PhoneStep = {
+  error: string | null;
+  phone?: string;
+  exists?: boolean;
+  sent?: boolean;
+  /** A login a Local Admin made: no password yet. A code was texted; they set one with it. */
+  setup?: boolean;
+};
 
-/** US numbers only for now: 10 digits, or 1 followed by 10 digits. Returns E.164 or null. */
-function normalizePhone(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length === 10) return `+1${digits}`;
-  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
-  return null;
-}
+const normalizePhone = toE164;
 
-/** Step 1: is this phone already an account? */
+/**
+ * Step 1: what does this phone need? A new number creates an account, a normal
+ * account asks for its password, and a number a Local Admin set up (no password
+ * yet) is texted a code so the person can verify it and choose a password.
+ */
 export async function checkPhone(_prev: PhoneStep, formData: FormData): Promise<PhoneStep> {
   const phone = normalizePhone(String(formData.get("phone") ?? ""));
   if (!phone) return { error: "Enter a 10-digit phone number." };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("phone_has_account", { p_phone: phone });
+  const { data, error } = await supabase.rpc("login_state", { p_phone: phone, p_email: null });
   if (error) return { error: error.message };
-  return { error: null, phone, exists: data === true };
+  if (data === "setup") {
+    const { error: sendError } = await supabase.auth.signInWithOtp({
+      phone,
+      options: { shouldCreateUser: false },
+    });
+    if (sendError) return { error: sendError.message, phone };
+    return { error: null, phone, exists: true, setup: true, sent: true };
+  }
+  return { error: null, phone, exists: data === "password" };
 }
 
 /** Existing account: sign in with the password. */
@@ -116,6 +130,12 @@ export async function confirmPhoneReset(_prev: PhoneStep, formData: FormData): P
 
   const { error: updateError } = await supabase.auth.updateUser({ password });
   if (updateError) return { error: updateError.message, phone, sent: true };
+
+  // A login a Local Admin created is now set up (no-op for everyone else).
+  const { error: setupError } = await supabase.rpc("finish_account_setup");
+  if (setupError) console.error("finish_account_setup failed:", setupError.message);
+  const { error: linkError } = await supabase.rpc("link_my_jobs");
+  if (linkError) console.error("link_my_jobs failed:", linkError.message);
 
   await afterSignIn();
   await routeAfterSignIn();

@@ -45,7 +45,7 @@ export default async function RosterPage({
             name="q"
             label="Search"
             value={filters.q}
-            placeholder="Name, worker, equipment…"
+            placeholder="Name, worker, email, equipment…"
           />
           <FilterSelect
             name="status"
@@ -95,6 +95,7 @@ export default async function RosterPage({
               {e.poc_phone && (
                 <div className="mt-0.5 text-sm">{phoneDisplay(e.poc_phone)}</div>
               )}
+              {e.poc_email && <div className="mt-0.5 truncate text-sm">{e.poc_email}</div>}
               <div className="mt-1 flex flex-wrap gap-1">
                 {e.entity_rates.map((r) => (
                   <span key={r.id} className="badge border-[var(--color-line)]">
@@ -160,6 +161,7 @@ export default async function RosterPage({
                           </a>
                         </div>
                       )}
+                      {e.poc_email && <div className="muted text-xs">{e.poc_email}</div>}
                     </td>
                     <td>
                       <span

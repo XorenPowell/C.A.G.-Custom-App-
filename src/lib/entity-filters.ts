@@ -44,6 +44,7 @@ export function matchesText(entity: EntityFull, q: string): boolean {
   if (entity.entity_name?.toLowerCase().includes(needle)) return true;
   if ((entity.worker_names ?? []).some((w) => w.toLowerCase().includes(needle))) return true;
   if ((entity.poc_name ?? "").toLowerCase().includes(needle)) return true;
+  if ((entity.poc_email ?? "").toLowerCase().includes(needle)) return true;
 
   if (
     (entity.entity_equipment ?? []).some(

@@ -31,7 +31,7 @@ export default function PhoneSignIn() {
   const phone = phoneState.phone ?? "";
   let step: "phone" | "password" | "create" | "code" | "reset" = "phone";
   if (createState.sent || codeState.phone) step = "code";
-  else if (resetState.sent || resetConfirmState.phone) step = "reset";
+  else if (resetState.sent || resetConfirmState.phone || phoneState.setup) step = "reset";
   else if (phoneState.exists === true) step = "password";
   else if (phoneState.exists === false) step = "create";
 
@@ -59,7 +59,9 @@ export default function PhoneSignIn() {
         )}
         {step === "reset" && (
           <p className="text-[15px] leading-snug text-[var(--c-muted)]">
-            Enter the code we texted to your phone, then a new password.
+            {phoneState.setup && !resetState.sent
+              ? "Your account was set up for you. Enter the code we texted to your phone, then choose a password."
+              : "Enter the code we texted to your phone, then a new password."}
           </p>
         )}
         {step === "code" && (
@@ -120,7 +122,7 @@ export default function PhoneSignIn() {
 
       {step === "reset" && (
         <form action={resetConfirmAction} className="flex flex-col gap-3">
-          <input type="hidden" name="phone" value={resetState.phone ?? resetConfirmState.phone ?? ""} />
+          <input type="hidden" name="phone" value={resetState.phone ?? resetConfirmState.phone ?? phoneState.phone ?? ""} />
           <div className="field !mb-0">
             <label className="label" htmlFor="reset-code">
               Code
@@ -137,7 +139,7 @@ export default function PhoneSignIn() {
           </div>
           <div className="field !mb-0">
             <label className="label" htmlFor="reset-password">
-              New password
+              {phoneState.setup && !resetState.sent ? "Choose a password" : "New password"}
             </label>
             <input
               id="reset-password"

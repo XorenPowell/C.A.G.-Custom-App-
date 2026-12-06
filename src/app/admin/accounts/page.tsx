@@ -12,7 +12,7 @@ export default async function AccountsPage() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, role, status, full_name, email, created_at")
+    .select("id, role, status, full_name, email, phone, created_at")
     .order("full_name");
 
   return (

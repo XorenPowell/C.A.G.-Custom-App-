@@ -150,7 +150,7 @@ export async function getJobList(f: JobFilters): Promise<JobListResult> {
   if (f.q?.trim()) {
     const needle = f.q.trim().replace(/[%,()]/g, "");
     query = query.or(
-      `customer_name.ilike.%${needle}%,customer_phone.ilike.%${needle}%,job_id.ilike.%${needle}%`,
+      `customer_name.ilike.%${needle}%,customer_phone.ilike.%${needle}%,customer_email.ilike.%${needle}%,job_id.ilike.%${needle}%`,
     );
   }
 

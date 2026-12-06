@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { createAccount, deleteAccount, setRole, setStatus, type ActionResult } from "./actions";
+import { createAccount, deleteAccount, linkAccountData, setRole, setStatus, type ActionResult } from "./actions";
 
 type Profile = {
   id: string;
@@ -9,6 +9,7 @@ type Profile = {
   status: string;
   full_name: string;
   email: string | null;
+  phone?: string | null;
   created_at: string;
 };
 
@@ -37,7 +38,11 @@ export default function AccountsBrowser({
   const visible = profiles.filter((p) => {
     if (roleFilter !== "all" && p.role !== roleFilter) return false;
     if (!q) return true;
-    return p.full_name.toLowerCase().includes(q) || (p.email ?? "").toLowerCase().includes(q);
+    return (
+      p.full_name.toLowerCase().includes(q) ||
+      (p.email ?? "").toLowerCase().includes(q) ||
+      (p.phone ?? "").replace(/\D/g, "").includes(q.replace(/\D/g, "") || "\u0000")
+    );
   });
 
   return (
@@ -138,7 +143,15 @@ function NewAccountCard() {
           <label className="label" htmlFor="acc-email">
             Email
           </label>
-          <input id="acc-email" name="email" type="email" required className="input" />
+          <input id="acc-email" name="email" type="email" className="input" />
+        </div>
+
+        <div className="field mt-2">
+          <label className="label" htmlFor="acc-phone">
+            Phone
+          </label>
+          <input id="acc-phone" name="phone" type="tel" inputMode="tel" className="input" />
+          <p className="muted mt-1 text-xs">Email, phone, or both. They sign in with either.</p>
         </div>
 
         <div className="field mt-2">
@@ -163,18 +176,19 @@ function NewAccountCard() {
 
         <div className="field mt-2">
           <label className="label" htmlFor="acc-password">
-            Temporary password
+            Temporary password (optional)
           </label>
           <input
             id="acc-password"
             name="password"
             type="password"
-            required
             minLength={8}
             autoComplete="new-password"
             className="input"
           />
-          <p className="muted mt-1 text-xs">They will be asked to change it.</p>
+          <p className="muted mt-1 text-xs">
+            Leave blank and they verify their email or phone by code and choose their own password.
+          </p>
         </div>
 
         {state.error && (
@@ -276,6 +290,19 @@ function AccountEntry({
     </button>
   );
 
+  function linkData() {
+    setMessage(null);
+    startTransition(async () => {
+      setMessage(await linkAccountData(profile.id));
+    });
+  }
+
+  const linkButton = (
+    <button type="button" onClick={linkData} disabled={pending} className="btn btn-sm">
+      Link data
+    </button>
+  );
+
   const messageLine = message && (
     <p
       role={message.error ? "alert" : undefined}
@@ -285,7 +312,7 @@ function AccountEntry({
     </p>
   );
 
-  const email = profile.email ?? "";
+  const email = profile.email ?? profile.phone ?? "";
   const confirming = openDeleteId === profile.id;
   const typedMatches = email !== "" && typed.trim().toLowerCase() === email.trim().toLowerCase();
   const confirmInputId = `delete-confirm-${profile.id}`;
@@ -368,8 +395,8 @@ function AccountEntry({
         <tr>
           <td>{profile.full_name}</td>
           <td className="max-w-[24rem]">
-            <div className="truncate whitespace-nowrap" title={profile.email ?? undefined}>
-              {profile.email ?? "-"}
+            <div className="truncate whitespace-nowrap" title={profile.email ?? profile.phone ?? undefined}>
+              {profile.email ?? profile.phone ?? "-"}
             </div>
           </td>
           <td>{roleSelect}</td>
@@ -377,6 +404,7 @@ function AccountEntry({
           <td>
             <div className="flex flex-col items-start gap-1">
               <div className="flex flex-wrap gap-1">
+                {linkButton}
                 {statusButton}
                 {deleteButton}
               </div>
@@ -396,8 +424,8 @@ function AccountEntry({
   return (
     <div className="row-repeat">
       <div className="font-bold">{profile.full_name}</div>
-      <div className="muted truncate text-xs" title={profile.email ?? undefined}>
-        {profile.email ?? "-"}
+      <div className="muted truncate text-xs" title={profile.email ?? profile.phone ?? undefined}>
+        {profile.email ?? profile.phone ?? "-"}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {roleSelect}
@@ -405,6 +433,7 @@ function AccountEntry({
       </div>
       <div className="mt-2 flex flex-col items-start gap-1">
         <div className="flex flex-wrap gap-1">
+          {linkButton}
           {statusButton}
           {deleteButton}
         </div>

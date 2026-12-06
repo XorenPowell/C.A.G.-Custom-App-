@@ -52,6 +52,7 @@ export default function EntityForm({
     status: (entity?.status ?? "Active") as EntityStatus,
     poc_name: entity?.poc_name ?? "",
     poc_phone: entity?.poc_phone ?? "",
+    poc_email: entity?.poc_email ?? "",
     zone_id: entity?.zone_id ?? "",
     ic_agreement_link: entity?.ic_agreement_link ?? "",
     photo_id_link: entity?.photo_id_link ?? "",
@@ -141,6 +142,7 @@ export default function EntityForm({
         worker_names: workerNames,
         poc_name: form.poc_name,
         poc_phone: form.poc_phone,
+        poc_email: form.poc_email,
         status: form.status,
         zone_id: form.zone_id || null,
         vehicle_type_ids: vehicleIds,
@@ -194,6 +196,13 @@ export default function EntityForm({
             inputMode="tel"
             value={form.poc_phone}
             onChange={(e) => patch({ poc_phone: e.target.value })}
+          />
+          <TextInput
+            label="POC email"
+            type="email"
+            inputMode="email"
+            value={form.poc_email}
+            onChange={(e) => patch({ poc_email: e.target.value })}
           />
           <Select
             label="Status"

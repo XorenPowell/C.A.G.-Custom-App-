@@ -85,6 +85,7 @@ export type Entity = {
   worker_names: string[];
   poc_name: string | null;
   poc_phone: string | null;
+  poc_email: string | null;
   status: EntityStatus;
   zone_id: string | null;
   vehicle_type_ids: string[];
