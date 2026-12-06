@@ -111,6 +111,7 @@ export default function PhoneSignIn() {
           <Submit pending={passwordPending} label="Sign in" />
           <button
             type="submit"
+            formNoValidate
             formAction={resetAction}
             className="link text-center text-[15px] font-semibold"
             disabled={resetPending}
