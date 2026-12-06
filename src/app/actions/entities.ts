@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getMyProfile } from "@/lib/profile";
+import { cleanEmail, toE164 } from "@/lib/contact";
+import { mirrorLoginContacts } from "@/lib/create-login";
 import {
   fail,
   ok,
@@ -47,8 +50,6 @@ export type EntityPayload = {
 
 /**
  * Creates or updates an entity and its repeating rows.
- * Deliberately does not touch `entity_availability` — that has its own action,
- * so saving a profile never resets the staleness clock.
  */
 export async function saveEntity(payload: EntityPayload): Promise<ActionResult> {
   const supabase = await createClient();
@@ -79,9 +80,35 @@ export async function saveEntity(payload: EntityPayload): Promise<ActionResult> 
 
   let entityId = payload.id;
 
+  // Once an entry has a login, its POC email and phone are that login's sign-ins.
+  // Only a Local Admin may change them; anyone else's edit leaves them as they were.
+  let loginId: string | null = null;
+  if (entityId) {
+    const me = await getMyProfile();
+    const isLA = me?.role === "local_admin" && me.status === "active";
+    const { data: existing } = await supabase
+      .from("entities")
+      .select("profile_id, poc_email, poc_phone")
+      .eq("id", entityId)
+      .maybeSingle();
+    loginId = (existing?.profile_id as string | null) ?? null;
+    if (loginId && !isLA) {
+      row.poc_email = (existing?.poc_email as string | null) ?? null;
+      row.poc_phone = (existing?.poc_phone as string | null) ?? null;
+      loginId = null;
+    }
+  }
+
   if (entityId) {
     const { error } = await supabase.from("entities").update(row).eq("id", entityId);
     if (error) return fail(error.message);
+    if (loginId) {
+      const mirrored = await mirrorLoginContacts(loginId, {
+        email: cleanEmail(payload.poc_email),
+        phone: toE164(payload.poc_phone),
+      });
+      if (mirrored.error) return fail(`Saved, but the login was not updated: ${mirrored.error}`);
+    }
   } else {
     const { data, error } = await supabase
       .from("entities")
@@ -171,50 +198,4 @@ export async function deleteEntity(id: string): Promise<ActionResult> {
 
   revalidatePath("/roster", "layout");
   return ok();
-}
-
-export type AvailabilityBlock = {
-  date: string;
-  start_time: string | null;
-  end_time: string | null;
-};
-
-/**
- * Availability has its own save path so the >6-day staleness flag means what it
- * says: the timestamp moves only when availability itself is touched.
- */
-export async function saveAvailability(
-  entityId: string,
-  blocks: AvailabilityBlock[],
-  note: string | null,
-): Promise<ActionResult> {
-  const supabase = await createClient();
-
-  const clean = blocks.filter((b) => b.date);
-
-  const del = await supabase.from("entity_availability").delete().eq("entity_id", entityId);
-  if (del.error) return fail(del.error.message);
-
-  if (clean.length) {
-    const { error } = await supabase.from("entity_availability").insert(
-      clean.map((b) => ({
-        entity_id: entityId,
-        date: b.date,
-        start_time: b.start_time || null,
-        end_time: b.end_time || null,
-      })),
-    );
-    if (error) return fail(error.message);
-  }
-
-  // The trigger only fires on child rows, so clearing every block still needs
-  // the parent stamped — and the note lives on the parent regardless.
-  const { error } = await supabase
-    .from("entities")
-    .update({ availability_note: orNull(note), availability_updated_at: new Date().toISOString() })
-    .eq("id", entityId);
-  if (error) return fail(error.message);
-
-  revalidatePath("/roster", "layout");
-  return ok(entityId);
 }

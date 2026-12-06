@@ -84,7 +84,6 @@ export default function CrewAssign({
   names,
   serviceCategoryId,
   zoneId,
-  arrivalDates,
   leadMin = 15,
 }: {
   /** The be-online minimum the Local Admin set; a seat can be raised, never lowered. */
@@ -102,7 +101,6 @@ export default function CrewAssign({
   names: Record<string, string>;
   serviceCategoryId: string | null;
   zoneId: string | null;
-  arrivalDates: string[];
 }) {
   const router = useRouter();
   const [pending, start] = useGlobalTransition();
@@ -392,7 +390,6 @@ export default function CrewAssign({
           entities={entities}
           serviceCategoryId={serviceCategoryId}
           zoneId={zoneId}
-          arrivalDates={arrivalDates}
           alreadyPicked={picker === "offer" ? [...onCrew, ...list] : onCrew}
           names={names}
           onPick={pick}

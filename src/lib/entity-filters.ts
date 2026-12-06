@@ -11,13 +11,7 @@ export type EntityFilters = {
   zone?: string;
   category?: string;
   vehicle?: string;
-  avail?: string; // YYYY-MM-DD
 };
-
-/** True when the entity has an availability block covering the given date. */
-export function coversDate(entity: EntityFull, date: string): boolean {
-  return (entity.entity_availability ?? []).some((b) => b.date?.slice(0, 10) === date);
-}
 
 /** True when the entity has a rate row for the category, i.e. can do the work. */
 export function canPerform(entity: EntityFull, categoryId: string): boolean {
@@ -64,7 +58,6 @@ export function filterEntities(rows: EntityFull[], f: EntityFilters): EntityFull
     if (f.zone && e.zone_id !== f.zone) return false;
     if (f.category && !canPerform(e, f.category)) return false;
     if (f.vehicle && !(e.vehicle_type_ids ?? []).includes(f.vehicle)) return false;
-    if (f.avail && !coversDate(e, f.avail)) return false;
     if (f.q && !matchesText(e, f.q)) return false;
     return true;
   });

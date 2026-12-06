@@ -36,11 +36,15 @@ export default function EntityForm({
   entity,
   lists,
   presets,
+  isLocalAdmin = false,
 }: {
   entity: EntityFull | null;
   lists: Lists;
   presets: EquipmentPreset[];
+  isLocalAdmin?: boolean;
 }) {
+  // Once the entry has a login, POC phone/email are its sign-ins: Local Admin only.
+  const contactLocked = !!entity?.profile_id && !isLocalAdmin;
   const router = useRouter();
   const [pending, start] = useGlobalTransition();
   const [error, setError] = useState<string | null>(null);
@@ -194,6 +198,7 @@ export default function EntityForm({
             label="POC phone"
             type="tel"
             inputMode="tel"
+            disabled={contactLocked}
             value={form.poc_phone}
             onChange={(e) => patch({ poc_phone: e.target.value })}
           />
@@ -201,6 +206,8 @@ export default function EntityForm({
             label="POC email"
             type="email"
             inputMode="email"
+            disabled={contactLocked}
+            hint={contactLocked ? "These are the worker's sign-ins. Only a Local Admin can change them." : undefined}
             value={form.poc_email}
             onChange={(e) => patch({ poc_email: e.target.value })}
           />
@@ -583,11 +590,6 @@ export default function EntityForm({
           onChange={(e) => patch({ notes: e.target.value })}
         />
       </Section>
-
-      <p className="muted mb-2 text-xs">
-        Availability is edited from the entity page, so saving this form never resets the
-        availability clock.
-      </p>
 
       <SaveBar onSave={save} pending={pending} status={status} error={error} />
     </>

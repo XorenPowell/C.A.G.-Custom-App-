@@ -1,23 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import StaleFlag from "@/components/StaleFlag";
-import { canPerform, coversDate, matchesText } from "@/lib/entity-filters";
+import { canPerform, matchesText } from "@/lib/entity-filters";
 import { entityType, phoneDisplay } from "@/lib/format";
 import { money } from "@/lib/format";
 import type { EntityFull } from "@/lib/types";
 
 /**
  * Dispatch picker (spec 5.6). Opens pre-filtered to entities that are Active,
- * priced for this job's service category, in this job's zone, and available on
- * the arrival date. The filters can be switched off to show the whole roster.
+ * priced for this job's service category and in this job's zone. The filters can be switched off to show the whole roster.
  */
 export default function DispatchPicker({
   title = "Add worker",
   entities,
   serviceCategoryId,
   zoneId,
-  arrivalDates,
   alreadyPicked,
   names,
   onPick,
@@ -27,8 +24,6 @@ export default function DispatchPicker({
   entities: EntityFull[];
   serviceCategoryId: string | null;
   zoneId: string | null;
-  /** Every populated arrival window date on the job. */
-  arrivalDates: string[];
   alreadyPicked: string[];
   names: Record<string, string>;
   onPick: (entity: EntityFull) => void;
@@ -45,9 +40,6 @@ export default function DispatchPicker({
       if (e.status !== "Active") why.push("inactive");
       if (serviceCategoryId && !canPerform(e, serviceCategoryId)) why.push("no rate for service");
       if (zoneId && e.zone_id !== zoneId) why.push("different zone");
-      if (arrivalDates.length && !arrivalDates.every((d) => coversDate(e, d))) {
-        why.push(arrivalDates.length > 1 ? "not available every arrival window" : "not available that day");
-      }
       reasons.set(e.id, why);
 
       if (q && !matchesText(e, q)) return false;
@@ -55,13 +47,12 @@ export default function DispatchPicker({
     });
 
     return { matching, reasons };
-  }, [entities, serviceCategoryId, zoneId, arrivalDates, strict, q]);
+  }, [entities, serviceCategoryId, zoneId, strict, q]);
 
   const criteria = [
     "Active",
     serviceCategoryId ? `priced for ${names[serviceCategoryId] ?? "this service"}` : null,
     zoneId ? `in ${names[zoneId] ?? "this zone"}` : null,
-    arrivalDates.length ? `available ${arrivalDates.join(", ")}` : null,
   ].filter(Boolean);
 
   return (
@@ -134,7 +125,6 @@ export default function DispatchPicker({
                   </div>
                 )}
                 <div className="mt-1 flex flex-wrap gap-1">
-                  <StaleFlag updatedAt={e.availability_updated_at} />
                   {why.map((w) => (
                     <span
                       key={w}

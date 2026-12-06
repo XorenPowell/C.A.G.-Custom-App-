@@ -92,8 +92,6 @@ export type Entity = {
   ic_agreement_link: string | null;
   photo_id_link: string | null;
   equipment_photos_link: string | null;
-  availability_note: string | null;
-  availability_updated_at: string | null;
   reliability_notes: string | null;
   notes: string | null;
   /** The worker login linked to this roster entry. Null until the Local Admin creates one. */
@@ -138,14 +136,6 @@ export type EntityEquipment = {
   sort_order: number;
 };
 
-export type EntityAvailability = {
-  id: string;
-  entity_id: string;
-  date: string;
-  start_time: string | null;
-  end_time: string | null;
-};
-
 /** Backs the autocomplete on the entity Equipment section. Editable in Settings. */
 export type EquipmentPreset = {
   id: string;
@@ -161,7 +151,6 @@ export type EntityFull = Entity & {
   entity_rates: EntityRate[];
   entity_fees: EntityFee[];
   entity_equipment: EntityEquipment[];
-  entity_availability: EntityAvailability[];
 };
 
 export type Partnership = {

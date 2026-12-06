@@ -128,15 +128,6 @@ export function entityType(rosterSize: number): "Individual" | "Crew" {
   return rosterSize === 1 ? "Individual" : "Crew";
 }
 
-/** Availability is stale after 6 days; the roster shows a red flag for it. */
-export const STALE_AVAILABILITY_DAYS = 6;
-
-export function isAvailabilityStale(updatedAt: string | null | undefined): boolean {
-  if (!updatedAt) return true;
-  const ageMs = Date.now() - new Date(updatedAt).getTime();
-  return ageMs > STALE_AVAILABILITY_DAYS * 24 * 60 * 60 * 1000;
-}
-
 export function daysSince(iso: string | null | undefined): number | null {
   if (!iso) return null;
   return Math.floor((Date.now() - new Date(iso).getTime()) / (24 * 60 * 60 * 1000));

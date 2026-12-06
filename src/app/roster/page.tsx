@@ -1,7 +1,6 @@
 import Link from "next/link";
 import TopBar from "@/components/TopBar";
 import FilterBar, { FilterSelect, FilterText } from "@/components/FilterBar";
-import StaleFlag from "@/components/StaleFlag";
 import { filterEntities, getEntitiesFull } from "@/lib/entities";
 import { active, getLists, lookup, nameMap } from "@/lib/data";
 import { entityType, phoneDisplay, phoneLinkTarget } from "@/lib/format";
@@ -24,10 +23,9 @@ export default async function RosterPage({
     zone: sp.zone ?? "",
     category: sp.category ?? "",
     vehicle: sp.vehicle ?? "",
-    avail: sp.avail ?? "",
   };
   const rows = filterEntities(all, filters);
-  const anyFilter = [sp.q, sp.status, sp.zone, sp.category, sp.vehicle, sp.avail].some(Boolean);
+  const anyFilter = [sp.q, sp.status, sp.zone, sp.category, sp.vehicle].some(Boolean);
 
   return (
     <>
@@ -66,7 +64,6 @@ export default async function RosterPage({
             value={filters.vehicle}
             options={active(lists.vehicle_type)}
           />
-          <FilterText name="avail" label="Available on" value={filters.avail} type="date" />
         </FilterBar>
 
         <p className="muted mb-2 text-sm">
@@ -103,9 +100,6 @@ export default async function RosterPage({
                   </span>
                 ))}
               </div>
-              <div className="mt-1">
-                <StaleFlag updatedAt={e.availability_updated_at} />
-              </div>
             </Link>
           ))}
           {rows.length === 0 && (
@@ -125,7 +119,6 @@ export default async function RosterPage({
                   <th>Services</th>
                   <th>POC</th>
                   <th>Status</th>
-                  <th>Availability</th>
                 </tr>
               </thead>
               <tbody>
@@ -174,14 +167,11 @@ export default async function RosterPage({
                         {e.status}
                       </span>
                     </td>
-                    <td>
-                      <StaleFlag updatedAt={e.availability_updated_at} />
-                    </td>
                   </tr>
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="muted">
+                    <td colSpan={6} className="muted">
                       No entities match these filters.
                     </td>
                   </tr>

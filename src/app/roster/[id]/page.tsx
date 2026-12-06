@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import TopBar from "@/components/TopBar";
-import StaleFlag from "@/components/StaleFlag";
 import { DocLink, Empty, Row, Stat, StatGrid } from "@/components/Detail";
 import { entityStats, getEntity, getEntityJobHistory } from "@/lib/entities";
 import { getLists, lookup, nameMap } from "@/lib/data";
@@ -12,7 +11,6 @@ import {
   phoneDisplay,
   phoneLinkTarget,
 } from "@/lib/format";
-import AvailabilityEditor from "./AvailabilityEditor";
 import WorkerAccount from "./WorkerAccount";
 import { getMyProfile } from "@/lib/profile";
 import { getEntityPayMethods, getEntityUnavailable, maskedLine, PAY_KINDS } from "@/lib/worker-money";
@@ -68,7 +66,6 @@ export default async function EntityDetailPage({
           <span className="badge border-[var(--color-line)]">
             {entityType(entity.roster_size)} · {entity.roster_size}
           </span>
-          <StaleFlag updatedAt={entity.availability_updated_at} />
         </div>
 
         {/* ---------- worker login: the Local Admin creates it ---------------- */}
@@ -107,19 +104,6 @@ export default async function EntityDetailPage({
             <p className="muted mt-2 text-xs">
               Totals count Completed jobs only, using each job&apos;s effective worker pay.
             </p>
-          </div>
-        </section>
-
-        {/* ---------- availability ------------------------------------------ */}
-        <section className="card mb-3">
-          <div className="section-title">Availability</div>
-          <div className="card-pad">
-            <AvailabilityEditor
-              entityId={entity.id}
-              blocks={entity.entity_availability}
-              note={entity.availability_note}
-              updatedAt={entity.availability_updated_at}
-            />
           </div>
         </section>
 

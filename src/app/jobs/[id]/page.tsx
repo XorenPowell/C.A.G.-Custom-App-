@@ -180,10 +180,6 @@ export default async function JobDetailPage({
       name: entities.find((e) => e.id === r.entity_id)?.entity_name ?? "A worker",
     }));
   }
-  const booked = !["Pending review", "Being reviewed", "Quoted", "Quote accepted", "Assigned", "Pending deposit"].includes(job.status);
-  const arrivalDates = booked
-    ? [job.confirmed_arrival_date].filter((d): d is string => !!d)
-    : job.job_arrival_windows.map((w) => w.date).filter((d): d is string => !!d);
   const endingStatuses = statusRows.filter((r) => r.is_ending).map((r) => r.code);
   const crewOpen = ["Quote accepted", "Assigned"].includes(job.status);
   const photosOpen = ["On the way", "Working", "Pending balance"].includes(job.status);
@@ -304,7 +300,6 @@ export default async function JobDetailPage({
                   names={namesRecord}
                   serviceCategoryId={job.service_category_id}
                   zoneId={job.zone_id}
-                  arrivalDates={arrivalDates}
                   leadMin={(settings as { online_lead_minutes_default?: number }).online_lead_minutes_default ?? 15}
                 />
               )}

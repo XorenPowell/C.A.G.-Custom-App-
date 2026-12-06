@@ -6,8 +6,7 @@ const FULL_SELECT = `
   entity_references(*),
   entity_rates(*),
   entity_fees(*),
-  entity_equipment(*),
-  entity_availability(*)
+  entity_equipment(*)
 `;
 
 /**
@@ -34,7 +33,6 @@ export async function getEntity(id: string): Promise<EntityFull | null> {
 // Predicates live in entity-filters.ts so client components can share them.
 export {
   canPerform,
-  coversDate,
   filterEntities,
   rateFor,
   type EntityFilters,
