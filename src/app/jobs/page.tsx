@@ -17,6 +17,7 @@ import { getJobStatuses } from "@/lib/job-statuses";
 import { getMyProfile } from "@/lib/profile";
 import { getDispatchBookOptions } from "@/lib/home";
 import SetDispatcher from "@/components/SetDispatcher";
+import AutoRefresh from "@/ui/AutoRefresh";
 
 const STATUS_TONE: Record<string, string> = {
   Inquiry: "border-[var(--color-line)] text-[var(--color-muted)]",
@@ -100,6 +101,7 @@ export default async function JobsPage({
 
   return (
     <>
+      <AutoRefresh seconds={10} />
       <TopBar
         title="Jobs"
         action={

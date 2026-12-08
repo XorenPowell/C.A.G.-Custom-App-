@@ -7,6 +7,7 @@ import { getLists } from "@/lib/data";
 import { lookup, nameMap } from "@/lib/lists";
 import { getDispatchBookOptions, getNewRequests } from "@/lib/home";
 import UnassignedInquiries from "@/components/UnassignedInquiries";
+import AutoRefresh from "@/ui/AutoRefresh";
 
 // The Local Admin's home. Unassigned website requests first, then the settings.
 export default async function AdminHubPage() {
@@ -23,6 +24,7 @@ export default async function AdminHubPage() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 pt-5">
+      <AutoRefresh seconds={15} />
       <h1 className="font-heading text-2xl font-bold md:text-3xl">Home</h1>
       <p className="muted mt-1 text-sm">Highest-level settings for the business.</p>
 

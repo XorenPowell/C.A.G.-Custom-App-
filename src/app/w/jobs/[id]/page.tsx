@@ -14,6 +14,7 @@ import CrewSeats from "./CrewSeats";
 import NewTimeCard from "./NewTimeCard";
 import WorkerJobActions, { type DoneSlide, type MyPhoto } from "./WorkerJobActions";
 import { WORKER_LIST_COLUMNS, payLine, seatLine, type WorkerJobRow } from "../../worker-jobs";
+import AutoRefresh from "@/ui/AutoRefresh";
 
 type Detail = WorkerJobRow & {
   my_available_date: string | null;
@@ -109,6 +110,7 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
 
   return (
     <Stack>
+      <AutoRefresh seconds={8} />
       <div className="-mx-4 -mt-4">
         <TopBar
           title={j.offer_outcome === "offered" ? "Job offer" : "My job"}

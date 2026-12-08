@@ -21,6 +21,7 @@ import Card from "@/ui/Card";
 import Badge from "@/ui/Badge";
 import StatusTrack from "@/ui/StatusTrack";
 import { statusTone, CUSTOMER_TRACK, trackIndex } from "@/ui/display";
+import AutoRefresh from "@/ui/AutoRefresh";
 
 type Window = { date: string; start: string | null; end: string | null };
 type Job = {
@@ -233,6 +234,7 @@ export default async function CustomerJobPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <AutoRefresh seconds={15} />
       {back}
       <div className="flex items-start gap-2">
         <h1 className="font-heading min-w-0 flex-1 text-[28px] font-extrabold leading-[1.18] tracking-[-0.4px] text-[var(--c-text)]">

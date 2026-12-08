@@ -1,0 +1,97 @@
+# Task briefs, batches B and D (sent after 079–081 are reviewed)
+
+## B1: account basics for every role (migration 082)
+- **Profile data, stored once:**
+  - Add to `profiles` whatever is missing: email (if it only lives in auth.users, mirror it with a sync function), home address (line1, line2, city, state, zip, lat, lng null).
+  - RPC `update_my_profile(...)`. Other features read the address from here (worker travel time, saved addresses).
+- **Forced password change:**
+  - `proxy.ts` (read the Next docs on proxy first) sends a signed-in user whose `profiles.must_change_password` is true to `/account/password?first=1`. That page has the new password typed twice, and only that page is reachable. On success it clears the flag via RPC.
+  - Staff-created accounts already set the flag (check 060 and the admin accounts action).
+- **Account settings (shared component `src/components/account/*`):**
+  - Name, photo (reuse `set_my_photo` / profile-photo action), email, phone, home address, change password, notification settings (mount A1's NotificationSettings), my signed agreements, About / Terms / Privacy links, Contact support, Sign out, Delete my account.
+  - **Organisation:** a menu of rows, each opening its own sub-page. Never one long page.
+  - **Where:** customer `/c/account` (extend), worker `/w/profile` hub (add rows; B2 owns pay, availability and earnings pages, so link to `/w/profile/pay`, `/w/profile/availability`, `/w/earnings`, `/w/jobs/past`), staff `/settings` (an "My account" row).
+- **Delete my account:**
+  - RPC `request_account_deletion()` deactivates the account, keeps records (jobs, tax) and notifies Local Admins via notify.
+  - A server action uses the service client to remove the auth login.
+  - Confirm with a typed "DELETE". Say plainly what is kept and why.
+- **Legal and info pages:** `/about`, `/terms`, `/privacy` (public, no sign-in). Text comes from a settings key, with a seeded default. Write real first drafts for Call A Guy Chicago: an independent-contractor labour marketplace in Chicago, customers pay through Square, texts and emails are sent, location is shared only while working a job, worker payouts, account deletion, contact. The Local Admin edits the text in Settings (add an editor page under `/settings`).
+- **Support and claims (`support_requests` + storage bucket `claims`):**
+  - Fields: kind 'support' | 'problem' | 'damage_claim', job_id null, message, photos (paths), status 'open' | 'in_progress' | 'resolved', staff reply, timestamps.
+  - Customer and worker: create, and read their own. Staff: read all, reply, resolve (reply notifies via `support_reply`).
+  - Damage claims require at least one photo.
+  - Screens: Contact support (every role), Report damage (from a job; export a component D2 mounts on the customer job page), staff inbox `/admin/support`. It must be solid underneath even if where it sits changes later.
+- **Customer agreement gate:**
+  - Read how the customer agreement works now (037, 066 accept_quote, 073 paperwork).
+  - The agreement lives in the profile: "My agreements" shows signed copies, and an unsigned required one shows as a task.
+  - `accept_quote` must refuse when there's no signed agreement, with a clear error code.
+  - The UI catches it and shows SoftAlert: "Sign the customer agreement first. It's in Account → Agreements, takes a minute", with a button there.
+  - Keep signing in place if it already works inline. Additive.
+
+## B2: worker money, time and history (migration 083)
+- **Payout methods:**
+  - `worker_payout_methods`: entity or profile, kind 'zelle' | 'cashapp' | 'venmo' | 'ach' | 'other', handle, is_preferred.
+  - For ACH: account holder, bank name, last4 of account, routing last4, and the full numbers stored in **Supabase Vault** (`vault.create_secret`, keep the secret id). Never stored in plain columns.
+  - Worker: add, edit, set preferred, remove; sees only masked numbers.
+  - RPC `reveal_payout_account(p_method)`: Local Admin only, and every reveal is written to a log table.
+  - **Screens:** `/w/profile/pay` becomes a menu (Preferred method · Zelle · Cash App · ACH bank transfer · …), each method on its own sub-page.
+- **Unavailable times:**
+  - Read `entity_availability` (used by the Roster AvailabilityEditor) and `entity_unavailability` (038). Use the one the Roster uses, so staff and worker edit the same data.
+  - The worker adds and removes blocks (one date or weekly repeat, from–to) on `/w/profile/availability`. Policies: a worker writes only their own entity's rows.
+- **Earnings:** `/w/earnings`.
+  - This week, this month, year to date. Per job: date, job, hours or flat, pay, status (Owed / Paid once payouts exist; until then "Owed").
+  - Use the existing pay calc (`job_worker_pay` view, 069) so numbers match the job page.
+- **Past jobs:** `/w/jobs/past`. Completed and closed jobs I worked, newest first; tap opens the job page.
+- **Taken off a job:** jobs I was on and then released or removed from show on the worker home under "Changes" ("You were taken off Storage move, Dec 5 · reason"). It reads job_workers.released_at and the reason, plus the job_changes notes visible to the worker.
+- **Photo and address:** the worker profile hub shows the real photo upload and the address from the profile (B1 owns the fields; link to B1's editor).
+
+## D1: job flow fixes, staff and worker side (migration 084)
+- **Be online by:**
+  - `job_workers.online_lead_minutes` (default from a new settings value `online_lead_minutes_default` = 15).
+  - Be-online-by = arrival time (or window start) minus the lead. The dispatcher can change it per seat on the ticket.
+  - The worker job page shows "Be online by 8:45 AM" large. The existing On the way step is labelled "Slide to start".
+- **Point of contact and crew leader:**
+  - Checkboxes per seat on the ticket. Crew leader likely exists (014); point of contact is new, one per job.
+  - The customer sees the POC's first name and phone (only that phone) close to arrival.
+  - The worker job page says "You're the crew leader" or "You're the point of contact: you keep in touch with the customer".
+  - Message templates get `{crew_leader}` and `{point_of_contact}` placeholders if templates support placeholders.
+- **Photo rules (check against 071 and make it exactly this):**
+  - Stop 1: a photo before Arrived.
+  - Every stop: a photo before Left.
+  - Later stops: Arrived with no photo.
+  - Complete: needs a photo.
+  - Enforced in SQL.
+- **Double-booking check:**
+  - take_offer, the open-board take, hand pick and assign_worker refuse when the same entity (or crew member) already holds a seat on an active job whose time overlaps (date plus window or estimated hours; if no end time, assume estimated hours, else 3 h).
+  - Staff get a clear error naming the other job. Workers see SoftAlert.
+- **Reschedule reconfirmation:**
+  - When a job at Assigned, Pending deposit or Booked has its date or arrival changed, it moves to a new status `time_changed` ("New time, confirming crew") and remembers the status to return to.
+  - Every active worker gets `job_time_confirmations` rows and a `time_reconfirm` notification linking to the job page `#new-time`.
+  - The worker job page shows a card: "The time changed to Fri Dec 5, 10:00 AM. Does this work for you?" Yes / No. No asks "What time works for you?" (free time pick or text), then "Thanks, we'll let you know once the time is confirmed."
+  - When the last worker says yes, the job returns to its saved status.
+  - A No alerts the dispatcher (notify_job_dispatcher); they decide: change the time again, or take the worker off.
+  - Customer notified with `job_changed`.
+  - Add the status to job_statuses and the moves table additively.
+- **Cancel or crew change:**
+  - A booked job cancelled → notify_job_crew 'job_cancelled'.
+  - A worker removed → that worker gets 'removed_from_job' with the reason.
+
+## D2: customer ticket (migration 085)
+- **`/c/jobs/[id]`: one job, its "now" step at the top for each status.**
+  - Quoted: the quote with Accept, and a "?" button next to it. The "?" opens a pop-up explaining how we price, why it's accurate and who we are. At its bottom, "I'd like to adjust my quote" slides to a second step: "Tell us what you'd like to change", then Send → `requestQuoteChange` (A2) → "Sent. Your dispatcher will review it and send an updated quote."
+  - Booked / On the way / Working: arrival, crew (first names, photos, vehicles; POC phone close to arrival), stops.
+  - Pending balance: the final bill.
+  - Completed: rate the crew.
+  - Below the now step: job details, history (mount A2's JobHistoryPublic), Report damage (B1's component), Contact support.
+  - The My jobs list rows link here.
+- **Final bill:**
+  - Lines: crew pay (hourly: real hours from the steps × rate, or flat) + other costs + fees = total; deposit paid; balance due.
+  - Use the same SQL calc the staff Money section uses; never compute money in the client.
+  - **Pay button:** opens the Square invoice or payment link stored on the job. Find the field; if none exists, add `jobs.payment_link` with a staff field on the ticket. Without a link it reads "Your dispatcher will send your payment link."
+  - Show the same information a payment app would: what for, amount, due, paid status, receipt once paid.
+- **Rate the crew (Uber-style):** after Completed, stars 1–5 per worker, quick tags (On time, Careful, Friendly, Fast), an optional comment, and an optional tip amount (recorded only; paid in Square). Stored in `job_signoffs` / `job_worker_scores` if they fit (043), else new tables. Staff see it on the ticket.
+- **Book again and saved addresses:**
+  - `customer_addresses` (label, address fields, lat, lng), managed in Account.
+  - "Book again" on a past job opens the request form prefilled with its service and addresses.
+  - The request form offers saved addresses.
+- **Agreement gate:** Accept shows B1's soft alert when the agreement isn't signed.

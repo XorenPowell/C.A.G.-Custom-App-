@@ -11,6 +11,7 @@ import { getLists, getSettings, lookup, nameMap } from "@/lib/data";
 import { getUser } from "@/lib/supabase/server";
 import { chicagoTimeLabel, payPeriodRange, todayISO } from "@/lib/dates";
 import { money, timeDisplay } from "@/lib/format";
+import AutoRefresh from "@/ui/AutoRefresh";
 
 
 const overdueSub = (items: QueueItem[]) => {
@@ -79,6 +80,7 @@ export default async function HomePage({
 
   return (
     <>
+      <AutoRefresh seconds={15} />
       {/* ---------- greeting ---------- */}
       <section className="mx-auto max-w-6xl px-4 pt-5">
         <h1 className="font-heading text-2xl font-bold md:text-3xl">

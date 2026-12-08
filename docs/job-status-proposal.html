@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposal: global job status list (v2)</title>
+<style>
+  :root { --bg:#f7f7f5; --fg:#1d1f23; --muted:#6b7079; --line:#dcdde0; --card:#ffffff; --accent:#2b6cb0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e0f12; --fg:#f5f7fa; --muted:#99a1ad; --line:#2a2d34; --card:#16181d; --accent:#7fb3ea; }
+  }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 28px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 15px; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  td.n { color: var(--muted); width: 2.5em; }
+  td.k { font-weight: 600; white-space: nowrap; }
+  .cust { color: var(--accent); font-weight: 600; }
+  .closed { color: var(--muted); }
+  .muted { color: var(--muted); }
+  ol li, ul li { margin-bottom: 6px; }
+  @media (max-width: 720px) {
+    thead { display: none; }
+    table, tbody, tr, td { display: block; width: 100%; }
+    tr { border-bottom: 1px solid var(--line); padding: 8px 10px; }
+    td { border: none; padding: 2px 0; }
+    td.n { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Proposal: the global job status list (v2)</h1>
+  <p class="sub">Edit any cell, then tell me what to change. Once approved, the job form, filters, database, work queue and the customer's My jobs page all read from this one list.</p>
+
+  <h2>The statuses, in order</h2>
+  <table>
+    <thead>
+      <tr><th>#</th><th>Status</th><th>What the customer sees</th><th>What it means</th><th>Set by</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="n">1</td><td class="k">Pending review</td><td class="cust">Pending review</td><td>A new request nobody has opened yet.</td><td>Website or phone request is saved.</td></tr>
+      <tr><td class="n">2</td><td class="k">Being reviewed</td><td class="cust">Being reviewed</td><td>The dispatcher has opened it and is getting the details it needs. Still needs more information is part of this status.</td><td>Dispatcher opens the request.</td></tr>
+      <tr><td class="n">3</td><td class="k">Quoted</td><td class="cust">Quote ready</td><td>The quote is sent. Waiting on the customer.</td><td>Dispatcher sends the quote.</td></tr>
+      <tr><td class="n">4</td><td class="k">Quote accepted</td><td class="cust">Quote accepted</td><td>The customer accepted. The crew is being filled (this is the old Assigning). If the offers run out, the job stays here and is marked Queued.</td><td>Customer accepts the quote.</td></tr>
+      <tr><td class="n">5</td><td class="k">Assigned</td><td class="cust">Crew assigned</td><td>Every seat is filled.</td><td>The last seat is filled.</td></tr>
+      <tr><td class="n">6</td><td class="k">Pending deposit</td><td class="cust">Pending deposit</td><td>Waiting on the deposit.</td><td>Assigned, with a deposit due.</td></tr>
+      <tr><td class="n">7</td><td class="k">Booked</td><td class="cust">Booked for [date and time]</td><td>The deposit is paid. The job has its date.</td><td>Deposit paid (Square).</td></tr>
+      <tr><td class="n">8</td><td class="k">On the way</td><td class="cust">On the way</td><td>A crew member has started travelling.</td><td>Crew slides to go online.</td></tr>
+      <tr><td class="n">9</td><td class="k">Working</td><td class="cust">Working</td><td>The crew is on site.</td><td>Crew slides to arrive at stop 1.</td></tr>
+      <tr><td class="n">10</td><td class="k">Pending balance</td><td class="cust">Pending balance</td><td>The work is done and the remaining balance is due.</td><td>Crew slides to complete.</td></tr>
+      <tr><td class="n">11</td><td class="k">Completed</td><td class="cust">Completed</td><td>The balance is paid. The job is finished.</td><td>Balance paid (Square).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Endings (closed, with a reason)</h2>
+  <table>
+    <thead>
+      <tr><th>Ending</th><th>What the customer sees</th><th>What it means</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="k">Cancelled</td><td class="cust">Cancelled</td><td class="closed">The customer called it off.</td></tr>
+      <tr><td class="k">Lost</td><td class="cust">Closed</td><td class="closed">Could not be filled, or the customer went elsewhere.</td></tr>
+      <tr><td class="k">Rejected</td><td class="cust">Closed</td><td class="closed">We declined the job.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decisions for you</h2>
+  <ol>
+    <li><strong>Deposit and balance as statuses.</strong> Pending deposit, Booked, and Pending balance are payment steps. The earlier design kept payment separate from the job status. Keep them as statuses here, or go back to a separate payment field?</li>
+    <li><strong>Queued.</strong> I've folded Queued into Quote accepted, since you said it's still assigning. Should the dispatcher see a "Queued" label or flag on that job, even though it's the same status?</li>
+    <li><strong>Endings.</strong> Cancelled, Lost and Rejected are closed endings with a reason, not statuses in the sequence. Is that right?</li>
+    <li><strong>Customer labels.</strong> The labels in the middle column are my guesses. Edit any of them.</li>
+  </ol>
+
+  <h2>What changes once approved</h2>
+  <ul>
+    <li>One list in the database holds each status's staff label, customer label, order, and whether it's open or closed.</li>
+    <li>The job form, filters, and work queue read that list, not a hardcoded copy.</li>
+    <li>The customer's My jobs label comes from the same list. The hardcoded mapping in the view goes away.</li>
+    <li>The database check on job status is built from the same list, so they can't drift apart.</li>
+  </ul>
+</main>
+</body>
+</html>

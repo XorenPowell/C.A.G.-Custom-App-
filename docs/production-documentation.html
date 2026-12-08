@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAG App production documentation</title>
+<style>
+  :root { --bg:#f7f7f5; --fg:#1d1f23; --muted:#6b7079; --line:#dcdde0; --card:#ffffff; --ok:#1f7a3d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e0f12; --fg:#f5f7fa; --muted:#99a1ad; --line:#2a2d34; --card:#16181d; --ok:#5fd38a; }
+  }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  td.when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.area { color: var(--muted); font-size: 14px; white-space: nowrap; }
+  .ok { color: var(--ok); font-weight: 600; white-space: nowrap; }
+  .h2 { font-size: 20px; margin: 28px 0 6px; }
+  .todo { color: #a35b00; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .todo { color: #f0b35a; } }
+  .setup { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  @media (max-width: 640px) {
+    thead { display: none; }
+    table, tbody, tr, td { display: block; width: 100%; }
+    tr { border-bottom: 1px solid var(--line); padding: 10px 12px; }
+    td { border: none; padding: 2px 0; }
+    td.when { color: var(--muted); font-size: 14px; }
+    td.area { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>CAG App production documentation</h1>
+  <p class="sub">What changed in the live app, newest first. Times are Chicago time, from the git commit log. Every item is marked tested and working, as confirmed by the owner.</p>
+
+  <h2 class="h2">In progress: the job workflow, end to end</h2>
+  <p class="sub">Updated 2026-12-03. "Checked on screen" means Claude clicked it in the browser on the test job; it is not yet confirmed by the owner.</p>
+
+  <table class="flow">
+    <thead>
+      <tr><th>#</th><th>Step</th><th>Who</th><th>Status</th><th>What is left</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>Customer sends the request on the website (Wix HTML block)</td><td>Customer</td><td class="ok">Built, not tested end to end</td><td>Confirm one request from the Wix page lands in the zone dispatcher's book. The iframe page (/request) was removed 2026-12-02.</td></tr>
+      <tr><td>2</td><td>Correct dispatcher sees the request on Home; no zone match alerts the Local Admin</td><td>Dispatcher, Local Admin</td><td class="ok">Built, not tested</td><td>Alert needs migration 074 (run). Confirm on screen.</td></tr>
+      <tr><td>3</td><td>Staff open the ticket: it moves to Being reviewed</td><td>Dispatcher, Local Admin</td><td class="ok">Built, checked on screen 2026-12-02</td><td>Checked on test job JOB-0156.</td></tr>
+      <tr><td>4</td><td>Dispatcher fills the details and each seat's pay, then sends the quote</td><td>Dispatcher</td><td class="ok">Built, checked on screen 2026-12-02</td><td>Checked on JOB-0156 (flat pay, Send quote).</td></tr>
+      <tr><td>5</td><td>Customer accepts the quote (in the app), or the dispatcher marks it accepted</td><td>Customer, Dispatcher</td><td class="ok">Built; dispatcher side checked on screen</td><td>Customer Accept button not checked by Claude.</td></tr>
+      <tr><td>6</td><td>Crew is filled: Add now, offer list one at a time, open board</td><td>Dispatcher, Workers</td><td class="ok">Built, not tested with a worker</td><td>Offer clocks (open, then take), Need time, and availability on Take need migration 075 (run). Test with a worker account.</td></tr>
+      <tr><td>7</td><td>Dispatcher sets the confirmed arrival from the crew's availability, requests a deposit or books</td><td>Dispatcher</td><td class="ok">Built, not tested</td><td>Confirmed arrival fields show from Assigned.</td></tr>
+      <tr><td>8</td><td>Customer sees the crew's first names and vehicles once booked</td><td>Customer</td><td class="ok">Built, not tested</td><td></td></tr>
+      <tr><td>9</td><td>Crew works the job: On the way, Arrived + arrival photo, After photo per stop, Complete</td><td>Workers</td><td class="ok">Built, not tested</td><td>Photo steps are enforced by migration 071 (run).</td></tr>
+      <tr><td>10</td><td>Dispatcher checks the money and marks the balance paid</td><td>Dispatcher</td><td class="ok">Built, not tested</td><td>Sections open by status at Pending balance.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="h2">Built, waiting for the owner's test</h2>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Time</th><th>Area</th><th>What it does</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">11:40</td><td class="area">Workers, crews</td>
+        <td>Crew accounts: a crew keeps its people on My crew, takes several seats on one job, and names who is coming. Staff can hand pick a crew and change its seats.
+          <div class="setup">Needs migration 077 (run).</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-02</td><td class="when">20:16</td><td class="area">Dispatch, workers, Local Admin</td>
+        <td>Offer timer (time to open, then time to take, set on Admin → Dispatch). Need time to check schedule, once per offer, alerts the dispatcher. Take asks "When are you available?" inside the customer's windows. Alerts on the dispatcher and Local Admin home. Commission % per dispatcher.
+          <div class="setup">Needs migrations 074, 075, 076 (run).</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-02</td><td class="when">19:49</td><td class="area">Whole app cleanup</td>
+        <td>Ticket "Now" card with End job and Override menus; one Crew panel; contact and follow-up in one section; worker job page as a checklist with photo steps; customer crew line and My account (photo, sign out, tasks); one Jobs list for the Local Admin with a dispatcher column; paperwork to sign; Delete job checks it worked; reports count archived jobs as their earlier status.
+          <div class="setup">Needs migrations 071, 072, 073 (run).</div></td>
+        <td class="todo">Ticket checked on screen; the rest not tested</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 class="h2">Required before launch: worker location and battery</h2>
+  <p class="sub">Added 2026-12-02 from the owner's notes. Needs the phone app; a browser page cannot do these reliably.</p>
+  <table class="flow">
+    <thead>
+      <tr><th>#</th><th>Requirement</th><th>Why</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>Location tracking: the worker's phone reports where it is while they are on a job. Arrived and the arrival photo are refused unless the phone is at the job's address (first stop, or the stop they say they are at).</td><td>Workers will try to start the hourly clock before they are at the address.</td><td class="todo">Not started (needs the phone app)</td></tr>
+      <tr><td>2</td><td>Battery check: a worker needs at least 50% battery to start a job (On the way). The app shows the level and refuses below 50%.</td><td>A dead phone mid-job loses the slides, photos and hours.</td><td class="todo">Not started (needs the phone app)</td></tr>
+      <tr><td>3</td><td>Until then, the arrival photo is the guard: the clock starts only when the arrival photo comes in (migration 071).</td><td>Something from the address before the clock runs.</td><td class="ok">Built, not tested</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="h2">Completed</h2>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Time</th><th>Area</th><th>What it does</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="when">2026-12-02</td><td class="when">11:43</td><td class="area">Customer</td>
+        <td>Forgot password: the customer gets a texted code and sets a new password.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-02</td><td class="when">10:52</td><td class="area">Customer, sign-in</td>
+        <td>Customers sign in with their phone number. A new number creates a password and gets a texted code. Jobs whose phone matches the account show under My jobs.
+          <div class="setup">Needs migration 060, Twilio Verify on in Supabase, and sign-ups allowed.</div></td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-02</td><td class="when">10:47</td><td class="area">Customer</td>
+        <td>Three tabs: Home (the request form, same as the website), My jobs, and My account. My jobs and My account are empty for now.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-02</td><td class="when">10:43</td><td class="area">Dispatcher, job ticket</td>
+        <td>Every job ticket section is a drop-down, closed until opened.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-02</td><td class="when">10:40</td><td class="area">Local Admin, Home</td>
+        <td>Shows only unassigned inquiries, with no link into the job. Each one can be sent to a dispatcher's book.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-02</td><td class="when">10:03</td><td class="area">Dispatcher, Home and job</td>
+        <td>New requests show the customer's "what needs done" words. The same words go into the job's Details.
+          <div class="setup">Needs migration 059 (run).</div></td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-01</td><td class="when">09:54</td><td class="area">Dispatcher, Home</td>
+        <td>New requests panel beside Booked Today.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">20:10</td><td class="area">Local Admin, Home</td>
+        <td>The four count tiles are removed from the admin home.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">20:00</td><td class="area">Local Admin, nav</td>
+        <td>Home goes to the admin home. The Overview tab is removed. The Accounts &amp; permissions item is removed from the nav.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">19:53</td><td class="area">Local Admin, Home</td>
+        <td>Counts at the top of /admin. The Local Admin lands there.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">19:42</td><td class="area">Website request API</td>
+        <td>Anonymous, open to the Wix domain. No device cookie.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">19:33</td><td class="area">Local Admin, request form</td>
+        <td>Request form editor: wording, hints, options and required questions.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">19:11</td><td class="area">Website, Wix questionnaire</td>
+        <td>The Wix questionnaire reads its questions from the app.
+          <div class="setup">Needs migration 058 (run).</div></td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">16:24</td><td class="area">Customer, request</td>
+        <td>Customer job questionnaire: what needs done, arrival days, addresses, how to book.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">16:22</td><td class="area">Sign-in</td>
+        <td>Shows a warning when guest requests cannot be claimed.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">16:17</td><td class="area">Local Admin, zones</td>
+        <td>Zones can be deleted and moved to another dispatcher.
+          <div class="setup">Needs migration 057 (run).</div></td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">15:51</td><td class="area">Local Admin, zones</td>
+        <td>Zone map: draw four points for each dispatcher's zone on one map.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">15:37</td><td class="area">Customer and guest request</td>
+        <td>Request form for customers and guests, with a device token. Guest requests are claimed on sign-in.</td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">15:13</td><td class="area">Dispatch zones, database</td>
+        <td>One drawn zone per dispatcher. A request goes to the book of the zone that holds its first address. Outside every zone, it waits for the Local Admin.
+          <div class="setup">Needs migration 056 (run).</div></td>
+        <td class="ok">Tested and working</td>
+      </tr>
+      <tr>
+        <td class="when">2026-11-30</td><td class="when">13:39</td><td class="area">Dispatcher ownership, database</td>
+        <td>Jobs, partnerships and contacts belong to a dispatcher's book.
+          <div class="setup">Needs migration 055 (run).</div></td>
+        <td class="ok">Tested and working</td>
+      </tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

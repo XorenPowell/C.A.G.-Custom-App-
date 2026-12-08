@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getMyProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import { BookCommissionRow, OfferTimingForm, OnlineLeadForm } from "./DispatchForms";
+import AutoRefresh from "@/ui/AutoRefresh";
 
 // Dispatch settings the Local Admin owns: how long offers wait (and how much
 // time a worker may ask for), and each dispatcher's commission %.
@@ -40,6 +41,7 @@ export default async function DispatchSettingsPage() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 pt-5">
+      <AutoRefresh seconds={10} />
       <h1 className="font-heading text-2xl font-bold md:text-3xl">Dispatch</h1>
       <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
         <div className="card">

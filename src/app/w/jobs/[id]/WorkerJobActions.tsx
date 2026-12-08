@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { instantDisplay } from "@/lib/format";
+import { shrinkPhoto } from "@/lib/shrinkPhoto";
+import { buttonClass } from "@/ui/Button";
 import { arriveWithPhoto, giveBackSeat, slide, uploadMyPhotos } from "../../actions";
 import SlideToConfirm from "@/ui/SlideToConfirm";
-import Button from "@/ui/Button";
 import Card from "@/ui/Card";
 
 export type DoneSlide = { kind: string; stop_position: number | null; occurred_at: string };
@@ -89,9 +90,8 @@ export default function WorkerJobActions({
   byStop: boolean;
 }) {
   const router = useRouter();
-  const stepFile = useRef<HTMLInputElement>(null);
-  const extraFile = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
+  const [extraStop, setExtraStop] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -126,35 +126,61 @@ export default function WorkerJobActions({
     start(async () => {
       setError(null);
       setMessage(null);
-      const res = await fn();
+      let res: { error: string | null; message?: string };
+      try {
+        res = await fn();
+      } catch {
+        res = { error: "The upload did not go through. Check your signal and try again." };
+      }
       if (res.error) {
         setError(res.error);
         return;
       }
       if (res.message) setMessage(res.message);
-      if (stepFile.current) stepFile.current.value = "";
-      if (extraFile.current) extraFile.current.value = "";
       router.refresh();
     });
   }
 
-  /** The step's photo, from the camera or the phone's photos. */
-  function sendStepPhoto(step: Step) {
-    const files = stepFile.current?.files;
-    if (!files?.length) {
-      setError("Take or choose a photo first.");
-      return;
-    }
+  /**
+   * Takes the files straight from the picker the moment it closes, so there
+   * is no second "Send" tap that can find the input empty. Each photo is
+   * shrunk on the phone first.
+   */
+  function takeFiles(input: HTMLInputElement): File[] {
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    return files;
+  }
+
+  async function formWith(files: File[], fields: Record<string, string>): Promise<FormData> {
     const fd = new FormData();
-    for (const f of Array.from(files)) fd.append("photos", f);
-    if (step.kind === "arrive") {
-      if (step.stop !== null) fd.set("stop_position", String(step.stop));
-      run(() => arriveWithPhoto(jobId, fd));
-    } else if (step.kind === "after") {
-      fd.set("kind", "after");
-      if (step.stop !== null) fd.set("stop_position", String(step.stop));
-      run(() => uploadMyPhotos(jobId, fd));
+    for (const f of await Promise.all(files.map((f) => shrinkPhoto(f)))) fd.append("photos", f);
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    return fd;
+  }
+
+  /** The step's photo: uploads as soon as it is taken. */
+  function sendStepPhoto(step: Step, input: HTMLInputElement) {
+    const files = takeFiles(input);
+    if (files.length === 0) return; // picker closed without a photo
+    const fields: Record<string, string> = {};
+    if ((step.kind === "arrive" || step.kind === "after") && step.stop !== null) {
+      fields.stop_position = String(step.stop);
     }
+    if (step.kind === "arrive") {
+      run(async () => arriveWithPhoto(jobId, await formWith(files.slice(0, 1), fields)));
+    } else if (step.kind === "after") {
+      run(async () => uploadMyPhotos(jobId, await formWith(files, { ...fields, kind: "after" })));
+    }
+  }
+
+  /** A damage or other photo: uploads as soon as it is taken. */
+  function sendExtraPhoto(kind: "damage" | "other", input: HTMLInputElement) {
+    const files = takeFiles(input);
+    if (files.length === 0) return;
+    const fields: Record<string, string> = { kind };
+    if (extraStop !== "") fields.stop_position = extraStop;
+    run(async () => uploadMyPhotos(jobId, await formWith(files, fields)));
   }
 
   function pressStep(step: Step) {
@@ -192,27 +218,45 @@ export default function WorkerJobActions({
         <Card className="flex flex-col gap-3">
           {needsPhoto ? (
             <>
-              <label className="label !mb-0" htmlFor="w-step-photo">
-                {label(next)}
+              <p className="label !mb-0">{label(next)}</p>
+              {/* The button is a label for a hidden camera input: one tap opens the camera,
+                  and the photo uploads the moment it is taken. */}
+              <label
+                className={`${buttonClass("primary", "lg")} w-full cursor-pointer ${pending ? "pointer-events-none opacity-60" : ""}`}
+                aria-disabled={pending}
+              >
+                {pending
+                  ? "Sending photo…"
+                  : next.kind === "arrive"
+                    ? "Take photo: I've arrived"
+                    : "Take After photo"}
+                <input
+                  key={`cam-${nextIndex}`}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  disabled={pending}
+                  onChange={(e) => sendStepPhoto(next, e.currentTarget)}
+                />
               </label>
-              <input
-                id="w-step-photo"
-                ref={stepFile}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                multiple={next.kind === "after"}
-                className="text-sm"
-                disabled={pending}
-              />
+              <label className={`link min-h-11 cursor-pointer self-center text-[15px] font-semibold ${pending ? "pointer-events-none opacity-60" : ""}`}>
+                Choose from my photos instead
+                <input
+                  key={`lib-${nextIndex}`}
+                  type="file"
+                  accept="image/*"
+                  multiple={next.kind === "after"}
+                  className="sr-only"
+                  disabled={pending}
+                  onChange={(e) => sendStepPhoto(next, e.currentTarget)}
+                />
+              </label>
               {next.kind === "arrive" && (
                 <p className="muted text-xs">
                   Take it when you are at the address. It starts the job and your clock.
                 </p>
               )}
-              <Button variant="primary" size="lg" className="w-full" disabled={pending} onClick={() => sendStepPhoto(next)}>
-                {pending ? "Sending…" : next.kind === "arrive" ? "Send photo: I've arrived" : "Send After photo"}
-              </Button>
             </>
           ) : (
             <SlideToConfirm label={next.kind === "online" ? "Slide to start" : label(next)} disabled={pending} onConfirm={() => pressStep(next)} />
@@ -227,23 +271,15 @@ export default function WorkerJobActions({
               Add another photo (damage, other)
             </button>
           ) : (
-            <form
-              className="card card-pad space-y-2"
-              action={(fd) => {
-                if (!extraFile.current?.files?.length) {
-                  setError("Choose at least one photo.");
-                  return;
-                }
-                run(() => uploadMyPhotos(jobId, fd));
-              }}
-            >
-              <input ref={extraFile} name="photos" type="file" accept="image/*" multiple className="text-sm" disabled={pending} />
-              <select name="kind" className="select" defaultValue="damage" disabled={pending}>
-                <option value="damage">Damage</option>
-                <option value="other">Other</option>
-              </select>
+            <div className="card card-pad space-y-2">
               {byStop && (
-                <select name="stop_position" className="select" disabled={pending} defaultValue="">
+                <select
+                  className="select"
+                  disabled={pending}
+                  value={extraStop}
+                  onChange={(e) => setExtraStop(e.target.value)}
+                  aria-label="Which stop"
+                >
                   <option value="">No stop</option>
                   {stops.map((l, i) => (
                     <option key={i} value={String(i)}>
@@ -252,15 +288,29 @@ export default function WorkerJobActions({
                   ))}
                 </select>
               )}
-              <div className="flex gap-2">
-                <button type="submit" className="btn btn-sm" disabled={pending}>
-                  Upload
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => setExtraOpen(false)}>
-                  Close
-                </button>
+              <div className="grid grid-cols-2 gap-2">
+                {(["damage", "other"] as const).map((kind) => (
+                  <label
+                    key={kind}
+                    className={`${buttonClass("secondary", "md")} cursor-pointer ${pending ? "pointer-events-none opacity-60" : ""}`}
+                  >
+                    {pending ? "Sending…" : kind === "damage" ? "Damage photo" : "Other photo"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="sr-only"
+                      disabled={pending}
+                      onChange={(e) => sendExtraPhoto(kind, e.currentTarget)}
+                    />
+                  </label>
+                ))}
               </div>
-            </form>
+              <p className="muted text-xs">Tap one, then take or pick the photo. It sends straight away.</p>
+              <button type="button" className="btn btn-sm" onClick={() => setExtraOpen(false)}>
+                Close
+              </button>
+            </div>
           )}
         </div>
       )}

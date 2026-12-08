@@ -39,6 +39,7 @@ import { getJobStatuses, getStatusMoves } from "@/lib/job-statuses";
 import CrewAssign, { type CrewOffer } from "@/components/CrewAssign";
 import TimeChangeCard, { type TimeAnswer } from "@/components/TimeChangeCard";
 import { createClient } from "@/lib/supabase/server";
+import AutoRefresh from "@/ui/AutoRefresh";
 
 export default async function JobDetailPage({
   params,
@@ -198,6 +199,7 @@ export default async function JobDetailPage({
 
   return (
     <>
+      <AutoRefresh seconds={10} />
       <UiTopBar
         title={job.job_id}
         left={

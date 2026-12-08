@@ -8,6 +8,7 @@ import Badge from "@/ui/Badge";
 import Button from "@/ui/Button";
 import StatusTrack from "@/ui/StatusTrack";
 import { statusTone, CUSTOMER_TRACK, trackIndex } from "@/ui/display";
+import AutoRefresh from "@/ui/AutoRefresh";
 
 type CustomerJob = {
   job_id: string;
@@ -161,6 +162,7 @@ export default async function CustomerJobsPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <AutoRefresh seconds={15} />
       <h1 className="font-heading text-[34px] font-extrabold leading-[1.18] tracking-[-0.51px] text-[var(--c-text)]">
         My jobs
       </h1>

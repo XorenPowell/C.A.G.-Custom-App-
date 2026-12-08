@@ -5,6 +5,7 @@ import TakePass from "./TakePass";
 import ProfileTasks from "@/components/ProfileTasks";
 import { getMyRemovedJobs } from "@/lib/worker-money";
 import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "./worker-jobs";
+import AutoRefresh from "@/ui/AutoRefresh";
 
 function JobCard({ j, action }: { j: WorkerJobRow; action?: React.ReactNode }) {
   const pay = payLine(j);
@@ -63,6 +64,7 @@ export default async function WorkerHomePage() {
 
   return (
     <div className="space-y-6">
+      <AutoRefresh seconds={8} />
       {/* Paperwork to sign stays at the top until it is done. */}
       <ProfileTasks hideWhenEmpty />
       <Link href="/w/earnings" className="card card-pad flex min-h-11 items-center justify-between text-[16px] font-semibold">
