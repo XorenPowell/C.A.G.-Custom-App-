@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dispatcher job ticket — mockup</title>
+<meta name="claude:search" content="An interactive mockup of a dispatcher's job ticket for a moving and labor company, shown at every stage from new request to paid. Pick a stage to see the ticket change: key facts large at the top, one next-step panel, a panel built for that stage, and reference details below. Like a CRM deal page or a field-service work order.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a working tool, calm and confident; the app's own Bright look.
+IDEA: a work order on a clipboard: the four facts you'd shout across the room, then "what now", then the paperwork.
+PICTURE: the ticket itself, changing stage by stage; stage panels draw their own pictures (offer queue, availability overlap, live crew timeline).
+COLOUR and TYPE: cream ground, white cards, navy ink and buttons; stage colours amber (waiting), blue (info), green (go), red (needs you). Plus Jakarta Sans + Inter.
+LAYOUT: stage picker, then the ticket: hero facts across, then main column (next step + stage panel) beside a rail (customer, follow-up, activity), details last.
+*/
+:root{
+  --bg:#fbf8f0;--card:#fff;--line:#e8e0cc;--line2:#f1ebdc;--ink:#0b1628;--mute:#4a5466;--faint:#8b919c;
+  --navy:#0f1b2e;--blue:#1a5fbf;--blue-s:#e8f0fb;--green:#1f8a55;--green-s:#e4f4ea;--amber:#a86a12;--amber-s:#fbf0da;
+  --red:#c2412f;--red-s:#fbe7e3;--gold:#e8a33d;
+  --head:"Plus Jakarta Sans",Inter,system-ui,sans-serif;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow-x:clip}
+button{font:inherit;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 18px 80px}
+.intro h1{font:800 30px/1.1 var(--head);margin:0 0 6px;text-wrap:balance}
+.intro p{margin:0 0 16px;color:var(--mute);max-width:860px}
+
+/* stage picker */
+.picker{position:sticky;top:0;z-index:20;background:rgba(251,248,240,.92);backdrop-filter:blur(8px);padding:10px 0;margin:0 -18px 14px;padding-inline:18px;border-bottom:1px solid var(--line)}
+.pills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pills::-webkit-scrollbar{display:none}
+.pill{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 13px;font-weight:600;font-size:13px;cursor:pointer;min-height:38px;white-space:nowrap}
+.pill b{font-weight:700;color:var(--faint);margin-right:5px}
+.pill[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.pill[aria-pressed=true] b{color:var(--gold)}
+.view{display:flex;gap:6px;margin-left:auto}
+.pickrow{display:flex;gap:10px;align-items:center}
+.why{margin-top:8px;font-size:13.5px;color:var(--mute)}
+.why b{color:var(--ink)}
+
+/* ticket frame */
+.frame{margin:0 auto;transition:max-width .25s}
+.frame.phone{max-width:400px;border:10px solid #111;border-radius:36px;overflow:hidden;background:var(--bg)}
+.frame.phone .tk{padding:10px}
+.tk{display:flex;flex-direction:column;gap:14px}
+.topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.crumb{font-weight:600;color:var(--mute)}
+.crumb a{color:var(--blue);text-decoration:none}
+.topbar .sp{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy);border-bottom:3px solid #000;min-height:46px;font-size:15px;padding:10px 18px}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--mute)}
+.btn.sm{min-height:34px;padding:5px 10px;font-size:13px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(15,27,46,.04),0 6px 18px rgba(15,27,46,.04)}
+.pad{padding:16px 18px}
+.lbl{font:600 12px/1.2 var(--sans);color:var(--faint);letter-spacing:.2px}
+.h2{font:800 18px/1.2 var(--head);margin:0}
+.muted{color:var(--mute)}.faint{color:var(--faint)}
+.num{font-variant-numeric:tabular-nums}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));gap:0}
+.hero>div{padding:18px 20px;border-left:1px solid var(--line2)}
+.hero>div:first-child{border-left:0}
+.hero h1{font:800 26px/1.15 var(--head);margin:4px 0 6px;text-wrap:balance}
+.who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font:700 12px var(--sans);white-space:nowrap}
+.c-blue{background:var(--blue-s);color:var(--blue)}.c-green{background:var(--green-s);color:var(--green)}
+.c-amber{background:var(--amber-s);color:var(--amber)}.c-red{background:var(--red-s);color:var(--red)}
+.c-grey{background:#f0ede6;color:var(--mute)}.c-navy{background:var(--navy);color:#fff}
+.fact .v{font:800 22px/1.15 var(--head);margin-top:6px}
+.fact .s{font-size:13.5px;color:var(--mute);margin-top:3px}
+.fact .v.unset{color:var(--amber)}
+.track{grid-column:1/-1;border-left:0!important;border-top:1px solid var(--line2);padding:12px 20px 14px!important}
+.phases{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.ph i{display:block;height:6px;border-radius:4px;background:var(--line)}
+.ph span{display:block;font-size:12px;font-weight:600;color:var(--faint);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph.done i{background:var(--green)}.ph.done span{color:var(--mute)}
+.ph.now i{background:var(--blue)}.ph.now span{color:var(--ink)}
+.ph.bad i{background:var(--red)}
+.ended .ph i{background:#ddd6c6}
+
+/* body grid */
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px}
+
+/* next step */
+.next{border-radius:16px;padding:16px 18px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid transparent}
+.next .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:800 18px var(--head);color:#fff}
+.next .t{font:800 19px/1.2 var(--head)}
+.next .s{color:var(--mute);font-size:14px;margin-top:3px}
+.n-wait{background:var(--amber-s);border-color:#f0dcb0}.n-wait .ic{background:var(--amber)}
+.n-info{background:var(--blue-s);border-color:#cfe0f6}.n-info .ic{background:var(--blue)}
+.n-go{background:var(--green-s);border-color:#c5e6d2}.n-go .ic{background:var(--green)}
+.n-bad{background:var(--red-s);border-color:#f2c9c1}.n-bad .ic{background:var(--red)}
+.n-done{background:#f3f0e8;border-color:var(--line)}.n-done .ic{background:var(--mute)}
+.next .acts{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+
+.sect-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:14.5px}
+.row:last-child{border-bottom:0}
+.row .k{color:var(--mute)}
+.row .v{font-weight:600;text-align:right}
+.row.total{font-size:16px}.row.total .v{font:800 20px var(--head)}
+.big{font:800 34px/1 var(--head)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;background:#fffdf8}
+.kpi .v{font:800 20px var(--head);margin-top:3px}
+
+/* crew */
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--sans);color:#fff;flex:none}
+.person{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2)}
+.person:last-child{border-bottom:0}
+.person .n{font-weight:700}
+.person .d{font-size:13px;color:var(--mute)}
+.person .r{margin-left:auto;text-align:right}
+.seat-open{border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;color:var(--mute);display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+/* offer queue */
+.queue{display:flex;flex-direction:column;gap:6px}
+.q{display:grid;grid-template-columns:22px 34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px}
+.q.live{background:var(--blue-s);outline:2px solid var(--blue)}
+.q.gone{opacity:.5}
+.q .pos{font-weight:700;color:var(--faint);text-align:center}
+.timer{font:800 22px var(--head);color:var(--blue)}
+.bar{height:6px;border-radius:4px;background:#d9e5f6;margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue)}
+
+/* availability overlap */
+.ov{position:relative;margin-top:6px}
+.ov .hours{display:grid;grid-template-columns:repeat(7,1fr);font-size:11.5px;color:var(--faint);margin-left:92px}
+.ov .line{display:grid;grid-template-columns:86px minmax(0,1fr);gap:6px;align-items:center;margin-top:8px}
+.ov .rail{position:relative;height:26px;background:#f6f2e8;border-radius:8px}
+.ov .span{position:absolute;top:3px;bottom:3px;border-radius:6px;background:#cfe0f6;color:var(--blue);font:700 11.5px var(--sans);display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden}
+.ov .span.win{background:#efe7d4;color:var(--mute)}
+.ov .pick{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--green);border-radius:2px}
+.ov .pick::after{content:attr(data-t);position:absolute;top:-20px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;font:700 11px var(--sans);padding:2px 7px;border-radius:6px;white-space:nowrap}
+
+/* live timeline */
+.tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:4px}
+.tl div{position:relative;padding-top:18px;font-size:12.5px;color:var(--faint);font-weight:600}
+.tl div::before{content:"";position:absolute;top:6px;left:0;right:0;height:4px;background:var(--line)}
+.tl div::after{content:"";position:absolute;top:2px;left:0;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--line)}
+.tl div.d{color:var(--ink)}.tl div.d::before{background:var(--green)}.tl div.d::after{background:var(--green);border-color:var(--green)}
+.tl div.n{color:var(--blue)}.tl div.n::after{border-color:var(--blue);background:var(--blue-s)}
+.tl small{display:block;font-weight:500;color:var(--mute)}
+.photos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ph-t{aspect-ratio:1;border-radius:10px;background:linear-gradient(135deg,#d8cfbc,#efe8d8);position:relative;overflow:hidden}
+.ph-t span{position:absolute;left:6px;bottom:6px;font:700 11px var(--sans);background:rgba(255,255,255,.9);padding:2px 6px;border-radius:6px}
+.ph-t.after{background:linear-gradient(135deg,#c3d8c9,#e7f1ea)}
+
+/* reminders / confirmations */
+.chk{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.chk:last-child{border-bottom:0}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--line)}
+.dot.g{background:var(--green)}.dot.a{background:var(--gold)}.dot.r{background:var(--red)}.dot.b{background:var(--blue)}
+.chk .when{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
+
+/* rail */
+.contact{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.feed .it{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.feed .it:last-child{border-bottom:0}
+.feed .it .dot{margin-top:6px}
+.feed .it small{display:block;color:var(--faint);font-size:12.5px}
+.due{display:flex;align-items:center;gap:10px}
+.due .when{font:800 17px var(--head)}
+
+
+/* the flow: the job's stages as one spine; done = receipts, now = workspace, next = preview */
+.flow{position:relative;display:flex;flex-direction:column;gap:10px}
+.flow::before{content:"";position:absolute;left:21px;top:20px;bottom:20px;width:2px;background:var(--line)}
+.st{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:start}
+.st .node{position:relative;z-index:1;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:800 15px var(--head);background:#fff;border:2px solid var(--line);color:var(--faint)}
+.st.done .node{background:var(--green);border-color:var(--green);color:#fff}
+.st.later .node{background:var(--bg)}
+.st .rc{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;border-radius:12px;cursor:pointer;border:1px solid transparent}
+.st .rc:hover{background:#fff;border-color:var(--line)}
+.st .rc b{font-weight:700;flex:none}
+.st .rc .what{color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st .rc .t{margin-left:auto;color:var(--faint);font-size:13px;white-space:nowrap}
+.st.later .rc{cursor:default}.st.later .rc:hover{background:transparent;border-color:transparent}
+.st.later .rc b{color:var(--mute)}.st.later .rc .what{color:var(--faint)}
+.nowc{border-radius:18px;border:2px solid;overflow:hidden;background:#fff;box-shadow:0 10px 30px rgba(15,27,46,.08)}
+.nowc-h{padding:14px 18px;display:flex;align-items:flex-start;gap:12px}
+.nowc-h .tag{display:inline-block;margin-bottom:6px;font:800 11px var(--sans);letter-spacing:.6px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.7);color:var(--ink);white-space:nowrap}
+.nowc-h .t{font:800 21px/1.2 var(--head)}
+.nowc-h .s{color:var(--mute);font-size:14px;margin-top:3px}
+.nowc-h .clock{margin-left:auto;text-align:right;flex:none}
+.nowc-h .clock b{display:block;font:800 18px var(--head)}
+.nowc-h .clock span{font-size:12px;color:var(--mute)}
+.nowc.t-info{border-color:var(--blue)}.nowc.t-info .nowc-h{background:var(--blue-s)}
+.nowc.t-wait{border-color:#e6c27f}.nowc.t-wait .nowc-h{background:var(--amber-s)}
+.nowc.t-go{border-color:#8fcfa9}.nowc.t-go .nowc-h{background:var(--green-s)}
+.nowc.t-bad{border-color:var(--red)}.nowc.t-bad .nowc-h{background:var(--red-s)}
+.nowc.t-done{border-color:var(--line)}.nowc.t-done .nowc-h{background:#f3f0e8}
+.nowc-b{padding:14px 18px;display:flex;flex-direction:column;gap:14px}
+.nowc-b .sub{border:1px solid var(--line2);border-radius:14px;padding:12px 14px}
+.nowc-b .sub .sect-h{margin-bottom:8px}
+.nowc-b .sub .h2{font-size:15.5px}
+.gate{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 14px}
+.gate div{display:flex;gap:8px;align-items:center;font-size:14px}
+.gate .ok{color:var(--green);font-weight:800}.gate .no{color:var(--red);font-weight:800}
+.gate .no+span{color:var(--red);font-weight:600}
+.nowc-f{border-top:1px solid var(--line2);padding:12px 18px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fffdf8}
+.nowc-f .after{flex:1 1 260px;font-size:13.5px;color:var(--mute)}
+.nowc-f .after b{color:var(--ink)}
+.nowc-f .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.frame.phone .flow::before{left:15px}
+.frame.phone .st{grid-template-columns:32px minmax(0,1fr);gap:8px}
+.frame.phone .st .node{width:32px;height:32px;font-size:12px}
+.frame.phone .st .rc .t{display:none}
+.frame.phone .nowc-h{flex-wrap:wrap}.frame.phone .nowc-h .clock{margin-left:0;text-align:left}
+@media(max-width:600px){.flow::before{left:15px}.st{grid-template-columns:32px minmax(0,1fr);gap:8px}.st .node{width:32px;height:32px;font-size:12px}.st .rc .t{display:none}.nowc-h{flex-wrap:wrap}.nowc-h .clock{margin-left:0;text-align:left}}
+
+/* details */
+details.det{border-top:1px solid var(--line2)}
+details.det:first-of-type{border-top:0}
+details.det summary{list-style:none;display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 18px;cursor:pointer;min-height:48px}
+details.det summary::-webkit-details-marker{display:none}
+details.det summary b{font-weight:700}
+details.det summary .sum{color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.det summary .ed{color:var(--blue);font-weight:600;font-size:13.5px}
+details.det .body{padding:0 18px 16px 180px;color:var(--mute);font-size:14px}
+
+.note{border-left:3px solid var(--gold);background:#fffaf0;padding:10px 14px;border-radius:0 10px 10px 0;font-size:13.5px;color:var(--mute)}
+.note b{color:var(--ink)}
+.principles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:28px}
+.principles .card{padding:16px}
+.principles h3{font:800 16px var(--head);margin:0 0 6px}
+.principles p{margin:0;font-size:14px;color:var(--mute)}
+
+/* narrow */
+.frame.phone .hero,.frame.phone .grid{grid-template-columns:1fr}
+.frame.phone .hero>div{border-left:0;border-top:1px solid var(--line2);padding:12px 14px}
+.frame.phone .hero>div:first-child{border-top:0}
+.frame.phone .hero h1{font-size:22px}
+.frame.phone .fact .v{font-size:18px}
+.frame.phone .phases span{display:none}
+.frame.phone .next{grid-template-columns:auto minmax(0,1fr)}
+.frame.phone .next .acts{grid-column:1/-1}
+.frame.phone .kpis{grid-template-columns:1fr 1fr}
+.frame.phone .photos{grid-template-columns:repeat(2,1fr)}
+.frame.phone details.det summary{grid-template-columns:minmax(0,1fr) auto}
+.frame.phone details.det summary .sum{display:none}
+.frame.phone details.det .body{padding:0 14px 14px}
+.frame.phone .topbar .btn:not(.keep){display:none}
+@media(max-width:900px){
+  .hero,.grid{grid-template-columns:1fr}
+  .hero>div{border-left:0;border-top:1px solid var(--line2)}
+  .hero>div:first-child{border-top:0}
+  .phases span{font-size:11px}
+  details.det summary{grid-template-columns:minmax(0,1fr) auto}
+  details.det summary .sum{display:none}
+  details.det .body{padding:0 18px 16px}
+}
+@media(max-width:600px){
+  .next{grid-template-columns:auto minmax(0,1fr)}.next .acts{grid-column:1/-1}
+  .phases span{display:none}.kpis{grid-template-columns:1fr 1fr}.photos{grid-template-columns:repeat(2,1fr)}
+  .view{display:none}
+}
+@media(prefers-reduced-motion:reduce){.frame{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>The dispatcher's job ticket, built around Now</h1>
+    <p>One sample job (a 2-bed move, #J-1042) at every stage. Pick a stage to watch the ticket change. The ticket follows the job: finished stages shrink to one-line summaries, upcoming stages say what's coming, and the current stage opens into the <b>Now</b> workspace. That workspace has the tools for the stage, what's needed before you can move on, the button, and what happens when you press it.</p>
+  </div>
+
+  <div class="picker">
+    <div class="pickrow">
+      <div class="pills" id="pills" role="tablist" aria-label="Job stage"></div>
+      <div class="view">
+        <button class="pill" id="vDesk" aria-pressed="true">Desktop</button>
+        <button class="pill" id="vPhone" aria-pressed="false">Phone</button>
+      </div>
+    </div>
+    <div class="why" id="why"></div>
+  </div>
+
+  <div class="frame" id="frame"><div class="tk" id="tk"></div></div>
+
+  <div class="principles">
+    <div class="card"><h3>The ticket is the flow</h3><p>Top to bottom it reads like the job: Request, Quote, Crew, Book, Job day, Money, Done. You never hunt for where the job is: it's the open stage, and it's the only open one.</p></div>
+    <div class="card"><h3>Now does all the work</h3><p>The Now workspace holds a checklist, the tools for the stage, and the button, plus a line saying what pressing it will do (who gets texted, what the app does on its own). Its clock says how long you've been waiting, or what's due.</p></div>
+    <div class="card"><h3>Four sizes of information</h3><p><b>Huge:</b> what, who, when, where, how much. <b>Loud:</b> the Now workspace, in a colour that says whose move it is. <b>Small:</b> finished stages as one-line summaries. <b>Folded:</b> details, history and edit forms.</p></div>
+    <div class="card"><h3>Colour means whose move it is</h3><p><b style="color:var(--blue)">Blue:</b> you act. <b style="color:var(--amber)">Amber:</b> waiting on the customer or crew. <b style="color:var(--green)">Green:</b> on track. <b style="color:var(--red)">Red:</b> something's wrong and needs you. The same colours are used on the job list.</p></div>
+    <div class="card"><h3>Every stage has its own panel</h3><p>Quoting shows the price breakdown. Offers show the live queue with its timer. Crew full shows everyone's availability and the start time the app picked. Job day shows each worker live, with photos.</p></div>
+    <div class="card"><h3>Nothing missing, just folded</h3><p>Every field on today's ticket is still here, in <b>Job details</b> at the bottom. Each section shows a one-line summary and opens to edit. The full form no longer sits open on every ticket.</p></div>
+  </div>
+</div>
+
+<script>
+{
+const P = ["Request","Quote","Crew","Book","Job day","Money","Done"];
+const AV = {M:"#3d6fb6",D:"#7b5ea7",J:"#2f8a6b",K:"#b5651d"};
+const av = (n,c)=>`<span class="av" style="background:${c}">${n}</span>`;
+const row = (k,v,cls="")=>`<div class="row ${cls}"><span class="k">${k}</span><span class="v num">${v}</span></div>`;
+const chk = (dot,t,w)=>`<div class="chk"><i class="dot ${dot}"></i><span>${t}</span><span class="when">${w}</span></div>`;
+const card = (title,right,body)=>`<div class="sub"><div class="sect-h"><h2 class="h2">${title}</h2>${right||""}</div>${body}</div>`;
+
+const crewFilled = `
+  <div class="person">${av("M",AV.M)}<div><div class="n">Marcus Tate <span class="chip c-navy">Lead</span></div><div class="d">Mover · available Sat 8:00–11:00a</div></div><div class="r"><div class="num" style="font-weight:700">$168</div><div class="d">est 4 hrs</div></div></div>
+  <div class="person">${av("D",AV.D)}<div><div class="n">Dev Okafor</div><div class="d">Mover · available Sat 8:30–11:00a</div></div><div class="r"><div class="num" style="font-weight:700">$140</div><div class="d">flat</div></div></div>`;
+
+const S = [
+ {key:"request",label:"New request",ph:1,status:"Being reviewed",chip:["c-blue","Reviewing"],
+  why:"<b>New request.</b> Today the ticket opens on a long form. Here it opens on what the customer asked for, with the price beside it as it's built.",
+  when:["Sat, Dec 12","Customer wants a morning","unset"],total:["$640","estimate · not sent"],
+  next:["info","1","Build the quote and send it","Every seat needs its pay. The customer sees the total on the right.",["Send quote"],["Call customer"]],
+  main:()=>card("What they asked for",`<span class="chip c-grey">Web form · 9:12 AM</span>`,`
+    <p style="margin:0 0 10px">“Moving out of a 2-bed 3rd floor walk-up, couch, queen bed, dresser, ~25 boxes. Need it Saturday morning if possible.”</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip c-grey">3rd floor, no elevator</span><span class="chip c-grey">Truck needed</span><span class="chip c-grey">Dolly</span><span class="chip c-grey">Blankets</span></div>`)
+   + card("Quote",`<span class="chip c-amber">Draft</span>`,`
+    <div class="kpis"><div class="kpi"><div class="lbl">Crew pay</div><div class="v num">$308</div></div><div class="kpi"><div class="lbl">Fees</div><div class="v num">$132</div></div><div class="kpi"><div class="lbl">Customer pays</div><div class="v num">$640</div></div></div>
+    <div class="rows" style="margin-top:10px">${row("Seat 1 · Mover (lead)","$42/hr × 4 hrs")}${row("Seat 2 · Mover","$140 flat")}${row("Truck","$200")}${row("Service fee","$92")}${row("Card fee","$40")}</div>`)},
+ {key:"quoted",label:"Quoted",ph:1,status:"Quoted",chip:["c-amber","Waiting on customer"],
+  why:"<b>Quoted.</b> It's the customer's move. The ticket shows how long they've had it and when to nudge them.",
+  when:["Sat, Dec 12","Customer wants a morning","unset"],total:["$640","quoted · 1 day ago"],
+  next:["wait","…","Waiting for the customer to accept","Sent yesterday 3:40 PM. Opened twice. Follow-up booked for today at 2 PM.",["Mark accepted"],["Pull back quote"]],
+  main:()=>card("What the customer sees",`<span class="chip c-blue">Opened 2×</span>`,`
+    <div class="rows">${row("Crew (2 movers + truck)","$508")}${row("Service fee","$92")}${row("Card fee","$40")}${row("Estimated total","$640","total")}</div>
+    <div class="note" style="margin-top:10px"><b>No reply in 24 hrs?</b> The follow-up comes due and the job goes amber on your list.</div>`)},
+ {key:"offers",label:"Offers out",ph:2,status:"Quote accepted",chip:["c-blue","Offering crew"],
+  why:"<b>Quote accepted, offers running.</b> Today this is a list with small badges. Here it's a live queue: who has it now, the clock, who's next.",
+  when:["Sat, Dec 12","8:00–11:00a window","unset"],total:["$640","accepted · deposit later"],
+  next:["info","2","1 of 2 seats filled. Offers are running.","Dev has the offer now. If nobody takes it, the job goes on the open board.",["Skip to next"],["Send to open board"]],
+  main:()=>card("Seats",`<span class="chip c-blue">1 of 2</span>`,`
+    <div class="person">${av("M",AV.M)}<div><div class="n">Marcus Tate <span class="chip c-navy">Lead</span></div><div class="d">Took it 9:41 AM · available Sat 8:00–11:00a</div></div></div>
+    <div class="seat-open" style="margin-top:8px"><span><b>Seat 2 · Mover</b> · $140 flat</span><button class="btn sm">Fill by hand</button></div>`)
+   + card("Offer queue",`<button class="btn sm">+ Add</button>`,`
+    <div class="queue">
+      <div class="q gone"><span class="pos">1</span>${av("M",AV.M)}<div><b>Marcus Tate</b><div class="faint" style="font-size:13px">Took it</div></div><span class="chip c-green">Took it</span></div>
+      <div class="q gone"><span class="pos">2</span>${av("K",AV.K)}<div><b>Kim Lee</b><div class="faint" style="font-size:13px">Passed · “out of town”</div></div><span class="chip c-grey">Passed</span></div>
+      <div class="q live"><span class="pos">3</span>${av("D",AV.D)}<div><b>Dev Okafor</b><div class="bar"><i style="width:62%"></i></div><div class="faint" style="font-size:13px">Opened it · deciding</div></div><span class="timer num">0:37</span></div>
+      <div class="q"><span class="pos">4</span>${av("J",AV.J)}<div><b>Jamal Price</b><div class="faint" style="font-size:13px">Next up</div></div><span class="chip c-grey">Waiting</span></div>
+    </div>`)},
+ {key:"crewfull",label:"Crew full",ph:3,status:"Assigned",chip:["c-blue","Ask for deposit"],
+  why:"<b>Crew full, start time picked automatically.</b> You can see why the app chose 8:30: it's the earliest time both workers can start. Drag the green line to change it.",
+  when:["Sat, Dec 12","8:30 AM · set automatically"],total:["$640","deposit $160 not asked"],
+  next:["info","3","Crew is full. Ask for the deposit.","Start time set to 8:30 AM automatically. Both workers were texted.",["Request deposit"],["Book without deposit"]],
+  main:()=>card("Start time",`<span class="chip c-green">Picked by the app</span>`,`
+    <div class="ov">
+      <div class="hours"><span>7a</span><span>8a</span><span>9a</span><span>10a</span><span>11a</span><span>12p</span><span>1p</span></div>
+      <div class="line"><span class="muted" style="font-size:13px;font-weight:600">Customer</span><div class="rail"><span class="span win" style="left:14.3%;width:42.8%">Window 8–11a</span></div></div>
+      <div class="line"><span class="muted" style="font-size:13px;font-weight:600">Marcus</span><div class="rail"><span class="span" style="left:14.3%;width:42.8%">8:00–11:00</span></div></div>
+      <div class="line"><span class="muted" style="font-size:13px;font-weight:600">Dev</span><div class="rail"><span class="span" style="left:21.4%;width:35.7%">8:30–11:00</span><i class="pick" data-t="8:30 AM" style="left:21.4%"></i></div></div>
+    </div>
+    <p class="muted" style="margin:14px 0 0;font-size:13.5px">The earliest time everyone can start. Change it and the crew is told; if it's outside someone's hours they're asked to confirm.</p>`)
+   + card("Crew",`<span class="chip c-green">2 of 2</span>`,crewFilled)},
+ {key:"deposit",label:"Deposit due",ph:3,status:"Pending deposit",chip:["c-amber","Waiting on deposit"],
+  why:"<b>Waiting for the deposit.</b> The money is the whole story here: how much, when it was sent, and whether they've opened the link.",
+  when:["Sat, Dec 12","8:30 AM"],total:["$640","$160 deposit due"],
+  next:["wait","$","Waiting for the $160 deposit","Link sent Tue 4:10 PM, opened once. Due Thu. Mark it paid when Square shows it.",["Mark deposit paid"],["Resend link"]],
+  main:()=>card("Deposit",`<span class="chip c-amber">Not paid</span>`,`
+    <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span class="big num">$160</span><span class="muted">of $640 · due Thu, Dec 10</span></div>
+    <div style="margin-top:12px">${chk("g","Square link made","Tue 4:08 PM")}${chk("g","Texted to customer","Tue 4:10 PM")}${chk("b","Customer opened it","Tue 6:52 PM")}${chk("","Paid","—")}</div>`)
+   + card("Crew",`<span class="chip c-green">Holding Sat 8:30</span>`,crewFilled)},
+ {key:"newtime",label:"New time",ph:3,status:"New time, confirming",chip:["c-red","Crew confirming"],
+  why:"<b>The time changed.</b> Today this shows as a status nobody can find on the track. Here it's red, and it shows each worker's answer.",
+  when:["Sat, Dec 12","1:00 PM · was 8:30 AM"],total:["$640","deposit paid"],
+  next:["bad","!","Dev can't make 1:00 PM","He suggested 10:00 AM. Change the time again, swap Dev out, or carry on.",["Use 10:00 AM"],["Carry on anyway","Swap worker"]],
+  main:()=>card("Who has answered",`<span class="chip c-red">1 of 2 said yes</span>`,`
+    <div class="person">${av("M",AV.M)}<div><div class="n">Marcus Tate</div><div class="d">Answered 11:02 AM</div></div><div class="r"><span class="chip c-green">Works</span></div></div>
+    <div class="person">${av("D",AV.D)}<div><div class="n">Dev Okafor</div><div class="d">“Can do 10am, not 1”</div></div><div class="r"><span class="chip c-red">Can't</span></div></div>`)},
+ {key:"booked",label:"Booked",ph:4,status:"Booked",chip:["c-green","Booked"],
+  why:"<b>Booked.</b> Nothing to do, and the ticket says so. It shows the reminder texts the crew will get, so you know who has been told what.",
+  when:["Sat, Dec 12","8:30 AM · in 3 days"],total:["$640","$160 paid · $480 due after"],
+  next:["go","✓","Booked. Nothing to do until Saturday.","Deposit paid Wed 9:15 AM. The crew is texted on the morning of and 2 hours before.",[],["Change time"]],
+  main:()=>card("Reminders to the crew",`<span class="chip c-grey">Set by the Local Admin</span>`,`
+    ${chk("g","Booked: “Job #1042 is booked…”","Wed 9:15 AM · sent")}
+    ${chk("","Morning of","Sat 7:00 AM")}${chk("","2 hours before","Sat 6:30 AM")}${chk("","Time to head out","Sat 7:45 AM")}${chk("","Starting now","Sat 8:30 AM")}`)
+   + card("Crew",`<span class="chip c-green">2 of 2</span>`,crewFilled)},
+ {key:"jobday",label:"Job day",ph:4,status:"Working",chip:["c-green","Working · 1h 12m"],
+  why:"<b>Job day.</b> This is the screen dispatchers will keep open. Each worker is shown live, and photos come in as they're taken. It refreshes every few seconds.",
+  when:["Today","8:30 AM · started 8:41"],total:["$640","$480 due at the end"],
+  next:["go","▶","Working: on track","Both arrived by 8:41. Dev is at stop 2. No problems reported.",[],["Call lead","Text crew"]],
+  main:()=>card("Crew, live",`<span class="chip c-green">Updated 6s ago</span>`,`
+    <div class="person" style="display:block"><div style="display:flex;align-items:center;gap:10px">${av("M",AV.M)}<div><div class="n">Marcus Tate</div><div class="d">At stop 1 · 412 Elm St</div></div></div>
+      <div class="tl"><div class="d">On the way<small>7:52</small></div><div class="d">Arrived<small>8:38 · photo</small></div><div class="n">After photo<small>—</small></div><div>Complete<small>—</small></div></div></div>
+    <div class="person" style="display:block"><div style="display:flex;align-items:center;gap:10px">${av("D",AV.D)}<div><div class="n">Dev Okafor</div><div class="d">Left stop 1 · heading to 88 Park Ave</div></div></div>
+      <div class="tl"><div class="d">On the way<small>8:05</small></div><div class="d">Arrived<small>8:41 · photo</small></div><div class="d">Left stop 1<small>9:44</small></div><div class="n">Stop 2<small>—</small></div></div></div>`)
+   + card("Photos",`<span class="muted" style="font-size:13px">3 so far</span>`,`<div class="photos"><div class="ph-t"><span>Arrival · 8:38</span></div><div class="ph-t"><span>Arrival · 8:41</span></div><div class="ph-t"><span>Damage · 9:20</span></div><div class="ph-t after" style="opacity:.35"><span>After · —</span></div></div>`)},
+ {key:"balance",label:"Balance due",ph:5,status:"Pending balance",chip:["c-blue","Check the money"],
+  why:"<b>Work's done, money check.</b> Real hours against the quote, side by side. Anything that changed the total stands out.",
+  when:["Sat, Dec 12","8:41 – 12:10 · 3h 29m"],total:["$612","$452 balance due"],
+  next:["info","$","Check the hours, then send the balance","Real total $612 (quoted $640): Marcus finished 31 min under his estimate. $160 deposit already paid.",["Send balance link"],["Mark balance paid"]],
+  main:()=>card("Money check",`<span class="chip c-green">$28 under quote</span>`,`
+    <div class="kpis"><div class="kpi"><div class="lbl">Quoted</div><div class="v num">$640</div></div><div class="kpi"><div class="lbl">Real total</div><div class="v num">$612</div></div><div class="kpi"><div class="lbl">Balance due</div><div class="v num" style="color:var(--blue)">$452</div></div></div>
+    <div class="rows" style="margin-top:10px">${row("Marcus · 3h 29m × $42","$146 <span class='chip c-green'>−$22</span>")}${row("Dev · flat","$140")}${row("Truck","$200")}${row("Fees","$126 <span class='chip c-green'>−$6</span>")}${row("Deposit paid","−$160")}${row("Balance due","$452","total")}</div>`)},
+ {key:"done",label:"Done",ph:6,status:"Completed",chip:["c-green","Paid in full"],
+  why:"<b>Done.</b> The finished ticket answers the three questions you'll be asked later: did they pay, how did it go, and what did we make.",
+  when:["Sat, Dec 12","3h 29m on site"],total:["$612","paid in full"],
+  next:["done","✓","Done and paid","Balance paid Sat 4:02 PM. The crew was texted that their pay is in the next payout.",[],["Archive"]],
+  main:()=>card("How it went",`<span class="chip c-green">★ 4.9</span>`,`
+    <div class="kpis"><div class="kpi"><div class="lbl">Paid</div><div class="v num">$612</div></div><div class="kpi"><div class="lbl">Crew pay</div><div class="v num">$286</div></div><div class="kpi"><div class="lbl">We kept</div><div class="v num">$126</div></div></div>
+    <p style="margin:12px 0 0">“Marcus and Dev were fast and careful with the dresser. Would book again.” <span class="faint">— customer</span></p>`)
+   + card("Photos",`<span class="muted" style="font-size:13px">5</span>`,`<div class="photos"><div class="ph-t"><span>Arrival</span></div><div class="ph-t"><span>Arrival</span></div><div class="ph-t"><span>Damage</span></div><div class="ph-t after"><span>After</span></div></div>`)},
+ {key:"cancelled",label:"Cancelled",ph:-1,status:"Cancelled",chip:["c-red","Cancelled"],
+  why:"<b>Ended.</b> The track greys out and the reason is the first thing you see. The crew and customer were told automatically.",
+  when:["Sat, Dec 12","was 8:30 AM"],total:["$160","deposit kept"],
+  next:["bad","✕","Cancelled by the customer","“Moving date pushed to January.” Cancelled Thu 10:20 AM by Ana. Crew of 2 was texted.",[],["Archive","Rebook"]],
+  main:()=>card("What happened",``,`${chk("r","Cancelled: customer rescheduled","Thu 10:20 AM")}${chk("g","Crew texted (2)","Thu 10:20 AM")}${chk("g","Customer told","Thu 10:20 AM")}${chk("a","Deposit $160: kept per the agreement","—")}`)},
+];
+
+const RAIL = s => `
+  <section class="card pad">
+    <div class="lbl">Customer</div>
+    <div style="font:800 18px var(--head);margin-top:4px">Ana Ruiz <span class="chip c-blue">Repeat</span></div>
+    <div class="muted">(312) 555-0142 · ana.r@example.com</div>
+    <div class="contact"><button class="btn">Call</button><button class="btn">Text</button></div>
+  </section>
+  <section class="card pad">
+    <div class="sect-h" style="margin-bottom:8px"><span class="lbl">Next follow-up</span><button class="btn ghost sm">Change</button></div>
+    <div class="due"><span class="dot ${s.key==="quoted"?"a":"b"}"></span><div><div class="when">${s.key==="quoted"?"Today 2:00 PM":s.key==="deposit"?"Thu 10:00 AM":s.key==="done"||s.key==="cancelled"?"None":"Sat 7:30 AM"}</div><div class="muted" style="font-size:13.5px">${s.key==="quoted"?"Call: did they see the quote?":s.key==="deposit"?"Text: deposit reminder":s.key==="done"?"Ask for a review in 2 weeks?":s.key==="cancelled"?"—":"Check the crew is on the way"}</div></div></div>
+    <button class="btn sm" style="margin-top:10px;width:100%">Log a call or text</button>
+  </section>
+  <section class="card pad feed">
+    <div class="sect-h" style="margin-bottom:4px"><span class="lbl">Activity</span><button class="btn ghost sm">All 14</button></div>
+    ${FEED[s.key].map(([d,t,w])=>`<div class="it"><i class="dot ${d}"></i><div>${t}<small>${w}</small></div></div>`).join("")}
+  </section>`;
+
+const FEED = {
+  request:[["b","Request came in from the web form","Today 9:12 AM"],["","You opened it","Today 9:20 AM"]],
+  quoted:[["b","Customer opened the quote (2nd time)","Today 8:03 AM"],["g","Quote sent by text","Yesterday 3:40 PM"],["","Call: left voicemail","Yesterday 3:30 PM"]],
+  offers:[["b","Dev opened the offer","Just now"],["","Kim passed: “out of town”","9:52 AM"],["g","Marcus took a seat","9:41 AM"],["g","Customer accepted the quote","9:30 AM"]],
+  crewfull:[["g","Start time set to 8:30 AM (automatic)","10:04 AM"],["g","Dev took the last seat","10:04 AM"],["g","Marcus took a seat","9:41 AM"]],
+  deposit:[["b","Customer opened the deposit link","Tue 6:52 PM"],["g","Deposit link texted","Tue 4:10 PM"],["g","Crew full, start 8:30 AM","Tue 10:04 AM"]],
+  newtime:[["r","Dev: can't make 1:00 PM, suggests 10:00 AM","11:20 AM"],["g","Marcus: 1:00 PM works","11:02 AM"],["b","Time changed to 1:00 PM by Ana","10:58 AM"]],
+  booked:[["g","Crew texted: booked","Wed 9:15 AM"],["g","Deposit $160 paid","Wed 9:15 AM"],["b","Customer opened the deposit link","Tue 6:52 PM"]],
+  jobday:[["g","Dev left stop 1","9:44 AM"],["a","Damage photo from Marcus","9:20 AM"],["g","Dev arrived (photo)","8:41 AM"],["g","Marcus arrived (photo)","8:38 AM"]],
+  balance:[["g","Both workers pressed Complete","12:10 PM"],["g","After photos (2)","12:04 PM"],["a","Damage photo from Marcus","9:20 AM"]],
+  done:[["g","Customer rated the crew ★ 5 and 5","Sun 10:11 AM"],["g","Balance $452 paid","Sat 4:02 PM"],["g","Balance link texted","Sat 12:30 PM"]],
+  cancelled:[["r","Job cancelled: customer rescheduled","Thu 10:20 AM"],["g","Crew and customer told","Thu 10:20 AM"]],
+};
+
+const DETAILS = s => [
+  ["Request","2-bed move · Web form · Riverside zone","Service, source, partnership, zone, direct-to-worker"],
+  ["When and where",`${s.when[0]} · 2 stops · 412 Elm St → 88 Park Ave`,"Arrival windows (up to 3), confirmed start, estimated duration, stops"],
+  ["Seats and pay","2 seats · Mover (lead) $42/hr · Mover $140 flat","Role, pay type, rate, hours, minimum, travel, fees, override"],
+  ["Money",`Total ${s.total[0]} · deposit $160 · card fee 3%`,"Payment link, due date, receipt, invoice ref, POS fee, other costs, financial summary"],
+  ["Notes and history","2 staff notes · 9 changes","Notes with who-can-see, every status change and who made it"],
+];
+
+
+const PH = ["Request","Quote","Crew","Book","Job day","Money","Done"];
+const RECEIPT = [
+  ["Web form: 2-bed move, Saturday morning","Mon 9:12 AM"],
+  ["$640 estimate · sent Mon 3:40 PM · accepted","Tue 9:30 AM"],
+  ["Marcus (lead) + Dev · start 8:30 AM, picked by the app","Tue 10:04 AM"],
+  ["$160 deposit paid · booked","Wed 9:15 AM"],
+  ["8:41 – 12:10 · 3h 29m · 5 photos · 1 damage note","Sat 12:10 PM"],
+  ["$612 paid in full","Sat 4:02 PM"],
+  ["Rated ★ 4.9","Sun"],
+];
+const LATER = [
+  "",
+  "Price it and send it. The customer accepts in the app.",
+  "Offers go out one worker at a time. The app picks the start time from their availability.",
+  "Ask for the $160 deposit, or book without one.",
+  "The crew gets reminder texts. You watch them live here.",
+  "Check the real hours and send the balance link.",
+  "Rating, payouts, archive.",
+];
+// What must be true before the main button, and what pressing it does.
+const NOWX = {
+  request:{tag:"NOW · QUOTE",clock:["Today","new request"],gate:[[1,"Customer phone"],[1,"Date and window"],[1,"2 stops with addresses"],[0,"Seat 2 has no pay yet"]],
+    after:"<b>Send quote:</b> the customer gets a text with the total and a link to accept. A follow-up is booked for tomorrow at 10 AM."},
+  quoted:{tag:"NOW · QUOTE",clock:["1 day","since sent"],
+    after:"<b>Mark accepted</b> if they said yes by phone or text. Offers can go out straight after."},
+  offers:{tag:"NOW · CREW",clock:["0:37","Dev's clock"],gate:[[1,"Marcus · seat 1"],[0,"Seat 2 open"]],
+    after:"<b>When the last seat fills</b> the app picks the start time from everyone's availability, texts the crew, and moves the job to Book."},
+  crewfull:{tag:"NOW · BOOK",clock:["$160","25% deposit"],gate:[[1,"Crew 2 of 2"],[1,"Start 8:30 AM set"],[1,"Customer agreement signed"]],
+    after:"<b>Request deposit:</b> a Square link for $160 is texted to Ana, due Thu. You'll see when she opens it."},
+  deposit:{tag:"NOW · BOOK",clock:["2 days","until due"],
+    after:"<b>Mark deposit paid</b> when Square shows it. The job is booked and the crew gets a text."},
+  newtime:{tag:"NEEDS YOU",clock:["1 of 2","said yes"],
+    after:"<b>Use 10:00 AM:</b> both workers are asked again. Marcus said he's free 8–11, so only Dev's answer is needed."},
+  booked:{tag:"NOW · JOB DAY",clock:["3 days","to go"],
+    after:"Nothing to press. The crew's reminders go out on their own, and this panel turns into the live view on Saturday morning."},
+  jobday:{tag:"LIVE",clock:["1h 12m","on site"],
+    after:"Nothing to press. When both workers slide Complete with their After photos, the job moves to Money."},
+  balance:{tag:"NOW · MONEY",clock:["$452","balance"],gate:[[1,"Both completed"],[1,"After photos in"],[1,"Hours checked"],[1,"Damage note reviewed"]],
+    after:"<b>Send balance link:</b> Ana gets a $452 Square link. When it's paid the crew is texted that their pay is coming."},
+  done:{tag:"DONE",clock:["Paid","in full"],after:"Archive it when you're finished with it. It stays searchable."},
+  cancelled:{tag:"ENDED",clock:["Thu","10:20 AM"],after:"<b>Rebook</b> makes a copy for January with the same customer, stops and seats."},
+};
+
+function nowCard(s){
+  const [tone,icon,t,sub,pri,sec]=s.next, x=NOWX[s.key];
+  const gate = x.gate?`<div class="sub"><div class="sect-h"><h2 class="h2">Before you move on</h2><span class="chip ${x.gate.every(g=>g[0])?"c-green":"c-red"}">${x.gate.filter(g=>g[0]).length} of ${x.gate.length}</span></div><div class="gate">${x.gate.map(([ok,txt])=>`<div><span class="${ok?"ok":"no"}">${ok?"✓":"✕"}</span><span>${txt}</span></div>`).join("")}</div></div>`:"";
+  return `<section class="nowc t-${tone}">
+    <div class="nowc-h"><div><span class="tag">${x.tag}</span><div class="t">${t}</div><div class="s">${sub}</div></div><div class="clock"><b class="num">${x.clock[0]}</b><span>${x.clock[1]}</span></div></div>
+    <div class="nowc-b">${gate}${s.main()}</div>
+    <div class="nowc-f"><div class="after">${x.after}</div><div class="acts">${sec.map(y=>`<button class="btn">${y}</button>`).join("")}${pri.map(y=>`<button class="btn pri">${y}</button>`).join("")}</div></div>
+  </section>`;
+}
+
+function flow(s){
+  const ended=s.ph<0, cur=ended?-1:s.ph;
+  if(ended){
+    return `<div class="flow">${[0,1,2,3].map(i=>`<div class="st done"><span class="node">✓</span><div class="rc"><b>${PH[i]}</b><span class="what">${RECEIPT[i][0]}</span><span class="t">${RECEIPT[i][1]}</span></div></div>`).join("")}
+      <div class="st"><span class="node" style="background:var(--red);border-color:var(--red);color:#fff">✕</span>${nowCard(s)}</div></div>`;
+  }
+  return `<div class="flow">${PH.map((p,i)=>{
+    if(i<cur) return `<div class="st done"><span class="node">✓</span><div class="rc" title="Open"><b>${p}</b><span class="what">${RECEIPT[i][0]}</span><span class="t">${RECEIPT[i][1]}</span></div></div>`;
+    if(i===cur) return `<div class="st now-st"><span class="node" style="border-color:var(--navy);color:var(--navy)">${i+1}</span>${nowCard(s)}</div>`;
+    return `<div class="st later"><span class="node">${i+1}</span><div class="rc"><b>${p}</b><span class="what">${LATER[i]}</span></div></div>`;
+  }).join("")}</div>`;
+}
+
+function render(key){
+  const s = S.find(x=>x.key===key)||S[0];
+  document.querySelectorAll("#pills .pill").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===s.key)));
+  document.getElementById("why").innerHTML = s.why;
+  const ended = s.ph<0;
+  const phases = P.map((p,i)=>`<div class="ph ${ended?"":i<s.ph?"done":i===s.ph?"now":""}"><i></i><span>${p}</span></div>`).join("");
+  const unsetWhen = s.when[2]==="unset";
+  document.getElementById("tk").innerHTML = `
+    <div class="topbar"><span class="crumb"><a href="#${s.key}">‹ Jobs</a> &nbsp;·&nbsp; #J-1042</span><span class="chip ${s.chip[0]}">${s.chip[1]}</span><span class="sp"></span>
+      <button class="btn keep">Call</button><button class="btn">Text</button><button class="btn ghost">⋯ End job</button></div>
+    <section class="card hero ${ended?"ended":""}">
+      <div><div class="lbl">Job</div><h1>2-bed move, 3rd floor walk-up</h1><div class="who">Ana Ruiz <span class="chip c-blue">Repeat</span><span class="faint" style="font-weight:500">· Moving · Riverside</span></div></div>
+      <div class="fact"><div class="lbl">When</div><div class="v">${s.when[0]}</div><div class="s ${unsetWhen?"":""}" style="${unsetWhen?"color:var(--amber);font-weight:600":""}">${unsetWhen?"Start time not set · "+s.when[1]:s.when[1]}</div></div>
+      <div class="fact"><div class="lbl">Where</div><div class="v">Riverside → Midtown</div><div class="s">2 stops · 4.2 mi · truck</div></div>
+      <div class="fact"><div class="lbl">Total</div><div class="v num">${s.total[0]}</div><div class="s">${s.total[1]}</div></div>
+      <div class="track"><div class="phases">${phases}</div></div>
+    </section>
+    <div class="grid">
+      <div class="col">${flow(s)}</div>
+      <div class="col">${RAIL(s)}</div>
+    </div>
+    <section class="card">
+      <div class="pad" style="padding-bottom:4px"><h2 class="h2">Job details</h2></div>
+      ${DETAILS(s).map(([h,sum,body])=>`<details class="det"><summary><b>${h}</b><span class="sum">${sum}</span><span class="ed">Edit</span></summary><div class="body">Opens today's fields: ${body}.</div></details>`).join("")}
+    </section>`;
+}
+
+const pills = document.getElementById("pills");
+pills.innerHTML = S.map((s,i)=>`<button class="pill" role="tab" data-k="${s.key}" aria-pressed="false"><b>${s.ph<0?"✕":i+1}</b>${s.label}</button>`).join("");
+pills.addEventListener("click",e=>{const b=e.target.closest(".pill");if(!b)return;location.hash=b.dataset.k;});
+pills.addEventListener("keydown",e=>{
+  if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
+  const i=S.findIndex(x=>x.key===(location.hash.slice(1)||S[0].key));
+  const n=S[(i+(e.key==="ArrowRight"?1:S.length-1))%S.length];location.hash=n.key;
+  const b=pills.querySelector(`[data-k="${n.key}"]`);b.focus();b.scrollIntoView({inline:"nearest",block:"nearest"});
+});
+const frame=document.getElementById("frame"),vD=document.getElementById("vDesk"),vP=document.getElementById("vPhone");
+vD.onclick=()=>{frame.classList.remove("phone");vD.setAttribute("aria-pressed","true");vP.setAttribute("aria-pressed","false")};
+vP.onclick=()=>{frame.classList.add("phone");vP.setAttribute("aria-pressed","true");vD.setAttribute("aria-pressed","false")};
+const go=()=>render(location.hash.slice(1));
+window.addEventListener("hashchange",go);go();
+}
+</script>
+</body>
+</html>
