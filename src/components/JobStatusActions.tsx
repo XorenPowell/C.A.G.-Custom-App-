@@ -39,6 +39,7 @@ export default function JobStatusActions({
   moves,
   labelFor,
   endingStatuses,
+  hideNowLabel = false,
 }: {
   jobId: string;
   currentStatus: string;
@@ -47,6 +48,8 @@ export default function JobStatusActions({
   labelFor: Record<string, string>;
   /** Status codes that end a job (Cancelled, Lost, Rejected, Archived). */
   endingStatuses: string[];
+  /** The ticket's Now workspace already says "Now". */
+  hideNowLabel?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -100,7 +103,9 @@ export default function JobStatusActions({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <span className="text-[12px] font-semibold uppercase tracking-[0.72px] text-[var(--c-muted)]">Now</span>
+        {!hideNowLabel && (
+          <span className="text-[12px] font-semibold uppercase tracking-[0.72px] text-[var(--c-muted)]">Now</span>
+        )}
         <div className="font-heading text-[24px] font-extrabold leading-[1.18] tracking-[-0.36px] text-[var(--c-text)]">
           {labelFor[currentStatus] ?? currentStatus}
         </div>

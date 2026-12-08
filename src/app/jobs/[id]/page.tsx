@@ -2,10 +2,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import UiTopBar from "@/ui/TopBar";
 import { signOut } from "@/app/actions/auth";
-import Card from "@/ui/Card";
 import Badge from "@/ui/Badge";
-import StatusTrack from "@/ui/StatusTrack";
-import { Grid2, Stack } from "@/ui/Layout";
+import { Stack } from "@/ui/Layout";
 import { statusTone } from "@/ui/display";
 import JobForm from "@/components/JobForm";
 import { Section } from "@/components/Form";
@@ -29,7 +27,8 @@ import { getEntitiesFull } from "@/lib/entities";
 import { getPartnerships } from "@/lib/partnerships";
 import { getLists, getSettings, getTemplates, lookup, nameMap, partnershipReferralId } from "@/lib/data";
 import { effectiveWorkerPay, netWorkerPay } from "@/lib/calc";
-import { instantDisplay } from "@/lib/format";
+import { dateLongDisplayNoYear, instantDisplay, money, timeDisplay } from "@/lib/format";
+import { AFTER, Fact, FlowSpine, NowWorkspace, PHASES, PhaseBar, phaseOf, toneOf } from "./ticket";
 import NowDetails from "@/components/NowDetails";
 import JobStatusActions from "@/components/JobStatusActions";
 import JobPhotoUpload from "@/components/JobPhotoUpload";
@@ -182,20 +181,84 @@ export default async function JobDetailPage({
     }));
   }
   const endingStatuses = statusRows.filter((r) => r.is_ending).map((r) => r.code);
-  const crewOpen = ["Quote accepted", "Assigned"].includes(job.status);
-  const photosOpen = ["On the way", "Working", "Pending balance"].includes(job.status);
   const currentIsClosed = statusRows.find((r) => r.code === job.status)?.is_closed ?? false;
   const labelFor = Object.fromEntries(statusRows.map((r) => [r.code, r.staff_label]));
 
-  // The track is the live path, ending with its first closed status (Completed).
-  // Ending statuses (Cancelled, Lost…) and anything after that step stay off it.
-  const liveRows = statusRows.filter((r) => !r.is_ending && r.code !== "time_changed");
-  const firstClosed = liveRows.findIndex((r) => r.is_closed);
-  const trackRows = firstClosed >= 0 ? liveRows.slice(0, firstClosed + 1) : liveRows;
-  const statusSteps = trackRows.map((r) => ({ key: r.code, label: r.staff_label }));
-  const statusIndex = trackRows.findIndex((r) => r.code === job.status);
-  const currentRow = statusRows.find((r) => r.code === job.status);
-  const currentEnded = !!currentRow && statusIndex < 0 && (currentRow.is_ending || currentRow.is_closed);
+  // ---------- the ticket's shape: facts, then the job's stages around Now ----------
+  const phase = phaseOf(job.status);
+  const tone = toneOf(job.status);
+  const filledNames = seats
+    .filter((s) => s.entity_id)
+    .map((s) => s.member_name ?? entities.find((e) => e.id === s.entity_id)?.entity_name ?? "Worker");
+  const firstWindow = [...job.job_arrival_windows].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))[0];
+  const whenDate = job.confirmed_arrival_date ?? firstWindow?.date ?? job.arrival_date;
+  const timeSet = !!job.confirmed_arrival_time;
+  const windowText = firstWindow?.start_time
+    ? `window ${timeDisplay(firstWindow.start_time)}${firstWindow.end_time ? `–${timeDisplay(firstWindow.end_time)}` : ""}`
+    : "no window yet";
+  const stops = (job.addresses ?? []).filter((a) => a && a.trim() !== "");
+  const total = financials?.target_total_invoice ?? null;
+  const paid = Number(job.total_invoice_paid) || 0;
+  const serviceName = lookup(names, job.service_category_id);
+  const zoneName = lookup(names, job.zone_id);
+  const receipts: (string | null)[] = [
+    `Came in ${instantDisplay(job.created_at)}${serviceName ? ` · ${serviceName}` : ""}`,
+    total !== null ? `${money(total)} ${job.quote_type === "estimate" ? "estimate" : "quote"} · accepted` : "Quote accepted",
+    filledNames.length ? `${filledNames.join(" + ")}${timeSet ? ` · start ${timeDisplay(job.confirmed_arrival_time)}` : ""}` : null,
+    payment?.amount_paid ? `${money(Number(payment.amount_paid))} paid · booked` : "Booked",
+    job.completed_at ? `Finished ${instantDisplay(job.completed_at)}` : "Crew finished",
+    paid ? `${money(paid)} paid` : "Paid",
+    null,
+  ];
+  const later = [
+    "",
+    "Price it and send it. The customer accepts in their account.",
+    "Offers go out one worker at a time. The app picks the start time from their availability.",
+    "Ask for the deposit, or book without one.",
+    "The crew gets reminder texts and works from their phones.",
+    "Check the real hours and send the balance.",
+    "Rating, payouts, archive.",
+  ];
+  const tag =
+    phase < 0
+      ? "ENDED"
+      : job.status === "time_changed"
+        ? "NEEDS YOU"
+        : ["On the way", "Working"].includes(job.status)
+          ? "LIVE"
+          : `NOW · ${PHASES[phase].toUpperCase()}`;
+  // The crew panel and photos sit inside Now while they are the work at hand.
+  const crewInNow = job.status === "Quote accepted" || job.status === "Assigned" || job.status === "time_changed";
+  const photosInNow = ["On the way", "Working", "Pending balance"].includes(job.status);
+
+  const crewPanel = crewLoadError ? (
+    <p role="alert" className="text-sm text-[var(--c-danger)]">
+      Could not load the offers: {crewLoadError.message}
+    </p>
+  ) : (
+    <CrewAssign
+      jobId={job.id}
+      status={job.status}
+      seats={seats}
+      queuedAt={job.queued_at}
+      pool={(poolRes.data ?? []).map((p) => p.entity_id as string)}
+      offers={offers}
+      entities={entities}
+      names={namesRecord}
+      serviceCategoryId={job.service_category_id}
+      zoneId={job.zone_id}
+      leadMin={(settings as { online_lead_minutes_default?: number }).online_lead_minutes_default ?? 15}
+    />
+  );
+  const photosPanel = (
+    <>
+      <div className="mb-3">
+        <JobPhotoUpload jobId={job.id} />
+      </div>
+      <JobPhotoGallery jobId={job.id} />
+    </>
+  );
+  const crewTitle = `Crew (${seats.filter((s) => s.entity_id).length} of ${seats.length} seats filled)`;
 
   return (
     <>
@@ -216,98 +279,124 @@ export default async function JobDetailPage({
         }
       />
       <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-32 pt-3 md:px-6 md:pt-5">
-        <Stack>
-          <p className="text-[14px] font-semibold text-[var(--c-muted)]">
-            Lead created:{" "}
-            <span className="text-[var(--c-accent)]">{instantDisplay(job.created_at)}</span>
-          </p>
+        {/* A request is Being reviewed the moment staff open it. */}
+        {(isDispatcher || isLocalAdmin) && job.status === "Pending review" && <StartReview jobId={job.id} />}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={statusTone(job.status)}>{job.status}</Badge>
-            {job.direct_to_worker && <Badge tone="warn">Direct to worker</Badge>}
-            {financials?.repeat_customer && <Badge tone="accent">Repeat customer</Badge>}
-            {financials?.week_of && (
-              <span className="text-[13px] text-[var(--c-faint)]">
-                week of {financials.week_of} · {financials.month}
-              </span>
-            )}
+        {/* The four facts, large, and where the job is. */}
+        <section className="ui-card !p-0 overflow-hidden">
+          <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))]">
+            <div className="min-w-0 px-4 py-3 md:px-5 md:py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={statusTone(job.status)}>{labelFor[job.status] ?? job.status}</Badge>
+                {job.direct_to_worker && <Badge tone="warn">Direct to worker</Badge>}
+                {financials?.repeat_customer && <Badge tone="accent">Repeat customer</Badge>}
+              </div>
+              <h1 className="font-heading mt-2 text-[24px] font-extrabold leading-tight text-[var(--c-text)] md:text-[26px]">
+                {serviceName || job.job_id}
+              </h1>
+              <p className="mt-1 text-[15px] font-semibold text-[var(--c-text)]">
+                {job.customer_name || "No name yet"}
+                <span className="font-normal text-[var(--c-muted)]">
+                  {zoneName ? ` · ${zoneName}` : ""}
+                </span>
+              </p>
+              <p className="mt-1 text-[12.5px] text-[var(--c-muted)]">
+                Lead created {instantDisplay(job.created_at)}
+                {financials?.week_of ? ` · week of ${financials.week_of} · ${financials.month}` : ""}
+              </p>
+            </div>
+            <Fact
+              label="When"
+              value={whenDate ? dateLongDisplayNoYear(whenDate) : "No date yet"}
+              sub={timeSet ? timeDisplay(job.confirmed_arrival_time) : `Start time not set · ${windowText}`}
+              warn={!timeSet && phase >= 0 && phase < 5}
+            />
+            <Fact
+              label="Where"
+              value={stops.length ? stops[0].split(",")[0] : "No address yet"}
+              sub={stops.length > 1 ? `→ ${stops[stops.length - 1].split(",")[0]} · ${stops.length} stops` : stops.length ? "1 stop" : undefined}
+            />
+            <Fact
+              label="Total"
+              value={total !== null ? money(total) : "—"}
+              sub={
+                paid > 0
+                  ? `${money(paid)} paid`
+                  : job.quote_type === "estimate"
+                    ? "estimate"
+                    : undefined
+              }
+            />
           </div>
+          <PhaseBar phase={phase} />
+        </section>
 
-          {currentEnded ? (
-            <div className="flex flex-col gap-2 opacity-40">
-              <StatusTrack steps={statusSteps} current={null} />
-              <p className="text-[13px] font-semibold text-[var(--c-muted)]">
-                Ended · {labelFor[job.status] ?? job.status}
-              </p>
-            </div>
-          ) : statusIndex >= 0 ? (
-            <div className="flex flex-col gap-2">
-              <StatusTrack steps={statusSteps} current={job.status} />
-              <p className="text-[13px] font-semibold text-[var(--c-muted)]">
-                Step {statusIndex + 1} of {statusSteps.length} · {labelFor[job.status] ?? job.status}
-              </p>
-            </div>
-          ) : null}
-        </Stack>
-
-        <Grid2 className="mt-4 items-start">
+        <div className="mt-4 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+          {/* The job's stages, with Now open. */}
           <Stack>
-            {/* A request is Being reviewed the moment staff open it. */}
-            {(isDispatcher || isLocalAdmin) && job.status === "Pending review" && <StartReview jobId={job.id} />}
+            <FlowSpine
+              phase={phase}
+              receipts={receipts}
+              later={later}
+              now={
+                <NowWorkspace
+                  tag={tag}
+                  tone={tone}
+                  after={AFTER[job.status]}
+                  head={
+                    <JobStatusActions
+                      jobId={job.id}
+                      currentStatus={job.status}
+                      currentIsClosed={currentIsClosed}
+                      moves={statusMoves}
+                      labelFor={labelFor}
+                      endingStatuses={endingStatuses}
+                      hideNowLabel
+                    />
+                  }
+                >
+                  <NowDetails
+                    jobId={job.id}
+                    status={job.status}
+                    quoteType={job.quote_type}
+                    financials={financials}
+                    payment={payment}
+                    seats={nowSeats}
+                    totalInvoicePaid={Number(job.total_invoice_paid) || 0}
+                    completedAt={job.completed_at}
+                  />
+                  {job.status === "time_changed" &&
+                    (timeError ? (
+                      <p role="alert" className="text-sm text-[var(--c-danger)]">
+                        Could not load the answers to the new time: {timeError}
+                      </p>
+                    ) : (
+                      <TimeChangeCard jobId={job.id} answers={timeAnswers} />
+                    ))}
+                  {crewInNow && (
+                    <div className="min-w-0">
+                      <p className="label">{crewTitle}</p>
+                      {crewPanel}
+                    </div>
+                  )}
+                  {photosInNow && (
+                    <div className="min-w-0">
+                      <p className="label">Photos</p>
+                      {photosPanel}
+                    </div>
+                  )}
+                </NowWorkspace>
+              }
+            />
 
-            <Card className="flex flex-col gap-3">
-              <JobStatusActions
-                jobId={job.id}
-                currentStatus={job.status}
-                currentIsClosed={currentIsClosed}
-                moves={statusMoves}
-                labelFor={labelFor}
-                endingStatuses={endingStatuses}
-              />
-              <NowDetails
-                jobId={job.id}
-                status={job.status}
-                quoteType={job.quote_type}
-                financials={financials}
-                payment={payment}
-                seats={nowSeats}
-                totalInvoicePaid={Number(job.total_invoice_paid) || 0}
-                completedAt={job.completed_at}
-              />
-            </Card>
-
-            {job.status === "time_changed" &&
-              (timeError ? (
-                <p role="alert" className="text-sm text-[var(--c-danger)]">
-                  Could not load the answers to the new time: {timeError}
-                </p>
-              ) : (
-                <TimeChangeCard jobId={job.id} answers={timeAnswers} />
-              ))}
-
-            <Section collapsible defaultOpen={crewOpen || job.status === "time_changed"} title={`Crew (${seats.filter((s) => s.entity_id).length} of ${seats.length} seats filled)`}>
-              {crewLoadError ? (
-                <p role="alert" className="text-sm text-[var(--c-danger)]">
-                  Could not load the offers: {crewLoadError.message}
-                </p>
-              ) : (
-                <CrewAssign
-                  jobId={job.id}
-                  status={job.status}
-                  seats={seats}
-                  queuedAt={job.queued_at}
-                  pool={(poolRes.data ?? []).map((p) => p.entity_id as string)}
-                  offers={offers}
-                  entities={entities}
-                  names={namesRecord}
-                  serviceCategoryId={job.service_category_id}
-                  zoneId={job.zone_id}
-                  leadMin={(settings as { online_lead_minutes_default?: number }).online_lead_minutes_default ?? 15}
-                />
-              )}
-            </Section>
+            {!crewInNow && (
+              <Section collapsible defaultOpen={false} title={crewTitle}>
+                {crewPanel}
+              </Section>
+            )}
           </Stack>
 
+          {/* The rail: the customer and follow-up, then the paperwork. */}
           <Stack>
             {/* One place for contact: call or text, log what happened and book the
                 next call, the planned actions, and the history. */}
@@ -371,9 +460,11 @@ export default async function JobDetailPage({
               />
             </Section>
 
-            <Section collapsible defaultOpen={false} title={`History (${history.rows.length})`}>
-              <JobHistory jobId={job.id} rows={history.rows} error={history.error} />
-            </Section>
+            {!photosInNow && (
+              <Section collapsible defaultOpen={false} title="Photos">
+                {photosPanel}
+              </Section>
+            )}
 
             <Section collapsible defaultOpen={false} title="Customer payment link">
               <PaymentLinkField
@@ -388,29 +479,28 @@ export default async function JobDetailPage({
               <JobRatings jobId={job.id} />
             </Section>
 
-            <Section collapsible defaultOpen={photosOpen} title="Photos">
-              <div className="mb-3">
-                <JobPhotoUpload jobId={job.id} />
-              </div>
-              <JobPhotoGallery jobId={job.id} />
+            <Section collapsible defaultOpen={false} title={`History (${history.rows.length})`}>
+              <JobHistory jobId={job.id} rows={history.rows} error={history.error} />
             </Section>
           </Stack>
-        </Grid2>
+        </div>
 
+        {/* Every field, folded: the same form as before. */}
         <div className="mt-4">
-        <JobForm
-          job={job}
-          lists={lists}
-          entities={entities}
-          partnerships={partnerships.map((p) => ({
-            id: p.id,
-            business_name: p.business_name,
-          }))}
-          settings={settings}
-          partnershipReferralId={partnershipReferralId(lists)}
-        />
+          <p className="font-heading mb-2 text-[20px] font-extrabold text-[var(--c-text)]">Job details</p>
+          <JobForm
+            job={job}
+            lists={lists}
+            entities={entities}
+            partnerships={partnerships.map((p) => ({
+              id: p.id,
+              business_name: p.business_name,
+            }))}
+            settings={settings}
+            partnershipReferralId={partnershipReferralId(lists)}
+          />
 
-        {isLocalAdmin && <DeleteJobButton id={job.id} jobId={job.job_id} />}
+          {isLocalAdmin && <DeleteJobButton id={job.id} jobId={job.job_id} />}
         </div>
       </main>
     </>
