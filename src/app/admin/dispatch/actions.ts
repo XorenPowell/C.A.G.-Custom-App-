@@ -49,6 +49,27 @@ export async function saveBookCommission(bookId: string, percent: string): Promi
   return { error: null, message: `Saved. ${data ?? 0} open job${data === 1 ? "" : "s"} updated.` };
 }
 
+/** One reminder text rule (migration 094). Exactly one of minutes / at is set: minutes before start, or a local "HH:MM" time. */
+export async function saveReminderRule(input: {
+  key: string;
+  enabled: boolean;
+  minutes: number | null;
+  at: string | null;
+}): Promise<DispatchResult> {
+  const denied = await localAdminOnly();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_reminder_rule", {
+    p_key: input.key,
+    p_enabled: input.enabled,
+    p_minutes: input.minutes === null ? null : Math.round(input.minutes),
+    p_at: input.at,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/admin/dispatch");
+  return { error: null, message: "Saved." };
+}
+
 /** The be-online minimum (minutes before arrival). Seats start here; dispatchers may only raise it. */
 export async function saveOnlineLeadMin(minutes: number): Promise<DispatchResult> {
   const denied = await localAdminOnly();

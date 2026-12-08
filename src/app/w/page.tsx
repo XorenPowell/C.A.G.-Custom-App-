@@ -6,9 +6,19 @@ import ProfileTasks from "@/components/ProfileTasks";
 import { getMyRemovedJobs } from "@/lib/worker-money";
 import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "./worker-jobs";
 import AutoRefresh from "@/ui/AutoRefresh";
+import { workerStage, type StageTone } from "./worker-stage";
+
+const STAGE_PILL: Record<StageTone, string> = {
+  offer: "bg-[#0f1b2e] text-white",
+  wait: "bg-[rgba(232,163,61,0.18)] text-[#7a4f10]",
+  info: "bg-[var(--c-accent-soft)] text-[var(--c-accent)]",
+  go: "bg-[rgba(31,157,97,0.14)] text-[#14683f]",
+  bad: "bg-[rgba(200,64,47,0.12)] text-[#a3301f]",
+};
 
 function JobCard({ j, action }: { j: WorkerJobRow; action?: React.ReactNode }) {
   const pay = payLine(j);
+  const stage = workerStage(j);
   return (
     <li className="card card-pad">
       <Link href={`/w/jobs/${j.job_id}`} className="block">
@@ -16,8 +26,8 @@ function JobCard({ j, action }: { j: WorkerJobRow; action?: React.ReactNode }) {
           <span className="font-heading font-semibold">{j.title || j.service || j.job_number}</span>
           <span className="shrink-0 text-xs text-[var(--text-faint)]">{j.job_number}</span>
         </div>
-        <div className="mt-1 text-sm">
-          {j.worker_status}
+        <div className="mt-1 flex flex-wrap items-center gap-x-1 text-sm">
+          <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${STAGE_PILL[stage.tone]}`}>{stage.short}</span>
           {j.zone ? ` · ${j.zone}` : ""}
           {` · ${j.seats_taken} of ${j.seats_needed} seats`}
         </div>

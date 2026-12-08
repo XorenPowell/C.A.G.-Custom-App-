@@ -25,6 +25,10 @@ export type WorkerJobRow = {
   worker_status: string;
   job_date: string | null;
   arrival_time: string | null;
+  /** The confirmed arrival window's end, once the start time is set. */
+  arrival_end_time: string | null;
+  /** The start time is set (confirmed), by the crew's availability or the dispatcher (migration 094). */
+  time_set: boolean;
   on_crew: boolean;
   my_job_worker_id: string | null;
   offer_outcome: string | null;
@@ -59,7 +63,7 @@ export type WorkerJobRow = {
 };
 
 export const WORKER_LIST_COLUMNS =
-  "job_id, job_number, title, service, zone, status, worker_status, job_date, arrival_time, on_crew, " +
+  "job_id, job_number, title, service, zone, status, worker_status, job_date, arrival_time, arrival_end_time, time_set, on_crew, " +
   "my_job_worker_id, offer_outcome, expires_at, offer_opened_at, offer_held_at, offer_hold_minutes, arrival_windows, seats_needed, seats_taken, my_entity_kind, my_seat_role, open_seats, my_crew_seats, stop_count, be_online_by, my_is_leader, my_is_point_of_contact, estimated_pay, quote_type, " +
   "quote_hourly_rate, quote_min_hours, quote_est_hours, transfer_fee_percent";
 

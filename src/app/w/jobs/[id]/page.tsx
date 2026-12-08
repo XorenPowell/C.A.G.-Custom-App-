@@ -15,6 +15,8 @@ import NewTimeCard from "./NewTimeCard";
 import WorkerJobActions, { type DoneSlide, type MyPhoto } from "./WorkerJobActions";
 import { WORKER_LIST_COLUMNS, payLine, seatLine, type WorkerJobRow } from "../../worker-jobs";
 import AutoRefresh from "@/ui/AutoRefresh";
+import StageBanner from "../../StageBanner";
+import { workerStage } from "../../worker-stage";
 
 type Detail = WorkerJobRow & {
   my_available_date: string | null;
@@ -132,10 +134,10 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
         <h1 className="font-heading text-[30px] font-extrabold leading-[1.18] tracking-[-0.45px] text-[var(--c-text)]">
           {j.title || j.service || j.job_number}
         </h1>
-        <p className="text-[15px] text-[var(--c-muted)]">
-          {j.status === "time_changed" ? "New time, confirming" : j.worker_status} · {j.job_number}
-        </p>
+        <p className="text-[15px] text-[var(--c-muted)]">{j.job_number}</p>
       </div>
+
+      <StageBanner stage={workerStage(j)} />
 
       {j.status === "time_changed" && j.on_crew && timeRow && (
         <NewTimeCard
@@ -186,7 +188,11 @@ export default async function WorkerJobPage({ params }: { params: Promise<{ id: 
         {j.job_date && (
           <Row label="When">
             {dateLongDisplayNoYear(j.job_date)}
-            {j.arrival_time ? ` · ${timeDisplay(j.arrival_time)}` : ""}
+            {j.on_crew && !j.time_set && !["On the way", "Working", "Pending balance", "Completed"].includes(j.status)
+              ? " · start time not set yet"
+              : j.arrival_time
+                ? ` · ${timeDisplay(j.arrival_time)}${j.arrival_end_time ? ` – ${timeDisplay(j.arrival_end_time)}` : ""}`
+                : ""}
           </Row>
         )}
         {j.zone && <Row label="Area">{j.zone}</Row>}

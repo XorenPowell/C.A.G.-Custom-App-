@@ -315,7 +315,8 @@ export default function WorkerJobActions({
         </div>
       )}
 
-      {!started && (
+      {/* A seat can be given back only until the job is booked. */}
+      {["Quote accepted", "Assigned", "Pending deposit"].includes(status) && (
         <div>
           {!givingBack ? (
             <button type="button" className="link min-h-11 text-[15px] font-semibold" onClick={() => setGivingBack(true)}>

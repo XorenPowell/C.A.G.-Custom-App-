@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getMyProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
-import { BookCommissionRow, OfferTimingForm, OnlineLeadForm } from "./DispatchForms";
+import { BookCommissionRow, OfferTimingForm, OnlineLeadForm, ReminderRulesForm } from "./DispatchForms";
 import AutoRefresh from "@/ui/AutoRefresh";
 
 // Dispatch settings the Local Admin owns: how long offers wait (and how much
@@ -12,13 +12,14 @@ export default async function DispatchSettingsPage() {
   if (me.role !== "local_admin") redirect("/");
 
   const supabase = await createClient();
-  const [settingsRes, booksRes] = await Promise.all([
+  const [settingsRes, booksRes, rulesRes] = await Promise.all([
     supabase
       .from("settings")
       .select("offer_open_seconds, offer_accept_seconds, need_time_default_minutes, need_time_max_minutes, default_commission_percent, online_lead_minutes_default")
       .eq("id", true)
       .maybeSingle(),
     supabase.from("dispatch_books").select("id, name, owner_id, commission_percent").order("name"),
+    supabase.from("job_reminder_rules").select("key, label, minutes_before, at_local_time, enabled").order("sort_order"),
   ]);
   const ownerIds = (booksRes.data ?? []).map((b) => b.owner_id).filter((x): x is string => !!x);
   const ownersRes = ownerIds.length
@@ -78,6 +79,24 @@ export default async function DispatchSettingsPage() {
               />
             ))}
           </ul>
+        </div>
+        <div className="card">
+          <div className="section-title">Reminder texts</div>
+          <div className="card-pad">
+            {rulesRes.error ? (
+              <p className="muted text-sm">Reminder settings appear once migration 094 is applied.</p>
+            ) : (
+              <ReminderRulesForm
+                rules={(rulesRes.data ?? []).map((r) => ({
+                  key: r.key,
+                  label: r.label,
+                  minutes_before: r.minutes_before,
+                  at_local_time: r.at_local_time,
+                  enabled: r.enabled,
+                }))}
+              />
+            )}
+          </div>
         </div>
       </div>
     </section>

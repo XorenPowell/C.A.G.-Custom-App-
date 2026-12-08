@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveBookCommission, saveOfferTiming, saveOnlineLeadMin } from "./actions";
+import { saveBookCommission, saveOfferTiming, saveOnlineLeadMin, saveReminderRule } from "./actions";
 
 function Feedback({ error, message }: { error: string | null; message: string | null }) {
   if (error)
@@ -67,6 +67,102 @@ export function OfferTimingForm(props: { open: number; accept: number; holdDefau
       </button>
       <Feedback error={error} message={message} />
     </div>
+  );
+}
+
+export type ReminderRule = {
+  key: string;
+  label: string;
+  minutes_before: number | null;
+  at_local_time: string | null;
+  enabled: boolean;
+};
+
+/** Reminder texts to a booked job's crew: on/off, and when (minutes before start, or a time of day). */
+export function ReminderRulesForm({ rules }: { rules: ReminderRule[] }) {
+  return (
+    <div className="space-y-3">
+      <ul className="divide-y divide-[var(--color-line)]">
+        {rules.map((r) => (
+          <ReminderRuleRow key={r.key} rule={r} />
+        ))}
+      </ul>
+      <p className="muted text-xs">
+        Texts go to the crew of each booked job. They send once Twilio is connected; until then they show in the app.
+      </p>
+    </div>
+  );
+}
+
+function ReminderRuleRow({ rule }: { rule: ReminderRule }) {
+  const router = useRouter();
+  const usesMinutes = rule.minutes_before !== null;
+  const [enabled, setEnabled] = useState(rule.enabled);
+  const [minutes, setMinutes] = useState(rule.minutes_before ?? 0);
+  const [at, setAt] = useState(rule.at_local_time ? rule.at_local_time.slice(0, 5) : "07:00");
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <li className="card-pad flex flex-col gap-2 py-2 sm:flex-row sm:items-center">
+      <label className="flex flex-1 items-center gap-2 font-semibold">
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(e) => setEnabled(e.target.checked)}
+          aria-label={`Send “${rule.label}” texts`}
+        />
+        <span>{rule.label}</span>
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        {usesMinutes ? (
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={1440}
+            className="input w-24"
+            value={minutes}
+            onChange={(e) => setMinutes(Number(e.target.value))}
+            aria-label={`${rule.label}: minutes before start`}
+          />
+        ) : (
+          <input
+            type="time"
+            className="input w-32"
+            value={at}
+            onChange={(e) => setAt(e.target.value)}
+            aria-label={`${rule.label}: time of day`}
+          />
+        )}
+        <span className="text-sm">{usesMinutes ? "minutes before start" : "time of day"}</span>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              setError(null);
+              setMessage(null);
+              const res = await saveReminderRule({
+                key: rule.key,
+                enabled,
+                minutes: usesMinutes ? minutes : null,
+                at: usesMinutes ? null : at || null,
+              });
+              if (res.error) setError(res.error);
+              else {
+                setMessage(res.message ?? "Saved.");
+                router.refresh();
+              }
+            })
+          }
+        >
+          {pending ? "Saving…" : "Save"}
+        </button>
+      </div>
+      <Feedback error={error} message={message} />
+    </li>
   );
 }
 
