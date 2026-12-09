@@ -79,3 +79,24 @@ export async function resolveTimeChange(jobId: string): Promise<StatusResult> {
   revalidatePath("/");
   return { error: null };
 }
+
+/**
+ * Local Admin only: move a job back one step for a mistake (migration 095).
+ * Also undoes the crew's matching slide, so their phones match the ticket.
+ */
+export async function stepBackJob(jobId: string, reason: string): Promise<StatusResult> {
+  const me = await getMyProfile();
+  if (!me || me.status !== "active" || me.role !== "local_admin") {
+    return { error: "Only the Local Admin can move a job back." };
+  }
+  if (reason.trim() === "") return { error: "Say why it is moving back." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("step_back_job", { p_job: jobId, p_reason: reason.trim() });
+  if (error) return { error: error.message };
+  revalidatePath(`/jobs/${jobId}`);
+  revalidatePath("/jobs");
+  revalidatePath("/");
+  revalidatePath("/w");
+  revalidatePath(`/w/jobs/${jobId}`);
+  return { error: null };
+}

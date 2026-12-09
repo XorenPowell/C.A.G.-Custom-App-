@@ -39,6 +39,16 @@ import CrewAssign, { type CrewOffer } from "@/components/CrewAssign";
 import TimeChangeCard, { type TimeAnswer } from "@/components/TimeChangeCard";
 import { createClient } from "@/lib/supabase/server";
 import AutoRefresh from "@/ui/AutoRefresh";
+import StepBackButton from "@/components/StepBackButton";
+
+/** Where the Local Admin can move a job back to (step_back_target, migration 095). */
+const STEP_BACK: Record<string, string> = {
+  "Pending deposit": "Assigned",
+  Booked: "Pending deposit",
+  "On the way": "Booked",
+  Working: "On the way",
+  "Pending balance": "Working",
+};
 
 export default async function JobDetailPage({
   params,
@@ -344,15 +354,20 @@ export default async function JobDetailPage({
                   tone={tone}
                   after={AFTER[job.status]}
                   head={
-                    <JobStatusActions
-                      jobId={job.id}
-                      currentStatus={job.status}
-                      currentIsClosed={currentIsClosed}
-                      moves={statusMoves}
-                      labelFor={labelFor}
-                      endingStatuses={endingStatuses}
-                      hideNowLabel
-                    />
+                    <>
+                      <JobStatusActions
+                        jobId={job.id}
+                        currentStatus={job.status}
+                        currentIsClosed={currentIsClosed}
+                        moves={statusMoves}
+                        labelFor={labelFor}
+                        endingStatuses={endingStatuses}
+                        hideNowLabel
+                      />
+                      {isLocalAdmin && STEP_BACK[job.status] && (
+                        <StepBackButton jobId={job.id} to={labelFor[STEP_BACK[job.status]] ?? STEP_BACK[job.status]} />
+                      )}
+                    </>
                   }
                 >
                   <NowDetails
