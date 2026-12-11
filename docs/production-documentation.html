@@ -221,7 +221,7 @@
   </table>
 
   <h2 class="h2">Planned: Square quote, deposit and final invoice flow</h2>
-  <p class="sub">Owner's flow, 2026-12-11. Tested on Square sandbox: after a deposit is paid, Square refuses to change the invoice's line items or service charges (403), so the final amount is a second invoice. Square's API has no estimates, so the quote is the app's own.</p>
+  <p class="sub"><b>Decision 2026-12-11: Square collects payment only.</b> The app owns the quote, acceptance, live balance and invoice view (the customer's existing job ticket); deposit and final amounts are paid through Square hosted payment links. Owner's flow, 2026-12-11. Tested on Square sandbox: after a deposit is paid, Square refuses to change the invoice's line items or service charges (403), so the final amount is a second invoice. Square's API has no estimates, so the quote is the app's own.</p>
   <table class="flow">
     <thead><tr><th>#</th><th>Step</th><th>Status</th></tr></thead>
     <tbody>
