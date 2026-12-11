@@ -82,3 +82,45 @@ export async function syncCatalog(): Promise<number> {
   }
   return rows.length;
 }
+
+export type PaymentKind = "deposit" | "balance";
+
+/** Square's tip prompt is on for the balance only; a deposit never takes a tip. */
+export async function createPaymentLink(args: {
+  jobId: string;
+  kind: PaymentKind;
+  /** The one line item the customer sees, e.g. "Deposit (50% of quote)". */
+  name: string;
+  cents: number;
+  buyerEmail?: string | null;
+}): Promise<{ url: string; linkId: string; orderId: string; version: number }> {
+  const { jobId, kind, name, cents, buyerEmail } = args;
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "");
+  const res = await square<{
+    payment_link: { id: string; version: number; order_id: string; url: string };
+  }>("/v2/online-checkout/payment-links", {
+    method: "POST",
+    body: JSON.stringify({
+      idempotency_key: crypto.randomUUID(),
+      order: {
+        location_id: process.env.SQUARE_LOCATION_ID,
+        reference_id: jobId,
+        metadata: { job_id: jobId, kind },
+        line_items: [
+          {
+            name,
+            quantity: "1",
+            base_price_money: { amount: cents, currency: "USD" },
+          },
+        ],
+      },
+      checkout_options: {
+        allow_tipping: kind === "balance",
+        redirect_url: `${site}/c/jobs/${jobId}`,
+      },
+      ...(buyerEmail ? { pre_populated_data: { buyer_email: buyerEmail } } : {}),
+    }),
+  });
+  const l = res.payment_link;
+  return { url: l.url, linkId: l.id, orderId: l.order_id, version: l.version };
+}

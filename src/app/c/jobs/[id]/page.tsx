@@ -108,6 +108,19 @@ function CrewList({ crew }: { crew: TicketCrew[] }) {
   );
 }
 
+type Deposit = { status: string; amount_invoiced: number | null; pay_url: string | null };
+
+function DepositPay({ d }: { d: Deposit }) {
+  if (d.status === "paid") return <p className="text-[15px] font-semibold text-[var(--c-text)]">Deposit paid</p>;
+  const url = d.pay_url && /^https:\/\//i.test(d.pay_url) ? d.pay_url : null;
+  if (!url) return null;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-primary ui-btn-lg w-full text-[17px]">
+      Pay deposit {money(d.amount_invoiced ?? 0)}
+    </a>
+  );
+}
+
 function ArrivalText({ j }: { j: Job }) {
   if (!j.job_date) return <p className="text-[15px] text-[var(--c-muted)]">We&apos;ll confirm your arrival time soon.</p>;
   const range =
@@ -203,7 +216,7 @@ export default async function CustomerJobPage({
   const showCrew = ["time_changed", "Booked", "On the way", "Working", "Pending balance", "Completed"].includes(s);
   const showBill = s === "Pending balance" || s === "Completed";
 
-  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes, linesRes] = await Promise.all([
+  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes, linesRes, depositRes] = await Promise.all([
     showCrew ? getTicketCrew(id) : Promise.resolve({ crew: [] as TicketCrew[], error: null }),
     ["Booked", "On the way", "Working", "Pending balance", "time_changed"].includes(s) ? getTicketPoc(id) : Promise.resolve(null),
     showBill ? getCustomerBill(id) : Promise.resolve({ bill: null, error: null }),
@@ -225,7 +238,11 @@ export default async function CustomerJobPage({
     s === "Quoted"
       ? supabase.from("job_quote_lines").select("id, name, qty, unit_price_cents, note").eq("job_id", id).order("sort")
       : Promise.resolve({ data: [], error: null }),
+    s === "Pending deposit" || s === "Booked"
+      ? supabase.rpc("my_job_deposit", { p_job: id })
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  const deposit = ((depositRes.data ?? []) as Deposit[])[0] ?? null;
 
   const agreementBody = (agreementRes.data as { body: string } | null)?.body ?? null;
   const agreementWaiting = ((waitingRes as { count: number | null }).count ?? 0) > 0;
@@ -237,7 +254,7 @@ export default async function CustomerJobPage({
   // Lines are what was itemized; one fee row makes them add up to the total the customer is quoted.
   const feeGap = Math.round(((j.quote_total ?? 0) - linesTotal) * 100) / 100;
   const poc = pocRes;
-  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, linesRes.error?.message].filter(Boolean) as string[];
+  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, linesRes.error?.message, depositRes.error?.message].filter(Boolean) as string[];
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -331,9 +348,10 @@ export default async function CustomerJobPage({
             <Heading>{s === "Pending deposit" ? "One more step before we book you" : "Your quote is accepted"}</Heading>
             <p className="text-[15px] text-[var(--c-muted)]">
               {s === "Pending deposit"
-                ? "A deposit is due before your job is booked. Your dispatcher will send you the details."
+                ? "Pay your deposit to book your job."
                 : "We're lining up your crew. You'll hear from us as soon as it's booked."}
             </p>
+            {deposit && <DepositPay d={deposit} />}
             <ArrivalText j={j} />
           </>
         )}
@@ -349,6 +367,7 @@ export default async function CustomerJobPage({
         {["Booked", "On the way", "Working"].includes(s) && (
           <>
             <Heading>{s === "Booked" ? "You're booked" : s === "On the way" ? "Your crew is on the way" : "Your crew is working"}</Heading>
+            {deposit && <DepositPay d={deposit} />}
             <ArrivalText j={j} />
             {step >= 0 && (
               <div className="flex flex-col gap-2">

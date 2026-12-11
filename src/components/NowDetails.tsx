@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getJobRatings } from "@/lib/customer-ticket";
 import { instantTimeDisplay, money, num } from "@/lib/format";
 import type { JobFinancials } from "@/lib/types";
+import DepositLinkControls from "@/components/DepositLinkControls";
 
 export type NowSeat = {
   id: string;
@@ -12,7 +13,7 @@ export type NowSeat = {
 
 export type NowPayment = {
   status: string | null;
-  square_link: string | null;
+  pay_url: string | null;
   amount_invoiced: number | null;
   amount_paid: number | null;
 } | null;
@@ -99,8 +100,9 @@ export default async function NowDetails({
       <Box title="Deposit">
         <dl className="text-[14px]">
           <Row label="Deposit asked" value={payment?.amount_invoiced != null ? money(payment.amount_invoiced) : "Not set"} />
-          <Row label="Payment link" value={payment?.square_link ? (payment.status ?? "Sent") : "Not made yet"} />
+          <Row label="Payment link" value={payment?.pay_url ? (payment.status === "paid" ? "Paid" : "Sent, unpaid") : "Not made yet"} />
         </dl>
+        <DepositLinkControls jobId={jobId} url={payment?.pay_url ?? null} />
       </Box>
     );
   }

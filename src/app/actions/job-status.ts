@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getMyProfile } from "@/lib/profile";
+import { ensureDepositLink } from "@/lib/payments";
 
 // Moves a job to its next status. The database checks the move, the role and
 // the reason (set_job_status, migration 062). This only passes them on.
@@ -27,10 +28,27 @@ export async function setJobStatus(
   });
   if (error) return { error: error.message };
 
+  // Entering Pending deposit makes the deposit's pay link and sends it to the customer.
+  const link = actionKey === "request_deposit" ? await ensureDepositLink(jobId) : { error: null };
+
   revalidatePath(`/jobs/${jobId}`);
   revalidatePath("/jobs");
   revalidatePath("/");
-  return { error: null };
+  return { error: link.error && `Moved to Pending deposit, but the payment link failed: ${link.error}` };
+}
+
+/** Makes (or reuses) the deposit link for a job in Pending deposit, e.g. after a failed first try. */
+export async function makeDepositLink(jobId: string): Promise<StatusResult> {
+  const me = await getMyProfile();
+  if (!me || me.status !== "active" || (me.role !== "dispatcher" && me.role !== "local_admin")) {
+    return { error: "Only staff can do that." };
+  }
+  const supabase = await createClient();
+  const { data: job } = await supabase.from("jobs").select("status").eq("id", jobId).maybeSingle();
+  if (job?.status !== "Pending deposit") return { error: "This job is not waiting for a deposit." };
+  const res = await ensureDepositLink(jobId);
+  revalidatePath(`/jobs/${jobId}`);
+  return res;
 }
 
 /**

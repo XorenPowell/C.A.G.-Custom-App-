@@ -73,14 +73,14 @@ export default async function JobDetailPage({
     ]);
   const planned = await getScheduledForJob(id);
   const history = await getJobHistory(id);
-  // The customer payment link, due date and receipt (customer_payments, newest row).
-  const { data: payment } = await (await createClient())
+  // The job's payment rows: the older single invoice (link, due date, receipt) and the Square deposit.
+  const { data: paymentRows } = await (await createClient())
     .from("customer_payments")
-    .select("square_link, due_on, receipt_url, status, amount_invoiced, amount_paid")
+    .select("payment_kind, square_link, pay_url, due_on, receipt_url, status, amount_invoiced, amount_paid")
     .eq("job_id", id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order("created_at", { ascending: false });
+  const payment = paymentRows?.find((p) => p.payment_kind === null) ?? null;
+  const deposit = paymentRows?.find((p) => p.payment_kind === "deposit") ?? null;
   const { data: quoteLines } = await (await createClient())
     .from("job_quote_lines")
     .select("id, catalog_variation_id, name, qty, unit_price_cents, note, sort")
@@ -221,7 +221,7 @@ export default async function JobDetailPage({
     `Came in ${instantDisplay(job.created_at)}${serviceName ? ` · ${serviceName}` : ""}`,
     total !== null ? `${money(total)} ${job.quote_type === "estimate" ? "estimate" : "quote"} · accepted` : "Quote accepted",
     filledNames.length ? `${filledNames.join(" + ")}${timeSet ? ` · start ${timeDisplay(job.confirmed_arrival_time)}` : ""}` : null,
-    payment?.amount_paid ? `${money(Number(payment.amount_paid))} paid · booked` : "Booked",
+    deposit?.amount_paid ? `${money(Number(deposit.amount_paid))} paid · booked` : "Booked",
     job.completed_at ? `Finished ${instantDisplay(job.completed_at)}` : "Crew finished",
     paid ? `${money(paid)} paid` : "Paid",
     null,
@@ -381,7 +381,7 @@ export default async function JobDetailPage({
                     status={job.status}
                     quoteType={job.quote_type}
                     financials={financials}
-                    payment={payment}
+                    payment={deposit}
                     seats={nowSeats}
                     totalInvoicePaid={Number(job.total_invoice_paid) || 0}
                     completedAt={job.completed_at}
