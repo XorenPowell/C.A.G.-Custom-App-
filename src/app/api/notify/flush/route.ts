@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
+import { brandedText, sendSms } from "@/lib/twilio";
 
 // Sends queued texts and emails. Called every minute by the database (pg_cron
 // through pg_net) with the shared secret in x-cron-secret.
@@ -21,34 +22,15 @@ function fullLink(link: string | null): string | null {
   return base ? base + link : null;
 }
 
-function toE164(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  if (raw.trim().startsWith("+")) return "+" + digits;
-  if (digits.length === 10) return "+1" + digits;
-  if (digits.length === 11 && digits.startsWith("1")) return "+" + digits;
-  return "+" + digits;
-}
-
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+/** A queued notice as a text: business name first, "Reply STOP to opt out." last. */
 async function sendText(to: string, title: string, body: string | null, link: string | null) {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  const service = process.env.TWILIO_MESSAGING_SERVICE_SID;
-  if (!sid || !token || !service) return { skip: "Text is not set up (Twilio keys missing)." };
-  const url = fullLink(link);
-  const message = [title, body, url].filter(Boolean).join("\n");
-  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-    method: "POST",
-    headers: {
-      Authorization: "Basic " + Buffer.from(`${sid}:${token}`).toString("base64"),
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({ To: toE164(to), MessagingServiceSid: service, Body: message }),
-  });
-  if (!res.ok) return { error: `Twilio ${res.status}: ${(await res.text()).slice(0, 300)}` };
+  const res = await sendSms(to, brandedText(title, body, fullLink(link)));
+  if ("error" in res) return { error: res.error };
+  if ("skip" in res) return { skip: res.skip };
   return {};
 }
 

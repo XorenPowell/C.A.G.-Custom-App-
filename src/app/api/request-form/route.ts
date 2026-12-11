@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { geocodeAddress } from "@/lib/geocode";
 import { parseRequestForm, REQUIRED_IDS } from "@/lib/request-form";
+import { SMS_OPT_IN_CONFIRMATION, sendSms } from "@/lib/twilio";
 
 // The job questionnaire's API, used by the Wix block (wix/request-form.html).
 // GET returns the questions the Local Admin set. POST saves a finished form.
@@ -171,5 +172,10 @@ export async function POST(req: NextRequest) {
     p_user_agent: req.headers.get("user-agent"),
   });
   if (consentError) console.error("record_sms_consent failed:", consentError.message);
+  // Ticking the box sends one confirmation text (carriers expect it).
+  if (!consentError && consent?.agreed === true && phone) {
+    const sent = await sendSms(phone, SMS_OPT_IN_CONFIRMATION).catch((e) => ({ error: String(e) }));
+    if ("error" in sent) console.error("opt-in confirmation text failed:", sent.error);
+  }
   return NextResponse.json({ ok: true, jobNumber }, { headers });
 }
