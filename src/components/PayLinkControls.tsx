@@ -2,11 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { makeDepositLink } from "@/app/actions/job-status";
+import { makeBalanceLink, makeDepositLink } from "@/app/actions/job-status";
 import Button from "@/ui/Button";
 
-/** Staff: copy the customer's deposit link, or make it when the first try failed. */
-export default function DepositLinkControls({ jobId, url }: { jobId: string; url: string | null }) {
+/** Staff: copy the customer's deposit or balance link, or make it when the first try failed. */
+export default function PayLinkControls({ jobId, url, kind }: { jobId: string; url: string | null; kind: "deposit" | "balance" }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [note, setNote] = useState<string | null>(null);
@@ -26,13 +26,13 @@ export default function DepositLinkControls({ jobId, url }: { jobId: string; url
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const res = await makeDepositLink(jobId);
+              const res = await (kind === "deposit" ? makeDepositLink : makeBalanceLink)(jobId);
               setNote(res.error);
               if (!res.error) router.refresh();
             })
           }
         >
-          {pending ? "Making…" : "Make deposit link"}
+          {pending ? "Making…" : `Make ${kind} link`}
         </Button>
       )}
       {note && <p role="status" className="text-[13px] text-[var(--c-muted)]">{note}</p>}

@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getJobRatings } from "@/lib/customer-ticket";
 import { instantTimeDisplay, money, num } from "@/lib/format";
 import type { JobFinancials } from "@/lib/types";
-import DepositLinkControls from "@/components/DepositLinkControls";
+import PayLinkControls from "@/components/PayLinkControls";
 
 export type NowSeat = {
   id: string;
@@ -38,6 +38,17 @@ function Box({ title, children }: { title: string; children: React.ReactNode }) 
   );
 }
 
+function BalanceBox({ jobId, balance }: { jobId: string; balance: NowPayment }) {
+  return (
+    <Box title="Balance so far">
+      <dl className="text-[14px]">
+        <Row label="Link amount" value={balance?.amount_invoiced != null ? money(balance.amount_invoiced) : "Not made"} />
+      </dl>
+      <PayLinkControls jobId={jobId} url={balance?.pay_url ?? null} kind="balance" />
+    </Box>
+  );
+}
+
 function where(slides: Slide[]): string {
   const last = slides[slides.length - 1];
   if (!last) return "Not started";
@@ -59,6 +70,7 @@ export default async function NowDetails({
   quoteType,
   financials,
   payment,
+  balance = null,
   seats,
   totalInvoicePaid,
   completedAt = null,
@@ -70,6 +82,7 @@ export default async function NowDetails({
   quoteType: "fixed" | "estimate" | null;
   financials: JobFinancials | null;
   payment: NowPayment;
+  balance?: NowPayment;
   seats: NowSeat[];
   totalInvoicePaid: number;
 }) {
@@ -102,7 +115,7 @@ export default async function NowDetails({
           <Row label="Deposit asked" value={payment?.amount_invoiced != null ? money(payment.amount_invoiced) : "Not set"} />
           <Row label="Payment link" value={payment?.pay_url ? (payment.status === "paid" ? "Paid" : "Sent, unpaid") : "Not made yet"} />
         </dl>
-        <DepositLinkControls jobId={jobId} url={payment?.pay_url ?? null} />
+        <PayLinkControls jobId={jobId} url={payment?.pay_url ?? null} kind="deposit" />
       </Box>
     );
   }
@@ -120,6 +133,7 @@ export default async function NowDetails({
     const photos = (photoRes.data ?? []) as { job_worker_id: string | null }[];
     if (seats.length === 0) return null;
     return (
+      <>
       <Box title="Crew progress">
         <ul className="flex flex-col gap-1 text-[14px]">
           {seats.map((s) => {
@@ -138,6 +152,8 @@ export default async function NowDetails({
           })}
         </ul>
       </Box>
+      {status === "Working" && <BalanceBox jobId={jobId} balance={balance} />}
+      </>
     );
   }
 
@@ -158,9 +174,13 @@ export default async function NowDetails({
           <Row label="Total" value={financials ? money(financials.target_total_invoice) : "—"} strong />
           <Row label="Paid" value={money(paid)} />
           {payment?.status && <Row label="Payment" value={payment.status.replace(/_/g, " ")} />}
+          {status === "Pending balance" && balance?.amount_invoiced != null && (
+            <Row label="Balance link" value={`${money(balance.amount_invoiced)}${balance.status === "paid" ? ", paid" : ""}`} />
+          )}
           {status === "Completed" && completedAt && <Row label="Completed" value={instantTimeDisplay(completedAt)} />}
           {status === "Completed" && <Row label="Rating" value={ratings?.error ? "Could not load" : avg ? `${avg} of 5` : "None yet"} />}
         </dl>
+        {status === "Pending balance" && <PayLinkControls jobId={jobId} url={balance?.pay_url ?? null} kind="balance" />}
       </Box>
     );
   }

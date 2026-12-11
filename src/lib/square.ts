@@ -83,6 +83,24 @@ export async function syncCatalog(): Promise<number> {
   return rows.length;
 }
 
+/** Sets the price of an unpaid link's single line item; the link then shows the new total. */
+export async function updateOrderAmount(orderId: string, cents: number): Promise<void> {
+  const { order } = await square<{
+    order: { location_id: string; version: number; line_items: { uid: string }[] };
+  }>(`/v2/orders/${orderId}`);
+  await square(`/v2/orders/${orderId}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      idempotency_key: crypto.randomUUID(),
+      order: {
+        location_id: order.location_id,
+        version: order.version,
+        line_items: [{ uid: order.line_items[0].uid, base_price_money: { amount: cents, currency: "USD" } }],
+      },
+    }),
+  });
+}
+
 export type PaymentKind = "deposit" | "balance";
 
 /** Square's tip prompt is on for the balance only; a deposit never takes a tip. */

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getMyProfile } from "@/lib/profile";
-import { ensureDepositLink, ensureDepositLinkIfDue } from "@/lib/payments";
+import { ensureDepositLink, ensureDepositLinkIfDue, syncBalanceLink } from "@/lib/payments";
 
 // Moves a job to its next status. The database checks the move, the role and
 // the reason (set_job_status, migration 062). This only passes them on.
@@ -32,6 +32,7 @@ export async function setJobStatus(
   const link = await (actionKey === "request_deposit"
     ? ensureDepositLink(jobId)
     : ensureDepositLinkIfDue(jobId).then(() => ({ error: null })));
+  await syncBalanceLink(jobId);
 
   revalidatePath(`/jobs/${jobId}`);
   revalidatePath("/jobs");
@@ -49,6 +50,17 @@ export async function makeDepositLink(jobId: string): Promise<StatusResult> {
   const { data: job } = await supabase.from("jobs").select("status").eq("id", jobId).maybeSingle();
   if (job?.status !== "Pending deposit") return { error: "This job is not waiting for a deposit." };
   const res = await ensureDepositLink(jobId);
+  revalidatePath(`/jobs/${jobId}`);
+  return res;
+}
+
+/** Makes (or updates) the balance link for a job that is working or waiting on its balance, and sends it once the crew has finished. */
+export async function makeBalanceLink(jobId: string): Promise<StatusResult> {
+  const me = await getMyProfile();
+  if (!me || me.status !== "active" || (me.role !== "dispatcher" && me.role !== "local_admin")) {
+    return { error: "Only staff can do that." };
+  }
+  const res = await syncBalanceLink(jobId);
   revalidatePath(`/jobs/${jobId}`);
   return res;
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { ensureDepositLinkIfDue } from "@/lib/payments";
+import { ensureDepositLinkIfDue, syncBalanceLink } from "@/lib/payments";
 import { getMyProfile } from "@/lib/profile";
 
 // What a worker does on their phone. The database checks every step
@@ -149,6 +149,7 @@ export async function slide(
     occurred_at: new Date().toISOString(),
   });
   if (error) return { error: error.message };
+  if (kind === "arrive" || kind === "complete") await syncBalanceLink(jobId);
   refresh(jobId);
   return { error: null };
 }
@@ -228,6 +229,7 @@ export async function arriveWithPhoto(jobId: string, formData: FormData): Promis
     occurred_at: new Date().toISOString(),
   });
   if (error) return { error: `The photo was saved, but Arrived was not: ${error.message}` };
+  await syncBalanceLink(jobId);
   refresh(jobId);
   return { error: null, message: "Arrived. Your clock has started." };
 }

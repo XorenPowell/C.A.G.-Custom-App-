@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getMyProfile } from "@/lib/profile";
+import { syncBalanceLink } from "@/lib/payments";
 import {
   fail,
   orNull,
@@ -210,6 +211,9 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
     );
     if (costError) return fail(costError.message);
   }
+
+  // Edited hours or costs while the balance is unpaid: the link follows.
+  await syncBalanceLink(jobId);
 
   revalidatePath("/jobs", "layout");
   revalidatePath("/roster", "layout");

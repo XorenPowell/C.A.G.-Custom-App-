@@ -81,6 +81,7 @@ export default async function JobDetailPage({
     .order("created_at", { ascending: false });
   const payment = paymentRows?.find((p) => p.payment_kind === null) ?? null;
   const deposit = paymentRows?.find((p) => p.payment_kind === "deposit") ?? null;
+  const balance = paymentRows?.find((p) => p.payment_kind === "balance") ?? null;
   const { data: quoteLines } = await (await createClient())
     .from("job_quote_lines")
     .select("id, catalog_variation_id, name, qty, unit_price_cents, note, sort")
@@ -382,6 +383,7 @@ export default async function JobDetailPage({
                     quoteType={job.quote_type}
                     financials={financials}
                     payment={deposit}
+                    balance={balance}
                     seats={nowSeats}
                     totalInvoicePaid={Number(job.total_invoice_paid) || 0}
                     completedAt={job.completed_at}

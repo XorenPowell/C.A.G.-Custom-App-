@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { dateLongDisplayNoYear, dateDisplay, money, phoneDisplay, phoneLinkTarget, timeDisplay } from "@/lib/format";
+import { dateLongDisplayNoYear, dateDisplay, instantTimeDisplay, money, phoneDisplay, phoneLinkTarget, timeDisplay } from "@/lib/format";
 import {
   getCustomerBill,
   getJobRatings,
@@ -121,6 +121,24 @@ function DepositPay({ d }: { d: Deposit }) {
   );
 }
 
+type Balance = { status: string; amount_invoiced: number | null; pay_url: string | null; link_updated_at: string | null };
+
+/** The running balance while the crew works, so it can be compared with the quote. */
+function BalancePay({ b }: { b: Balance }) {
+  const url = b.pay_url && /^https:\/\//i.test(b.pay_url) ? b.pay_url : null;
+  if (b.status === "paid") return <p className="text-[15px] font-semibold text-[var(--c-text)]">Balance paid</p>;
+  return (
+    <div className="flex flex-col gap-2">
+      <Line label={`Balance so far${b.link_updated_at ? ` · updated ${instantTimeDisplay(b.link_updated_at)}` : ""}`} value={money(b.amount_invoiced ?? 0)} strong />
+      {url && (
+        <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-primary ui-btn-lg w-full text-[17px]">
+          Pay balance
+        </a>
+      )}
+    </div>
+  );
+}
+
 function ArrivalText({ j }: { j: Job }) {
   if (!j.job_date) return <p className="text-[15px] text-[var(--c-muted)]">We&apos;ll confirm your arrival time soon.</p>;
   const range =
@@ -216,7 +234,7 @@ export default async function CustomerJobPage({
   const showCrew = ["time_changed", "Booked", "On the way", "Working", "Pending balance", "Completed"].includes(s);
   const showBill = s === "Pending balance" || s === "Completed";
 
-  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes, linesRes, depositRes] = await Promise.all([
+  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes, linesRes, depositRes, balanceRes] = await Promise.all([
     showCrew ? getTicketCrew(id) : Promise.resolve({ crew: [] as TicketCrew[], error: null }),
     ["Booked", "On the way", "Working", "Pending balance", "time_changed"].includes(s) ? getTicketPoc(id) : Promise.resolve(null),
     showBill ? getCustomerBill(id) : Promise.resolve({ bill: null, error: null }),
@@ -241,7 +259,9 @@ export default async function CustomerJobPage({
     s === "Pending deposit" || s === "Booked"
       ? supabase.rpc("my_job_deposit", { p_job: id })
       : Promise.resolve({ data: [], error: null }),
+    s === "Working" ? supabase.rpc("my_job_balance", { p_job: id }) : Promise.resolve({ data: [], error: null }),
   ]);
+  const balance = ((balanceRes.data ?? []) as Balance[])[0] ?? null;
   const deposit = ((depositRes.data ?? []) as Deposit[])[0] ?? null;
 
   const agreementBody = (agreementRes.data as { body: string } | null)?.body ?? null;
@@ -254,7 +274,7 @@ export default async function CustomerJobPage({
   // Lines are what was itemized; one fee row makes them add up to the total the customer is quoted.
   const feeGap = Math.round(((j.quote_total ?? 0) - linesTotal) * 100) / 100;
   const poc = pocRes;
-  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, linesRes.error?.message, depositRes.error?.message].filter(Boolean) as string[];
+  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, linesRes.error?.message, depositRes.error?.message, balanceRes.error?.message].filter(Boolean) as string[];
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -368,6 +388,7 @@ export default async function CustomerJobPage({
           <>
             <Heading>{s === "Booked" ? "You're booked" : s === "On the way" ? "Your crew is on the way" : "Your crew is working"}</Heading>
             {deposit && <DepositPay d={deposit} />}
+            {balance && <BalancePay b={balance} />}
             <ArrivalText j={j} />
             {step >= 0 && (
               <div className="flex flex-col gap-2">
