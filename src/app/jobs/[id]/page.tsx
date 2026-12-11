@@ -423,7 +423,7 @@ export default async function JobDetailPage({
           <Stack>
             {/* One place for contact: call or text, log what happened and book the
                 next call, the planned actions, and the history. */}
-            <Section collapsible defaultOpen={jobOpen} title={`Contact and follow-up (${activity.length})`}>
+            <Section collapsible defaultOpen={false} title={`Contact and follow-up (${activity.length})`}>
               <CommsActions
                 job={{
                   job_id: job.job_id,
