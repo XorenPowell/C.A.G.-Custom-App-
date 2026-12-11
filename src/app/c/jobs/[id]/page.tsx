@@ -203,7 +203,7 @@ export default async function CustomerJobPage({
   const showCrew = ["time_changed", "Booked", "On the way", "Working", "Pending balance", "Completed"].includes(s);
   const showBill = s === "Pending balance" || s === "Completed";
 
-  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes] = await Promise.all([
+  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes, linesRes] = await Promise.all([
     showCrew ? getTicketCrew(id) : Promise.resolve({ crew: [] as TicketCrew[], error: null }),
     ["Booked", "On the way", "Working", "Pending balance", "time_changed"].includes(s) ? getTicketPoc(id) : Promise.resolve(null),
     showBill ? getCustomerBill(id) : Promise.resolve({ bill: null, error: null }),
@@ -222,6 +222,9 @@ export default async function CustomerJobPage({
     s === "Quoted"
       ? supabase.from("paperwork_requests").select("id", { count: "exact", head: true }).eq("status", "pending").ilike("title", "%agreement%")
       : Promise.resolve({ count: 0, error: null }),
+    s === "Quoted"
+      ? supabase.from("job_quote_lines").select("id, name, qty, unit_price_cents, note").eq("job_id", id).order("sort")
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const agreementBody = (agreementRes.data as { body: string } | null)?.body ?? null;
@@ -229,8 +232,12 @@ export default async function CustomerJobPage({
   const step = trackIndex(s);
   const hourly = j.quote_type === "estimate";
   const fees = (j.quote_total ?? 0) - (j.quote_crew_pay ?? 0) - (j.quote_other_costs ?? 0);
+  const quoteLines = (linesRes.data ?? []) as { id: string; name: string; qty: number; unit_price_cents: number; note: string | null }[];
+  const linesTotal = quoteLines.reduce((sum, l) => sum + Math.round(l.qty * l.unit_price_cents), 0) / 100;
+  // Lines are what was itemized; one fee row makes them add up to the total the customer is quoted.
+  const feeGap = Math.round(((j.quote_total ?? 0) - linesTotal) * 100) / 100;
   const poc = pocRes;
-  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error].filter(Boolean) as string[];
+  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, linesRes.error?.message].filter(Boolean) as string[];
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -267,9 +274,29 @@ export default async function CustomerJobPage({
               <QuoteHelp jobId={id} />
             </div>
             <div className="flex flex-col">
-              <Line label="Your crew" value={money(j.quote_crew_pay ?? 0)} />
-              {(j.quote_other_costs ?? 0) !== 0 && <Line label="Other costs" value={money(j.quote_other_costs ?? 0)} />}
-              <Line label="Fees" value={money(fees)} />
+              {quoteLines.length > 0 ? (
+                <>
+                  {quoteLines.map((l) => (
+                    <div key={l.id} className="py-[9px] text-[15px] text-[var(--c-text)]">
+                      <div className="flex justify-between gap-3">
+                        <span className="min-w-0">{l.name}</span>
+                        <span className="mono shrink-0 font-medium">{money(Math.round(l.qty * l.unit_price_cents) / 100)}</span>
+                      </div>
+                      <p className="text-[13px] text-[var(--c-muted)]">
+                        {l.qty} × {money(l.unit_price_cents / 100)}
+                        {l.note ? ` · ${l.note}` : ""}
+                      </p>
+                    </div>
+                  ))}
+                  {feeGap !== 0 && <Line label={feeGap > 0 ? "Service fee" : "Adjustment"} value={money(feeGap)} />}
+                </>
+              ) : (
+                <>
+                  <Line label="Your crew" value={money(j.quote_crew_pay ?? 0)} />
+                  {(j.quote_other_costs ?? 0) !== 0 && <Line label="Other costs" value={money(j.quote_other_costs ?? 0)} />}
+                  <Line label="Fees" value={money(fees)} />
+                </>
+              )}
               <div className="border-t border-[var(--c-border)]">
                 <Line label={j.quote_type === "fixed" ? "Total" : "Estimated total"} value={money(j.quote_total ?? 0)} strong />
               </div>

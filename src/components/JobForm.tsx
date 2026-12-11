@@ -17,6 +17,8 @@ import {
 } from "@/components/Form";
 import { saveJob, type JobPayload } from "@/app/actions/jobs";
 import { addSeat, deleteSeat } from "@/app/actions/crew";
+import QuoteLines from "@/components/QuoteLines";
+import type { QuoteLine } from "@/app/actions/quote-lines";
 import { optionsFor, type Lists } from "@/lib/lists";
 import { calculatedWorkerPay, effectiveWorkerPay, jobTotals, netWorkerPay } from "@/lib/calc";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
@@ -117,6 +119,9 @@ function Lockable({ locked, children }: { locked: boolean; children: React.React
   );
 }
 
+/** Statuses where the quote can still be changed (matches quote_lines_editable in migration 098). */
+const QUOTE_LINES_EDITABLE: string[] = ["Pending review", "Being reviewed"];
+
 type SectionKey = "customer" | "details" | "classification" | "scheduling" | "pay" | "costs" | "money" | "summary";
 
 /**
@@ -141,6 +146,7 @@ export default function JobForm({
   partnerships,
   settings,
   partnershipReferralId,
+  quoteLines = [],
 }: {
   job: JobFull | null;
   lists: Lists;
@@ -148,6 +154,7 @@ export default function JobForm({
   partnerships: { id: string; business_name: string }[];
   settings: Settings;
   partnershipReferralId: string | null;
+  quoteLines?: QuoteLine[];
 }) {
   const router = useRouter();
   const [pending, start] = useGlobalTransition();
@@ -918,6 +925,13 @@ export default function JobForm({
         })}
       </Lockable>
       </Section>
+
+      {/* ---------- customer quote lines ---------- */}
+      {job && (
+        <Section title={`Customer quote lines (${quoteLines.length})`} defaultOpen={quoteLines.length > 0 && QUOTE_LINES_EDITABLE.includes(job.status)}>
+          <QuoteLines jobId={job.id} lines={quoteLines} editable={QUOTE_LINES_EDITABLE.includes(job.status)} />
+        </Section>
+      )}
 
       {/* ---------- other job costs ---------- */}
       <Section title="Other job costs" defaultOpen={open("costs")}>

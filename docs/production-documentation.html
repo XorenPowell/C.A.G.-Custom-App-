@@ -225,7 +225,7 @@
   <table class="flow">
     <thead><tr><th>#</th><th>Step</th><th>Status</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Customer inquiry. Dispatcher reviews, fills details, builds the quote from catalog items (Square is the catalog).</td><td class="todo">Not started</td></tr>
+      <tr><td>1</td><td>Customer inquiry. Dispatcher reviews, fills details, builds the quote from catalog items (Square is the catalog).</td><td class="todo">Built 2026-12-11 (migration 098, job_quote_lines; picker on the job form, itemized on the customer ticket). Display only: not yet tied to the quote total</td></tr>
       <tr><td>2</td><td>The app sends the quote to the customer, who views and accepts it. The dispatcher is notified.</td><td class="todo">Not started. Square estimates are not in the API, so this is the app's quote page, to confirm</td></tr>
       <tr><td>3</td><td>Quote accepted AND crew filled, in any order: the deposit invoice is created and its link sent (text, email, in-app). Flat 50% of the quote, one invoice, labelled as the quote deposit.</td><td class="todo">Not started</td></tr>
       <tr><td>4</td><td>The quote stays as quoted. Hours logged on the job update a running balance, which the customer sees in the app and on a link once the crew is on site.</td><td class="todo">Not started. Open: update every 15 minutes from job start; Square cannot edit a sent invoice, so the live balance lives in the app</td></tr>
