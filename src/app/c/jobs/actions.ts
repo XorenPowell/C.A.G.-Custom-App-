@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { ensureDepositLinkIfDue } from "@/lib/payments";
 
 // Saves the first name a customer types when a linked job has none.
 export async function saveFirstName(formData: FormData) {
@@ -41,6 +42,9 @@ export async function acceptQuote(formData: FormData) {
         encodeURIComponent("Type your full name to sign the customer agreement, then accept."),
     );
   }
+
+  // The crew may already be full: the database then moves on to Pending deposit.
+  await ensureDepositLinkIfDue(jobId);
 
   revalidatePath("/c/jobs");
   revalidatePath(back);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { brandedText, sendSms } from "@/lib/twilio";
 import { sendPush } from "@/lib/web-push";
+import { retryMissingDepositLinks } from "@/lib/payments";
 
 // Sends queued texts, emails and push notifications. Called every minute by the database (pg_cron
 // through pg_net) with the shared secret in x-cron-secret.
@@ -109,5 +110,8 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ picked: rows.length, sent, failed, skipped });
+  // Safety net: deposit links that did not get made when the job reached Pending deposit.
+  const depositRetries = await retryMissingDepositLinks().catch(() => 0);
+
+  return NextResponse.json({ picked: rows.length, sent, failed, skipped, depositRetries });
 }

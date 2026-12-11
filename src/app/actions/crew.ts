@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { ensureDepositLinkIfDue } from "@/lib/payments";
 import { getMyProfile } from "@/lib/profile";
 import type { JobWorker } from "@/lib/types";
 
@@ -49,6 +50,7 @@ export async function assignWorker(
     .single();
   if (readError) return { error: readError.message, seat: null };
 
+  await ensureDepositLinkIfDue(jobId);
   refresh(jobId);
   return { error: null, seat: seat as JobWorker };
 }

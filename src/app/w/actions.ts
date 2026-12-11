@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { ensureDepositLinkIfDue } from "@/lib/payments";
 import { getMyProfile } from "@/lib/profile";
 
 // What a worker does on their phone. The database checks every step
@@ -60,6 +61,7 @@ export async function takeJob(
     p_to: to,
   });
   if (error) return { error: error.message };
+  await ensureDepositLinkIfDue(jobId);
   refresh(jobId);
   if (data === "already_gone") return { error: "This job is no longer open to you." };
   return { error: null, message: "You're on this job." };
@@ -295,6 +297,7 @@ export async function fillSeatWithMember(jobId: string, seatId: string, memberId
   const supabase = await createClient();
   const { error } = await supabase.rpc("fill_seat_with_member", { p_seat: seatId, p_member: memberId });
   if (error) return { error: error.message };
+  await ensureDepositLinkIfDue(jobId);
   refresh(jobId);
   return { error: null };
 }

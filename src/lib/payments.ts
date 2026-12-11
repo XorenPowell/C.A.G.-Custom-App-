@@ -78,3 +78,41 @@ export async function ensureDepositLink(jobId: string): Promise<{ error: string 
     return { error: e instanceof Error ? e.message : String(e) };
   }
 }
+
+/** After any step that can finish the quote-accepted + crew-full pair: makes the link if the job just reached Pending deposit. */
+export async function ensureDepositLinkIfDue(jobId: string): Promise<void> {
+  const db = createAdminClient();
+  const { data } = await db.from("jobs").select("status").eq("id", jobId).maybeSingle();
+  if (data?.status === "Pending deposit") await ensureDepositLink(jobId);
+}
+
+const RETRY_WINDOW_MINUTES = 15;
+
+/**
+ * Safety net, run every minute: jobs that reached Pending deposit in the last
+ * few minutes with no deposit row (Square failed, or another path moved them)
+ * get another try. After the window the dispatcher's "Make deposit link" button covers it.
+ */
+export async function retryMissingDepositLinks(): Promise<number> {
+  const db = createAdminClient();
+  const since = new Date(Date.now() - RETRY_WINDOW_MINUTES * 60_000).toISOString();
+  const { data } = await db
+    .from("job_changes")
+    .select("job_id, jobs!inner(status)")
+    .eq("field", "status")
+    .eq("new_value", "Pending deposit")
+    .eq("jobs.status", "Pending deposit")
+    .gte("changed_at", since)
+    .limit(20);
+  const ids = [...new Set((data ?? []).map((r) => r.job_id as string))];
+  if (!ids.length) return 0;
+  const { data: have } = await db
+    .from("customer_payments")
+    .select("job_id")
+    .eq("payment_kind", "deposit")
+    .in("job_id", ids);
+  const done = new Set((have ?? []).map((r) => r.job_id));
+  const todo = ids.filter((id) => !done.has(id));
+  for (const id of todo) await ensureDepositLink(id);
+  return todo.length;
+}

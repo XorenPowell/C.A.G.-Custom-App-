@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getMyProfile } from "@/lib/profile";
-import { ensureDepositLink } from "@/lib/payments";
+import { ensureDepositLink, ensureDepositLinkIfDue } from "@/lib/payments";
 
 // Moves a job to its next status. The database checks the move, the role and
 // the reason (set_job_status, migration 062). This only passes them on.
@@ -29,7 +29,9 @@ export async function setJobStatus(
   if (error) return { error: error.message };
 
   // Entering Pending deposit makes the deposit's pay link and sends it to the customer.
-  const link = actionKey === "request_deposit" ? await ensureDepositLink(jobId) : { error: null };
+  const link = await (actionKey === "request_deposit"
+    ? ensureDepositLink(jobId)
+    : ensureDepositLinkIfDue(jobId).then(() => ({ error: null })));
 
   revalidatePath(`/jobs/${jobId}`);
   revalidatePath("/jobs");
