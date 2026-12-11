@@ -67,6 +67,12 @@
     </thead>
     <tbody>
       <tr>
+        <td class="when">2026-12-11</td><td class="when">23:45</td><td class="area">Sign-in, accounts</td>
+        <td>One phone and one email per account, held on the login. The profile and roster copies follow it by database trigger. Only a Local Admin changes them (Accounts &gt; Contact, or the roster entry); the account page shows them read-only. Found because Test Robot's login kept a phone its profile had dropped, so a real number signed into it.
+          <div class="setup">Needs migration 102. Test Robot's login phone is still to be fixed by hand (waiting on the owner).</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
         <td class="when">2026-12-11</td><td class="when">14:30</td><td class="area">Notifications, push, PWA</td>
         <td>Home-screen install (manifest, icons, service worker) and web push for every role. Email and push default on; text stays opt-in, and once opted in all text types default on. Staff alerts are locked on. Settings gain a master switch per channel and a "Send me a test notification" button. Customers now get quote ready, agreement needed, booked, payment due, crew on the way and job completed. Needs migration 096, VAPID keys (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, NEXT_PUBLIC_VAPID_PUBLIC_KEY) in Vercel, and a push check on a real iPhone after Add to Home Screen. Migration 096 applied and code pushed 2026-12-11; still needs the VAPID keys in Vercel and an iPhone test.</td>
         <td class="todo">Not tested</td>

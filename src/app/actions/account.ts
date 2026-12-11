@@ -12,10 +12,9 @@ const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 export async function saveProfileBasics(_prev: FormState, formData: FormData): Promise<FormState> {
   const name = String(formData.get("full_name") ?? "").trim();
-  const phone = String(formData.get("phone") ?? "").trim();
   if (!name) return { error: "Enter your name." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("update_my_profile", { p_full_name: name, p_phone: phone });
+  const { error } = await supabase.rpc("update_my_profile", { p_full_name: name });
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return { error: null, ok: "Saved." };
@@ -38,15 +37,6 @@ export async function saveHomeAddress(_prev: FormState, formData: FormData): Pro
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return { error: null, ok: home.line1 && lat === null ? "Saved. We could not place it on the map yet." : "Saved." };
-}
-
-export async function changeEmail(_prev: FormState, formData: FormData): Promise<FormState> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!email.includes("@")) return { error: "Enter a valid email address." };
-  const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ email });
-  if (error) return { error: error.message };
-  return { error: null, ok: "Check your new email for a link to confirm the change." };
 }
 
 /** Sets a new password (typed twice). With first=1 it also clears the first-sign-in flag. */

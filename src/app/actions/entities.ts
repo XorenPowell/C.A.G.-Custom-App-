@@ -83,32 +83,35 @@ export async function saveEntity(payload: EntityPayload): Promise<ActionResult> 
   // Once an entry has a login, its POC email and phone are that login's sign-ins.
   // Only a Local Admin may change them; anyone else's edit leaves them as they were.
   let loginId: string | null = null;
+  let hasLogin = false;
   if (entityId) {
     const me = await getMyProfile();
     const isLA = me?.role === "local_admin" && me.status === "active";
     const { data: existing } = await supabase
       .from("entities")
-      .select("profile_id, poc_email, poc_phone")
+      .select("profile_id")
       .eq("id", entityId)
       .maybeSingle();
     loginId = (existing?.profile_id as string | null) ?? null;
-    if (loginId && !isLA) {
-      row.poc_email = (existing?.poc_email as string | null) ?? null;
-      row.poc_phone = (existing?.poc_phone as string | null) ?? null;
-      loginId = null;
+    // The login owns these two; the roster entry only shows them. A Local Admin's
+    // change goes to the login and the database copies it back here.
+    if (loginId) {
+      hasLogin = true;
+      if (!isLA) loginId = null;
     }
   }
 
   if (entityId) {
-    const { error } = await supabase.from("entities").update(row).eq("id", entityId);
-    if (error) return fail(error.message);
     if (loginId) {
       const mirrored = await mirrorLoginContacts(loginId, {
         email: cleanEmail(payload.poc_email),
         phone: toE164(payload.poc_phone),
       });
-      if (mirrored.error) return fail(`Saved, but the login was not updated: ${mirrored.error}`);
+      if (mirrored.error) return fail(`The login was not updated: ${mirrored.error}`);
     }
+    const { poc_email: _email, poc_phone: _phone, ...rest } = row;
+    const { error } = await supabase.from("entities").update(hasLogin ? rest : row).eq("id", entityId);
+    if (error) return fail(error.message);
   } else {
     const { data, error } = await supabase
       .from("entities")

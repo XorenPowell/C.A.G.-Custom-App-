@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { createAccount, deleteAccount, linkAccountData, setRole, setStatus, type ActionResult } from "./actions";
+import { changeLoginContacts, createAccount, deleteAccount, linkAccountData, setRole, setStatus, type ActionResult } from "./actions";
 
 type Profile = {
   id: string;
@@ -223,6 +223,7 @@ function AccountEntry({
   const [status, setLocalStatus] = useState(profile.status);
   const [message, setMessage] = useState<ActionResult | null>(null);
   const [typed, setTyped] = useState("");
+  const [editing, setEditing] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const deactivated = status === "deactivated";
@@ -341,6 +342,36 @@ function AccountEntry({
     });
   }
 
+  function saveContacts(formData: FormData) {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await changeLoginContacts(
+        profile.id,
+        String(formData.get("phone") ?? ""),
+        String(formData.get("email") ?? ""),
+      );
+      setMessage(result);
+      if (!result.error) setEditing(false);
+    });
+  }
+
+  const contactButton = (
+    <button type="button" onClick={() => setEditing((v) => !v)} disabled={pending} className="btn btn-sm">
+      Contact
+    </button>
+  );
+
+  const contactPanel = editing && (
+    <form action={saveContacts} className="card card-pad mt-2 flex flex-col gap-2">
+      <p className="muted text-xs">Their sign-in phone and email. Leave a field blank to keep it.</p>
+      <input name="phone" type="tel" defaultValue={profile.phone ?? ""} placeholder="Phone" className="input" />
+      <input name="email" type="email" defaultValue={profile.email ?? ""} placeholder="Email" className="input" />
+      <button type="submit" disabled={pending} className="btn btn-sm self-start">
+        Save
+      </button>
+    </form>
+  );
+
   const deleteButton = (
     <button
       type="button"
@@ -405,6 +436,7 @@ function AccountEntry({
             <div className="flex flex-col items-start gap-1">
               <div className="flex flex-wrap gap-1">
                 {linkButton}
+                {contactButton}
                 {statusButton}
                 {deleteButton}
               </div>
@@ -412,6 +444,11 @@ function AccountEntry({
             </div>
           </td>
         </tr>
+        {editing && (
+          <tr>
+            <td colSpan={5}>{contactPanel}</td>
+          </tr>
+        )}
         {confirming && (
           <tr>
             <td colSpan={5}>{confirmPanel}</td>
@@ -434,11 +471,13 @@ function AccountEntry({
       <div className="mt-2 flex flex-col items-start gap-1">
         <div className="flex flex-wrap gap-1">
           {linkButton}
+          {contactButton}
           {statusButton}
           {deleteButton}
         </div>
         {messageLine}
       </div>
+      {contactPanel}
       {confirming && confirmPanel}
     </div>
   );

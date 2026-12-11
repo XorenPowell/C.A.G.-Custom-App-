@@ -3,7 +3,6 @@
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
-  changeEmail,
   changePassword,
   deleteMyAccount,
   saveHomeAddress,
@@ -63,12 +62,11 @@ function Input({
   );
 }
 
-export function ProfileBasicsForm({ name, phone }: { name: string; phone: string | null }) {
+export function ProfileBasicsForm({ name }: { name: string }) {
   const [state, action, pending] = useActionState(saveProfileBasics, INIT);
   return (
     <form action={action} className="flex flex-col gap-3">
       <Input label="Name" name="full_name" defaultValue={name} autoComplete="name" required />
-      <Input label="Phone" name="phone" type="tel" defaultValue={phone} autoComplete="tel" />
       <Msg state={state} />
       <Button type="submit" variant="primary" size="lg" disabled={pending}>
         {pending ? "Saving…" : "Save"}
@@ -77,16 +75,21 @@ export function ProfileBasicsForm({ name, phone }: { name: string; phone: string
   );
 }
 
-export function EmailForm({ email }: { email: string | null }) {
-  const [state, action, pending] = useActionState(changeEmail, INIT);
+/** The login's phone and email. Read-only: only a Local Admin changes them. */
+export function ContactInfo({ phone, email }: { phone: string | null; email: string | null }) {
   return (
-    <form action={action} className="flex flex-col gap-3">
-      <Input label="Email" name="email" type="email" defaultValue={email} autoComplete="email" required />
-      <Msg state={state} />
-      <Button type="submit" variant="primary" size="lg" disabled={pending}>
-        {pending ? "Saving…" : "Change email"}
-      </Button>
-    </form>
+    <div className="flex flex-col gap-3">
+      {[
+        ["Phone", phone],
+        ["Email", email],
+      ].map(([label, value]) => (
+        <div key={label} className="field !mb-0">
+          <span className="label">{label}</span>
+          <p className="text-[17px]">{value || "Not set"}</p>
+        </div>
+      ))}
+      <p className="muted text-sm">These are how you sign in. Contact the team to change them.</p>
+    </div>
   );
 }
 

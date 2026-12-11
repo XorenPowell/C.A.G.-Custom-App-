@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { getMyProfile, type MyProfile } from "@/lib/profile";
 import type { Role } from "@/lib/roles";
 import { cleanEmail, toE164 } from "@/lib/contact";
-import { createLogin } from "@/lib/create-login";
+import { createLogin, mirrorLoginContacts } from "@/lib/create-login";
 
 // Server actions for the Accounts screen. Only an active Local Admin can call
 // any of them. They use the service-role client, so the check here is the
@@ -67,6 +67,20 @@ export async function createAccount(_prev: ActionResult, formData: FormData): Pr
       ? `Created ${who} as ${role}. They sign in with the temporary password.`
       : `Created ${who} as ${role}. They sign in with ${email ? "that email" : "that phone"}, verify it by code, and choose a password.`,
   };
+}
+
+/** Changes the phone and/or email an account signs in with. A blank field is left as it is. */
+export async function changeLoginContacts(profileId: string, rawPhone: string, rawEmail: string): Promise<ActionResult> {
+  const guard = await localAdminOrError();
+  if ("error" in guard) return { error: guard.error };
+  const phone = rawPhone.trim() ? toE164(rawPhone) : null;
+  const email = rawEmail.trim() ? cleanEmail(rawEmail) : null;
+  if (rawPhone.trim() && !phone) return { error: "Enter a 10-digit phone number." };
+  if (rawEmail.trim() && !email) return { error: "Enter a valid email address." };
+  const { error } = await mirrorLoginContacts(profileId, { phone, email });
+  if (error) return { error };
+  revalidatePath("/admin/accounts");
+  return { error: null, ok: "Saved." };
 }
 
 const last10 = (raw: string | null | undefined) => (raw ?? "").replace(/\D/g, "").slice(-10);

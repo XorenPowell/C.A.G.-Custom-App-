@@ -80,8 +80,8 @@ export async function createLogin(input: NewLogin): Promise<CreatedLogin> {
 }
 
 /**
- * The roster entry's POC email and phone are its login's contacts. This puts
- * them on the login and its profile when they differ. A blank contact leaves
+ * A login's phone and email live on the login only. This is the one place they
+ * change after creation (Local Admin only); the database copies them onward. A blank contact leaves
  * the login's as is. If another login already uses one, nothing changes and
  * an error comes back. Callers must already have checked for a Local Admin.
  */
@@ -96,24 +96,20 @@ export async function mirrorLoginContacts(
   const last10 = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "").slice(-10);
 
   const attrs: { email?: string; email_confirm?: boolean; phone?: string; phone_confirm?: boolean } = {};
-  const profilePatch: { email?: string; phone?: string } = {};
 
   if (contact.email && contact.email !== (user.email ?? "").toLowerCase()) {
     const { data: state } = await admin.rpc("login_state", { p_phone: null, p_email: contact.email });
     if (state !== "none") return { error: `Another login already uses ${contact.email}.` };
     Object.assign(attrs, { email: contact.email, email_confirm: true });
-    profilePatch.email = contact.email;
   }
   if (contact.phone && last10(contact.phone) !== last10(user.phone)) {
     const { data: state } = await admin.rpc("login_state", { p_phone: contact.phone, p_email: null });
     if (state !== "none") return { error: "Another login already uses that phone number." };
     Object.assign(attrs, { phone: contact.phone, phone_confirm: true });
-    profilePatch.phone = contact.phone;
   }
   if (!attrs.email && !attrs.phone) return { error: null };
 
   const { error: updateError } = await admin.auth.admin.updateUserById(profileId, attrs);
-  if (updateError) return { error: updateError.message };
-  const { error: profileError } = await admin.from("profiles").update(profilePatch).eq("id", profileId);
-  return { error: profileError?.message ?? null };
+  // The database copies the new phone and email to the profile and roster entry.
+  return { error: updateError?.message ?? null };
 }

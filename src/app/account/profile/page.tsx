@@ -1,5 +1,5 @@
 import AccountShell, { ErrorCard } from "@/components/account/AccountShell";
-import { EmailForm, ProfileBasicsForm } from "@/components/account/AccountForms";
+import { ContactInfo, ProfileBasicsForm } from "@/components/account/AccountForms";
 import ProfilePhotoForm from "@/app/c/account/ProfilePhotoForm";
 import { createClient } from "@/lib/supabase/server";
 import { getAccount } from "@/lib/account";
@@ -30,10 +30,10 @@ export default async function AccountProfilePage() {
             <ProfilePhotoForm hasPhoto={!!photoUrl} />
           </section>
           <section className="card card-pad">
-            <ProfileBasicsForm name={account.full_name} phone={account.phone} />
+            <ProfileBasicsForm name={account.full_name} />
           </section>
           <section className="card card-pad">
-            <EmailForm email={account.email} />
+            <ContactInfo phone={account.phone} email={account.email} />
           </section>
         </>
       )}
