@@ -54,7 +54,9 @@ export async function proxy(request: NextRequest) {
     path === "/terms" ||
     path === "/privacy" ||
     // The database calls this with a shared secret; the route checks it.
-    path === "/api/notify/flush";
+    path === "/api/notify/flush" ||
+    // Square calls this; the route checks the signature.
+    path === "/api/square/webhook";
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

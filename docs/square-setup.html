@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Square setup checklist: CAG App</title>
+<style>
+  body{font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1a2233}
+  h1{font-size:1.6rem;margin-bottom:.2rem} h2{margin-top:2rem;border-bottom:2px solid #1a2a4a;padding-bottom:.2rem}
+  .sub{color:#667;margin-top:0} code{background:#eef1f6;padding:1px 5px;border-radius:4px;font-size:.9em}
+  .step{border:1px solid #d5dbe6;border-radius:10px;padding:.7rem 1rem;margin:.8rem 0}
+  .step label{font-weight:600;display:block;cursor:pointer}
+  .step ul{margin:.4rem 0 .2rem 1.2rem;padding:0}
+  .put{background:#fff7e0;border-left:4px solid #e0a800;padding:.4rem .7rem;margin:.5rem 0;border-radius:4px}
+  .warn{background:#fdecec;border-left:4px solid #c62828;padding:.4rem .7rem;margin:.5rem 0;border-radius:4px}
+  table{border-collapse:collapse;width:100%} td,th{border:1px solid #d5dbe6;padding:.4rem .6rem;text-align:left;vertical-align:top}
+  td.fill{background:#f7f9fc;min-width:220px}
+</style>
+</head>
+<body>
+<h1>Square setup: what you do on your end</h1>
+<p class="sub">Written 2026-12-11. Once every box is ticked and the decisions are answered, bring it back and the app side gets built (sandbox first). Never paste tokens or keys into chat: they go straight into Vercel (step 6).</p>
+
+<h2>A. Square account</h2>
+<div class="step"><label><input type="checkbox"> 1. Sign in at <code>squareup.com/dashboard</code> as the owner of the CAG Square account.</label>
+<ul><li>Confirm the business location you invoice from (the app will use this location).</li><li>Check Invoices is available on the account (basic invoices need no extra plan; instalments need the paid Invoices Plus, which we don't plan to use).</li></ul></div>
+
+<h2>B. Developer app and tokens</h2>
+<div class="step"><label><input type="checkbox"> 2. Open <code>developer.squareup.com/apps</code>, press <b>+</b>, create an app called "CAG App".</label></div>
+<div class="step"><label><input type="checkbox"> 3. Sandbox first: in the app, switch the top toggle to <b>Sandbox</b> and open <b>Credentials</b>.</label>
+<ul><li>Copy the <b>Sandbox access token</b>.</li><li>Open <b>Sandbox test accounts</b> and note the default test location's ID (Locations tab).</li></ul>
+<div class="put">Goes into Vercel (preview/dev environment): <code>SQUARE_ENV=sandbox</code>, <code>SQUARE_ACCESS_TOKEN</code>, <code>SQUARE_LOCATION_ID</code></div></div>
+<div class="step"><label><input type="checkbox"> 4. Production (do after sandbox testing, not before): switch the toggle to <b>Production</b>, copy the <b>Production access token</b> and the real Location ID (Dashboard, Account &amp; Settings, Business, Locations).</label>
+<div class="put">Goes into Vercel (production environment only): <code>SQUARE_ENV=production</code>, <code>SQUARE_ACCESS_TOKEN</code>, <code>SQUARE_LOCATION_ID</code></div>
+<div class="warn">Sandbox and production tokens are different and never work on each other's side. Keep them in separate Vercel environments.</div></div>
+<div class="step"><label><input type="checkbox"> 5. Permissions: a personal access token for your own account already carries the account's permissions. Confirm the app lists access to Invoices, Orders, Items (catalog), Payments and Customers (read and write).</label></div>
+
+<h2>C. Webhook</h2>
+<div class="step"><label><input type="checkbox"> 6. In the developer app, open <b>Webhooks, Subscriptions</b>, add a subscription (one for Sandbox now, one for Production later).</label>
+<ul><li>Notification URL: <code>https://app.callaguychicago.com/api/square/webhook</code> (the route is built after you return; the URL must match exactly, including no trailing slash).</li>
+<li>API version: the newest offered.</li>
+<li>Events: <code>invoice.created</code>, <code>invoice.published</code>, <code>invoice.updated</code>, <code>invoice.payment_made</code>, <code>invoice.scheduled_charge_failed</code>, <code>invoice.canceled</code>, <code>invoice.refunded</code>, <code>invoice.deleted</code>, <code>payment.created</code>, <code>payment.updated</code>, <code>catalog.version.updated</code>.</li>
+<li>After saving, copy the <b>Signature key</b>.</li></ul>
+<div class="put">Goes into Vercel: <code>SQUARE_WEBHOOK_SIGNATURE_KEY</code> (sandbox value in preview, production value in production). Then redeploy.</div></div>
+
+<h2>D. Catalog (the app's line items must match this exactly)</h2>
+<div class="step"><label><input type="checkbox"> 7. In the Square Dashboard, Items &amp; services, Item library: create every service you quote as an Item with one or more Variations and a price.</label>
+<ul><li>Example: item "Moving help" with variations like "Labor, per hour" and "Flat job".</li>
+<li>Include an hourly labor item, flat-price jobs, extras the app currently stores as job costs (truck, disposal, supplies) and any fees you charge the customer.</li>
+<li>Names and prices here become the only choices a dispatcher sees in the app. Fix typos now: Square is the source of truth.</li>
+<li>Don't use Square discounts, auto-applied taxes or rewards on these items: Square can't invoice orders that use them through the API.</li></ul></div>
+<div class="step"><label><input type="checkbox"> 8. Tell me (in chat, no secrets) the final list of item and variation names so I can check the app's job types and fees map onto them.</label></div>
+
+<h2>E. Sandbox rehearsal</h2>
+<div class="step"><label><input type="checkbox"> 9. In the sandbox test account, add the same catalog items (sandbox has its own empty catalog) so the app can be tested without touching real money.</label></div>
+
+<h2>F. Decisions to fill in</h2>
+<table>
+<tr><th>#</th><th>Question</th><th>Your answer</th></tr>
+<tr><td>1</td><td>Is the Square catalog complete, including hourly labor and fixed-price jobs? List anything still missing.</td><td class="fill"></td></tr>
+<tr><td>2</td><td>Deposit percentage: one global setting, or set per job?</td><td class="fill"></td></tr>
+<tr><td>3</td><td>Should Square email the customer its invoice automatically, or should the app only share the pay link (through our own texts and app)?</td><td class="fill"></td></tr>
+<tr><td>4</td><td>Tips: collected through Square? Do they count toward dispatcher commission?</td><td class="fill"></td></tr>
+<tr><td>5</td><td>Backfill existing jobs that have a hand-pasted Square link, or use Square only for new jobs?</td><td class="fill"></td></tr>
+</table>
+
+<h2>What stays the same</h2>
+<ul>
+<li>The app never sends money out. Square only collects from customers; worker payouts stay manual.</li>
+<li>Once an invoice is published, Square locks its line items. A changed quote means cancelling and reissuing, and the customer is notified.</li>
+<li>Every customer needs a Square customer profile with an email or phone; the app creates it.</li>
+</ul>
+</body>
+</html>
