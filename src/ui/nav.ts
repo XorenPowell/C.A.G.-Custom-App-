@@ -35,4 +35,5 @@ export const ADMIN_TOOLS: readonly TabItem[] = [
   { href: "/admin/request-form", label: "Request form" },
   { href: "/admin/paperwork", label: "Paperwork" },
   { href: "/admin/support", label: "Support" },
+  { href: "/admin/catalog", label: "Catalog" },
 ];
