@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { brandedText, sendSms } from "@/lib/twilio";
+import { sendPush } from "@/lib/web-push";
 
-// Sends queued texts and emails. Called every minute by the database (pg_cron
+// Sends queued texts, emails and push notifications. Called every minute by the database (pg_cron
 // through pg_net) with the shared secret in x-cron-secret.
 
 type Row = {
@@ -10,7 +11,7 @@ type Row = {
   channel: "text" | "email" | "push";
   to_address: string | null;
   attempts: number;
-  notifications: { title: string; body: string | null; link: string | null } | null;
+  notifications: { profile_id: string; title: string; body: string | null; link: string | null } | null;
 };
 
 const MAX_ATTEMPTS = 3;
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
   const db = createAdminClient();
   const { data, error } = await db
     .from("notification_outbox")
-    .select("id, channel, to_address, attempts, notifications(title, body, link)")
+    .select("id, channel, to_address, attempts, notifications(profile_id, title, body, link)")
     .eq("status", "pending")
     .order("created_at")
     .limit(50);
@@ -76,10 +77,11 @@ export async function POST(request: Request) {
     try {
       const n = row.notifications;
       let result: { skip?: string; error?: string } = {};
-      if (!n || !row.to_address) result = { skip: "No address or notification." };
+      if (!n) result = { skip: "No notification." };
+      else if (row.channel === "push") result = await sendPush(db, n.profile_id, n);
+      else if (!row.to_address) result = { skip: "No address." };
       else if (row.channel === "text") result = await sendText(row.to_address, n.title, n.body, n.link);
-      else if (row.channel === "email") result = await sendEmail(row.to_address, n.title, n.body, n.link);
-      else result = { skip: "Push is not available yet." };
+      else result = await sendEmail(row.to_address, n.title, n.body, n.link);
 
       if (result.skip) {
         skipped++;

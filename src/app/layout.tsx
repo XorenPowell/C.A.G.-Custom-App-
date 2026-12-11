@@ -6,6 +6,7 @@ import { GlobalLoadingProvider } from "@/components/GlobalLoadingProvider";
 import AppHeader from "@/components/AppHeader";
 import { getMyModules, getMyProfile } from "@/lib/profile";
 import { FLASH_COOKIE } from "@/lib/device";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import BackgroundGlow from "@/ui/BackgroundGlow";
 import { cookies } from "next/headers";
 import "./globals.css";
@@ -28,6 +29,8 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "C.A.G. Dispatch",
   description: "Call A Guy Chicago — internal dispatch",
+  appleWebApp: { capable: true, title: "Call A Guy", statusBarStyle: "default" },
+  icons: { apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
@@ -72,6 +75,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {overrideCss && <style>{overrideCss}</style>}
         {/* The glow sits behind the locked shell; the shell is the only scroll container. */}
         <BackgroundGlow />
+        <ServiceWorkerRegister />
         <div className="app-shell">
           <GlobalLoadingProvider>
             {/* AppHeader renders the top bar, the scrolling content area and the

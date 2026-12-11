@@ -67,6 +67,123 @@
     </thead>
     <tbody>
       <tr>
+        <td class="when">2026-12-11</td><td class="when">14:30</td><td class="area">Notifications, push, PWA</td>
+        <td>Home-screen install (manifest, icons, service worker) and web push for every role. Email and push default on; text stays opt-in, and once opted in all text types default on. Staff alerts are locked on. Settings gain a master switch per channel and a "Send me a test notification" button. Customers now get quote ready, agreement needed, booked, payment due, crew on the way and job completed. Needs migration 096, VAPID keys (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, NEXT_PUBLIC_VAPID_PUBLIC_KEY) in Vercel, and a push check on a real iPhone after Add to Home Screen. Local only, not pushed or applied.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-11</td><td class="when">11:23</td><td class="area">Texts, sign-up</td>
+        <td>Texts name the business and say how to reply STOP. Opting in to texts sends a confirmation text.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-09</td><td class="when">08:39</td><td class="area">Local Admin, job ticket</td>
+        <td>Move back one step: the Local Admin can move a job back one status (and the crew's slide with it), with a required reason. For mistakes like a worker sliding On the way a day early.
+          <div class="setup">Needs migration 095.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-08</td><td class="when">15:48</td><td class="area">Dispatcher, job ticket</td>
+        <td>Job ticket rebuilt around Now: four big facts on top (job and customer, when, where, total) and the stages as one spine (Request, Quote, Crew, Book, Job day, Money, Done). The current stage opens into the Now workspace. No behaviour changes.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-08</td><td class="when">15:08</td><td class="area">Workers, texts</td>
+        <td>Worker stage banner and progress track (Seat held, Crew full, Time set, Booked, Today, On the way, Working, Done). Start time set automatically from the crew's common time. Notices at every step, queued as texts. Reminder texts (morning of, 2 h before, head out, starting) set by the Local Admin. No giving a seat back once booked.
+          <div class="setup">Needs migration 094.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-08</td><td class="when">15:03</td><td class="area">Workers, all screens</td>
+        <td>Arrival and After photos upload the moment they're taken (fixes jobs that couldn't complete). Job screens refresh themselves every 8 to 15 seconds.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-06</td><td class="when">17:22</td><td class="area">Sign-in</td>
+        <td>Forgot password works with an empty password field.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-06</td><td class="when">17:13</td><td class="area">Roster, accounts</td>
+        <td>Dispatcher availability removed (workers' can't-work times stay). The roster's POC phone and email become the worker login's sign-ins.
+          <div class="setup">Needs migration 093.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-06</td><td class="when">16:19</td><td class="area">Sign-in, accounts</td>
+        <td>First login: accounts made without a password get a code and set a password. Worker POC email. Link data button on Accounts.
+          <div class="setup">Needs migration 092.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">19:48</td><td class="area">Alerts</td>
+        <td>Job alerts only reach active staff.
+          <div class="setup">Needs migration 091.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">19:24</td><td class="area">Customer</td>
+        <td>Customer agreement v1: accepting a quote needs a signed agreement.
+          <div class="setup">Needs migration 090.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">19:09</td><td class="area">Customer</td>
+        <td>Fixes from testing: "Request sent" wording; Report damage only once the crew has started.
+          <div class="setup">Needs migration 089.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">19:05</td><td class="area">Workers</td>
+        <td>Fixes from testing: real photo and address on Profile, dates on finished jobs, text opt-in note on notification settings.
+          <div class="setup">Needs migration 088.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">18:43</td><td class="area">Dispatcher, job ticket</td>
+        <td>Ticket by status: the Now card shows each step's data; sections the step doesn't need are locked until Edit details.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">18:40</td><td class="area">Local Admin, dispatch</td>
+        <td>Be-online minimum set by the Local Admin (dispatchers can only raise it for a seat). contact@ is the public email.
+          <div class="setup">Needs migration 087.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">18:32</td><td class="area">Roster, Local Admin</td>
+        <td>Workers' can't-work times. Local Admin payout details, with a logged bank-number reveal.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">17:32</td><td class="area">Texts, sign-up</td>
+        <td>Text message opt-in for 10DLC: unchecked opt-in box on the website form, every opt-in and opt-out recorded, texts only to people who opted in, Account → Text messages, Terms and Privacy text section.
+          <div class="setup">Needs migration 086.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">17:12</td><td class="area">Every role</td>
+        <td>Notifications (inbox, bell, per-kind settings, text and email outbox). Change history per job. Account basics (forced password change, delete account, About/Terms/Privacy, support and damage claims). Worker pay methods, earnings and past jobs. Be online by, crew leader, double-booking check. Customer job page with final bill, Pay link, ratings, saved addresses, book again.
+          <div class="setup">Needs migrations 079 to 085.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">14:34&ndash;15:40</td><td class="area">Whole app, design</td>
+        <td>Bright redesign: new colours and font, sign-in screen, worker offer screen, customer My jobs, dispatcher ticket layout, phone top and bottom bars, worker Profile hub (My crew moves under Profile), phone-width fixes.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">12:42</td><td class="area">Dispatcher, money</td>
+        <td>Total invoice paid follows the calculation until Pending balance.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
+        <td class="when">2026-12-03</td><td class="when">12:17</td><td class="area">Dispatcher, crews</td>
+        <td>Seats planned on the ticket, each with its own role and pay (hourly or flat). The quote is the sum of the seats. Replaces 077's one-row-many-seats.
+          <div class="setup">Needs migration 078.</div></td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
         <td class="when">2026-12-03</td><td class="when">11:40</td><td class="area">Workers, crews</td>
         <td>Crew accounts: a crew keeps its people on My crew, takes several seats on one job, and names who is coming. Staff can hand pick a crew and change its seats.
           <div class="setup">Needs migration 077 (run).</div></td>
@@ -84,6 +201,35 @@
           <div class="setup">Needs migrations 071, 072, 073 (run).</div></td>
         <td class="todo">Ticket checked on screen; the rest not tested</td>
       </tr>
+    </tbody>
+  </table>
+
+  <h2 class="h2">Planned: next edits</h2>
+  <p class="sub">Added 2026-12-11 from the owner's testing. Not started.</p>
+  <table class="flow">
+    <thead>
+      <tr><th>#</th><th>Edit</th><th>Where</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>At Booked the ticket shows "$89.44 paid" when only the deposit was paid. The Total should say "deposit paid".</td><td>Job ticket, Total fact</td><td class="todo">Not started</td></tr>
+      <tr><td>2</td><td>"Move back" becomes one more option in the Override menu for the Local Admin, not a separate button.</td><td>Job ticket, Now panel</td><td class="todo">Not started</td></tr>
+      <tr><td>3</td><td>The app is slow: "sign in with phone/email" takes 4 to 10 seconds. Load pages in stages instead of all at once.</td><td>Whole app, sign-in first</td><td class="todo">Not started</td></tr>
+      <tr><td>4</td><td>Cut explanatory text that is obvious from using the screen.</td><td>Whole app</td><td class="todo">Not started</td></tr>
+      <tr><td>5</td><td>"Follow-up due" shouldn't nag while a job is completing.</td><td>Job ticket and job list</td><td class="todo">Not started</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="h2">Pending checks</h2>
+  <p class="sub">Added 2026-12-11. Things to confirm or clean up, apart from testing.</p>
+  <table class="flow">
+    <thead>
+      <tr><th>#</th><th>Check</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>Confirm migrations 077 to 095 are applied on Supabase (the pages read them, 094 especially).</td><td class="todo">Not confirmed</td></tr>
+      <tr><td>2</td><td>Twilio A2P 10DLC campaign resubmission (Mixed use case, new opt-in description). App texts don't go out until it's approved.</td><td class="todo">In progress</td></tr>
+      <tr><td>3</td><td>Branch claude/remove-arrival-windows has one commit from 2026-11-03 that was never merged. Merge or drop.</td><td class="todo">Open</td></tr>
+      <tr><td>4</td><td>Uncommitted: this file, docs/backlog-2026-12-11.md, docs/dial-vs-twilio.md, docs/sms-optin/, supabase/.temp/cli-latest.</td><td class="todo">Open</td></tr>
     </tbody>
   </table>
 

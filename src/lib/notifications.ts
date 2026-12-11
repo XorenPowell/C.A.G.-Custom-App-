@@ -20,6 +20,7 @@ export type NotificationSetting = {
   send_text: boolean;
   send_email: boolean;
   send_push: boolean;
+  locked: boolean;
 };
 
 export async function listNotifications(limit = 50): Promise<{ rows: NotificationRow[]; error: string | null }> {

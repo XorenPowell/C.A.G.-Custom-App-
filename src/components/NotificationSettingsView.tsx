@@ -13,5 +13,5 @@ export default async function NotificationSettingsView() {
       </div>
     );
   }
-  return <NotificationSettings settings={rows} />;
+  return <NotificationSettings settings={rows.filter((r) => r.kind !== "test")} />;
 }
