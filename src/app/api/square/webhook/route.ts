@@ -1,13 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
-import { syncCatalog } from "@/lib/square";
-
-type SquarePayment = {
-  status?: string;
-  order_id?: string;
-  amount_money?: { amount?: number };
-  tip_money?: { amount?: number };
-};
+import { syncCatalog, type SquarePayment } from "@/lib/square";
+import { recordSquarePayment } from "@/lib/payments";
 
 type SquareEvent = {
   event_id: string;
@@ -30,10 +24,16 @@ type SquareEvent = {
 function validSignature(rawBody: string, header: string | null) {
   const key = process.env.SQUARE_WEBHOOK_SIGNATURE_KEY;
   const url = process.env.SQUARE_WEBHOOK_URL;
-  if (!key || !url || !header) return false;
+  const missing = [!key && "SQUARE_WEBHOOK_SIGNATURE_KEY", !url && "SQUARE_WEBHOOK_URL", !header && "x-square-hmacsha256-signature header"].filter(Boolean);
+  if (!key || !url || !header) {
+    console.error(`Square webhook rejected (403): missing ${missing.join(", ")}`);
+    return false;
+  }
   const expected = createHmac("sha256", key).update(url + rawBody).digest();
   const given = Buffer.from(header, "base64");
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  const ok = given.length === expected.length && timingSafeEqual(given, expected);
+  if (!ok) console.error("Square webhook rejected (403): signature mismatch (check SQUARE_WEBHOOK_SIGNATURE_KEY and that SQUARE_WEBHOOK_URL equals the notification URL registered in Square exactly)");
+  return ok;
 }
 
 // Square invoice status -> customer_payments.status. Statuses not listed
@@ -45,39 +45,6 @@ const STATUS: Record<string, string> = {
   REFUNDED: "refunded",
   PARTIALLY_REFUNDED: "refunded",
 };
-
-/**
- * A completed Square payment marks its link's row paid (the payment carries no
- * metadata, so it is found by order id) and moves the job on: a deposit books
- * it, a balance completes it. Every step is safe to repeat.
- */
-async function recordPayment(db: ReturnType<typeof createAdminClient>, payment?: SquarePayment) {
-  if (payment?.status !== "COMPLETED" || !payment.order_id) return;
-  const { data: row, error } = await db
-    .from("customer_payments")
-    .select("id, job_id, payment_kind")
-    .eq("square_order_id", payment.order_id)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!row) return;
-
-  const { error: updateError } = await db
-    .from("customer_payments")
-    .update({
-      status: "paid",
-      amount_paid: (payment.amount_money?.amount ?? 0) / 100,
-      tip: (payment.tip_money?.amount ?? 0) / 100,
-      last_synced_at: new Date().toISOString(),
-    })
-    .eq("id", row.id);
-  if (updateError) throw new Error(updateError.message);
-
-  const action = row.payment_kind === "deposit" ? "deposit_paid" : row.payment_kind === "balance" ? "balance_paid" : null;
-  if (action) {
-    const { error: moveError } = await db.rpc("system_job_status", { p_job: row.job_id, p_action: action });
-    if (moveError) throw new Error(moveError.message);
-  }
-}
 
 export async function POST(request: Request) {
   const rawBody = await request.text();
@@ -98,7 +65,7 @@ export async function POST(request: Request) {
     if (event.type === "catalog.version.updated") {
       await syncCatalog();
     } else if (event.type === "payment.created" || event.type === "payment.updated") {
-      await recordPayment(db, event.data?.object?.payment);
+      await recordSquarePayment(db, event.data?.object?.payment);
     } else if (event.type.startsWith("invoice.")) {
       const invoice = event.data?.object?.invoice;
       if (invoice) {

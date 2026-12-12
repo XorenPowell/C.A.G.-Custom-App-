@@ -180,3 +180,21 @@ export async function createPaymentLink(args: {
   const l = res.payment_link;
   return { url: l.url, linkId: l.id, orderId: l.order_id, version: l.version };
 }
+
+export type SquarePayment = {
+  status?: string;
+  order_id?: string;
+  amount_money?: { amount?: number };
+  tip_money?: { amount?: number };
+};
+
+/** Payments on an order (read from its tenders; a tender's payment id is the payment's id). */
+export async function getOrderPayments(orderId: string): Promise<SquarePayment[]> {
+  const { order } = await square<{ order?: { tenders?: { id: string; payment_id?: string }[] } }>(`/v2/orders/${encodeURIComponent(orderId)}`);
+  const out: SquarePayment[] = [];
+  for (const t of order?.tenders ?? []) {
+    const { payment } = await square<{ payment?: SquarePayment }>(`/v2/payments/${encodeURIComponent(t.payment_id ?? t.id)}`);
+    if (payment) out.push(payment);
+  }
+  return out;
+}

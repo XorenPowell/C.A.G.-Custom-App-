@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
-import { createPaymentLink, updateOrderAmount } from "@/lib/square";
+import { createPaymentLink, getOrderPayments, updateOrderAmount, type SquarePayment } from "@/lib/square";
 
 /** The deposit is this share of the customer's quote total. */
 export const DEPOSIT_PERCENT = 50;
@@ -291,4 +291,85 @@ export async function retryMissingDepositLinks(): Promise<number> {
     tried++;
   }
   return tried;
+}
+
+/**
+ * A completed Square payment marks its link's row paid (the payment carries no
+ * metadata, so it is found by order id) and moves the job on: a deposit books
+ * it, a balance completes it. Every step is safe to repeat. Used by the webhook
+ * and by reconcileSquarePayments.
+ */
+export async function recordSquarePayment(db: Db, payment?: SquarePayment) {
+  if (payment?.status !== "COMPLETED" || !payment.order_id) return;
+  const { data: row, error } = await db
+    .from("customer_payments")
+    .select("id, job_id, payment_kind")
+    .eq("square_order_id", payment.order_id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!row) return;
+
+  const { error: updateError } = await db
+    .from("customer_payments")
+    .update({
+      status: "paid",
+      amount_paid: (payment.amount_money?.amount ?? 0) / 100,
+      tip: (payment.tip_money?.amount ?? 0) / 100,
+      last_synced_at: new Date().toISOString(),
+    })
+    .eq("id", row.id);
+  if (updateError) throw new Error(updateError.message);
+
+  const action = row.payment_kind === "deposit" ? "deposit_paid" : row.payment_kind === "balance" ? "balance_paid" : null;
+  if (action) {
+    const { error: moveError } = await db.rpc("system_job_status", { p_job: row.job_id, p_action: action });
+    if (moveError) throw new Error(moveError.message);
+  }
+}
+
+const RECONCILE_MAX = 20;
+
+/**
+ * Polling fallback for a missed webhook, run every minute: asks Square about
+ * unpaid links made in the last 30 days (oldest-checked first; every minute for
+ * the first hour of a link's life, then every 15 minutes) and applies any
+ * completed payment through recordSquarePayment.
+ */
+export async function reconcileSquarePayments(): Promise<number> {
+  const db = createAdminClient();
+  const now = Date.now();
+  const { data, error } = await db
+    .from("customer_payments")
+    .select("square_order_id, set_at, last_checked_at")
+    .not("payment_kind", "is", null)
+    .in("status", ["unpaid", "partly_paid"])
+    .not("square_order_id", "is", null)
+    .gte("set_at", new Date(now - 30 * 86_400_000).toISOString())
+    .order("last_checked_at", { ascending: true, nullsFirst: true })
+    .limit(100);
+  if (error) {
+    console.error("Square reconcile query failed:", error.message);
+    return 0;
+  }
+  const due = (data ?? [])
+    .filter((r) => {
+      if (!r.last_checked_at || now - new Date(r.set_at).getTime() < 3_600_000) return true;
+      return now - new Date(r.last_checked_at).getTime() >= SLOW_EVERY_MINUTES * 60_000;
+    })
+    .slice(0, RECONCILE_MAX);
+  let applied = 0;
+  for (const r of due) {
+    const orderId = r.square_order_id as string;
+    try {
+      const done = (await getOrderPayments(orderId)).find((p) => p.status === "COMPLETED");
+      if (done) {
+        await recordSquarePayment(db, { ...done, order_id: done.order_id ?? orderId });
+        applied++;
+      }
+    } catch (e) {
+      console.error(`Square reconcile failed for order ${orderId}:`, e instanceof Error ? e.message : e);
+    }
+    await db.from("customer_payments").update({ last_checked_at: new Date().toISOString() }).eq("square_order_id", orderId);
+  }
+  return applied;
 }

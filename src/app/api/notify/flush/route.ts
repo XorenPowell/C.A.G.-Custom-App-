@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { brandedText, sendSms } from "@/lib/twilio";
 import { sendPush } from "@/lib/web-push";
-import { refreshBalanceLinks, retryMissingDepositLinks } from "@/lib/payments";
+import { reconcileSquarePayments, refreshBalanceLinks, retryMissingDepositLinks } from "@/lib/payments";
 
 // Sends queued texts, emails and push notifications. Called every minute by the database (pg_cron
 // through pg_net) with the shared secret in x-cron-secret.
@@ -116,5 +116,8 @@ export async function POST(request: Request) {
   // Balance links: made while the crew works, moved every 15 minutes, sent when the crew finishes.
   const balanceJobs = await refreshBalanceLinks().catch(() => 0);
 
-  return NextResponse.json({ picked: rows.length, sent, failed, skipped, depositRetries, balanceJobs });
+  // Safety net for a missed Square webhook: ask Square about unpaid links.
+  const paymentsReconciled = await reconcileSquarePayments().catch(() => 0);
+
+  return NextResponse.json({ picked: rows.length, sent, failed, skipped, depositRetries, balanceJobs, paymentsReconciled });
 }
