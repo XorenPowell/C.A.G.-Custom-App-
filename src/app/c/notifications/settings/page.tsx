@@ -1,12 +1,14 @@
+import Link from "next/link";
 import NotificationSettingsView from "@/components/NotificationSettingsView";
-import BackLink from "@/components/customer/BackLink";
 
 export default function CustomerNotificationSettingsPage() {
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-4">
-      <BackLink href="/c/notifications">Notifications</BackLink>
-      <h1 className="cust-title">Notification settings</h1>
+    <>
+      <Link href="/c/notifications" className="btn btn-sm mb-3 inline-flex min-h-11 items-center">
+        ‹ Notifications
+      </Link>
+      <h1 className="h2 mb-3">Notification settings</h1>
       <NotificationSettingsView />
-    </div>
+    </>
   );
 }

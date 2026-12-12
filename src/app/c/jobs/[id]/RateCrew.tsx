@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { submitRating } from "@/app/actions/customer-ticket";
 import Button from "@/ui/Button";
-import { StarMark } from "@/components/Star";
 
 const TAGS = ["On time", "Careful", "Friendly", "Fast"];
 
@@ -59,9 +58,9 @@ export default function RateCrew({ jobId, crew }: { jobId: string; crew: Person[
                   aria-checked={en.stars === n}
                   aria-label={`${n} star${n > 1 ? "s" : ""}`}
                   onClick={() => set(c.job_worker_id, { stars: n })}
-                  className={`flex size-11 items-center justify-center ${n <= en.stars ? "text-[var(--c-gold)]" : "text-[var(--c-faint)] opacity-60"}`}
+                  className={`flex size-11 items-center justify-center text-[28px] leading-none ${n <= en.stars ? "text-[var(--c-text)]" : "text-[var(--c-muted)] opacity-50"}`}
                 >
-                  <StarMark filled={n <= en.stars} size={34} />
+                  ★
                 </button>
               ))}
             </div>

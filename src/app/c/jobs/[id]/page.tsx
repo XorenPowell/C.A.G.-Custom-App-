@@ -11,7 +11,6 @@ import {
   type CustomerBill,
   type CustomerLine,
   type TicketCrew,
-  type TicketPoc,
 } from "@/lib/customer-ticket";
 import { getJobHistory } from "@/lib/job-history";
 import { acceptQuote, getPayLink } from "../actions";
@@ -21,13 +20,10 @@ import RateCrew from "./RateCrew";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import JobHistoryPublic from "@/components/JobHistoryPublic";
 import ReportDamage from "@/components/account/ReportDamage";
-import CustomerCard from "@/components/customer/CustomerCard";
-import BackLink from "@/components/customer/BackLink";
-import Icon from "@/components/customer/Icon";
-import Sheet from "@/components/customer/Sheet";
-import StageTabs, { type Stage } from "@/components/customer/StageTabs";
-import { StarMark } from "@/components/Star";
-import { ENDED_STATUSES, PRE_QUOTE_STATUSES, customerStages } from "@/ui/display";
+import Card from "@/ui/Card";
+import Badge from "@/ui/Badge";
+import StatusTrack from "@/ui/StatusTrack";
+import { statusTone, CUSTOMER_TRACK, trackIndex } from "@/ui/display";
 import AutoRefresh from "@/ui/AutoRefresh";
 
 type Window = { date: string; start: string | null; end: string | null };
@@ -59,12 +55,13 @@ const COLUMNS =
   "stop_addresses, description, site_parking, site_access, quote_type, quote_est_hours, quote_crew_pay, quote_other_costs, " +
   "quote_total, agreement_signed";
 
+const PRE_QUOTE = ["Inquiry", "Assigning", "Queued", "Pending review", "Being reviewed"];
 const LINING_UP = ["Quote accepted", "Assigned", "Pending deposit"];
-const PRIMARY = "btn btn-primary ui-btn-lg w-full text-[17px]";
+const ENDED = ["Cancelled", "Lost", "Rejected"];
 
 function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={`flex justify-between gap-3 py-[9px] text-[15px] ${strong ? "font-semibold" : ""}`}>
+    <div className={`flex justify-between gap-3 py-[9px] text-[15px] ${strong ? "font-semibold" : ""} text-[var(--c-text)]`}>
       <span className={strong ? "" : "text-[var(--c-muted)]"}>{label}</span>
       <span className="mono font-medium">{value}</span>
     </div>
@@ -74,7 +71,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 /** Per seat: the item (hours x rate, or just the flat price), travel and extras. */
 function ItemLines({ lines }: { lines: CustomerLine[] }) {
   return lines.map((l, i) => (
-    <div key={i} className="py-[9px] text-[15px]">
+    <div key={i} className="py-[9px] text-[15px] text-[var(--c-text)]">
       <div className="flex justify-between gap-3">
         <span className="min-w-0">{l.label}</span>
         <span className="mono shrink-0 font-medium">{money(l.amount)}</span>
@@ -89,39 +86,13 @@ function ItemLines({ lines }: { lines: CustomerLine[] }) {
 }
 
 function Heading({ children }: { children: React.ReactNode }) {
-  return <h2 className="font-heading text-[24px] font-extrabold leading-[1.2] tracking-[-0.3px]">{children}</h2>;
-}
-
-function Big({ children }: { children: React.ReactNode }) {
-  return <p className="font-heading text-[44px] font-extrabold leading-none tracking-[-1px]">{children}</p>;
-}
-
-function Soft({ children }: { children: React.ReactNode }) {
-  return <p className="text-[15px] text-[var(--c-muted)]">{children}</p>;
-}
-
-/** A card that folds its body away under a title and a one-line summary. */
-function Fold({ title, summary, open, children }: { title: string; summary?: string; open?: boolean; children: React.ReactNode }) {
-  return (
-    <details open={open} className="group">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
-          <span className="block text-[16px] font-bold">{title}</span>
-          {summary && <span className="block text-[14px] text-[var(--c-muted)]">{summary}</span>}
-        </span>
-        <span className="transition-transform group-open:rotate-180">
-          <Icon name="down" />
-        </span>
-      </summary>
-      <div className="flex flex-col border-t border-[var(--c-border)] pt-2">{children}</div>
-    </details>
-  );
+  return <h2 className="font-heading text-[20px] font-bold leading-[1.18] tracking-[-0.3px] text-[var(--c-text)]">{children}</h2>;
 }
 
 function Stops({ stops }: { stops: string[] | null }) {
   if (!stops?.length) return null;
   return (
-    <ol className="flex flex-col gap-1 text-[15px]">
+    <ol className="flex flex-col gap-1 text-[15px] text-[var(--c-text)]">
       {stops.map((a, i) => (
         <li key={i} className="flex gap-2">
           <span className="mono text-[var(--c-muted)]">{i + 1}.</span>
@@ -132,93 +103,32 @@ function Stops({ stops }: { stops: string[] | null }) {
   );
 }
 
-function Avatar({ crew }: { crew: Pick<TicketCrew, "first_name" | "photo_url"> }) {
-  return crew.photo_url ? (
-    // A signed, short-lived URL from private storage; next/image would need the host configured.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={crew.photo_url} alt="" className="size-11 shrink-0 rounded-full object-cover" />
-  ) : (
-    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--c-pill-on)] text-[16px] font-bold text-white">
-      {crew.first_name.charAt(0).toUpperCase()}
-    </span>
-  );
-}
-
-function Vehicles({ crew }: { crew: TicketCrew[] }) {
-  const vehicles = [...new Set(crew.flatMap((c) => c.vehicles ?? []))];
-  if (!vehicles.length) return null;
-  return (
-    <div className="flex flex-wrap gap-2">
-      {vehicles.map((v) => (
-        <span key={v} className="cust-chip">
-          <Icon name="truck" size={16} />
-          {v}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function CrewCard({ crew, poc }: { crew: TicketCrew[]; poc: TicketPoc | null }) {
+function CrewList({ crew }: { crew: TicketCrew[] }) {
   if (!crew.length) return null;
   return (
-    <CustomerCard>
-      <p className="cust-eyebrow">Your crew</p>
-      <ul className="flex flex-col gap-3">
-        {crew.map((c) => (
-          <li key={c.job_worker_id} className="flex items-center gap-3">
-            <Avatar crew={c} />
-            <p className="min-w-0 text-[16px] font-bold">{c.first_name}</p>
-          </li>
-        ))}
-      </ul>
-      <Vehicles crew={crew} />
-      {poc && (
-        <p className="text-[15px]">
-          Point of contact: <span className="font-semibold">{poc.first_name}</span>
-          {poc.phone ? (
-            <>
-              {" "}
-              <a className="link mono" href={`tel:${phoneLinkTarget(poc.phone)}`}>{phoneDisplay(poc.phone)}</a>
-            </>
-          ) : null}
-        </p>
-      )}
-    </CustomerCard>
+    <ul className="flex flex-col gap-3">
+      {crew.map((c) => (
+        <li key={c.job_worker_id} className="flex items-center gap-3">
+          {c.photo_url ? (
+            // A signed, short-lived URL from private storage; next/image would need the host configured.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={c.photo_url} alt="" className="size-11 shrink-0 rounded-full object-cover" />
+          ) : (
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--c-raised)] text-[15px] font-semibold text-[var(--c-text)]">
+              {c.first_name.charAt(0).toUpperCase()}
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="text-[16px] font-semibold text-[var(--c-text)]">{c.first_name}</p>
+            {c.vehicles?.length ? <p className="text-[14px] text-[var(--c-muted)]">{c.vehicles.join(", ")}</p> : null}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
-}
-
-function arrival(j: Job): { date: string; range: string | null } | null {
-  if (!j.job_date) return null;
-  const range =
-    j.arrival_time && j.arrival_end_time
-      ? `${timeDisplay(j.arrival_time)} to ${timeDisplay(j.arrival_end_time)}`
-      : j.arrival_time
-        ? timeDisplay(j.arrival_time)
-        : null;
-  return { date: dateLongDisplayNoYear(j.job_date), range };
-}
-
-/** "Sat, Dec 20 · 9:00 AM to 11:00 AM", or a promise to confirm it. */
-function ArrivalText({ j }: { j: Job }) {
-  const a = arrival(j);
-  if (!a) return <Soft>We&apos;ll confirm your arrival time soon.</Soft>;
-  return (
-    <p className="text-[17px] font-semibold">
-      {a.date}
-      {a.range ? ` · ${a.range}` : ""}
-    </p>
-  );
-}
-
-/** Whole days from today (Chicago) to a yyyy-mm-dd date. */
-function daysUntil(date: string): number {
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
-  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 }
 
 type Deposit = { status: string; amount_invoiced: number | null; pay_url: string | null };
-type Balance = { status: string; amount_invoiced: number | null; pay_url: string | null; link_updated_at: string | null };
 
 /** Shown whenever money is due but the link is not made yet: makes it, then opens it. */
 function GetLink({ jobId, kind }: { jobId: string; kind: "deposit" | "balance" }) {
@@ -226,47 +136,32 @@ function GetLink({ jobId, kind }: { jobId: string; kind: "deposit" | "balance" }
     <form action={getPayLink}>
       <input type="hidden" name="job_id" value={jobId} />
       <input type="hidden" name="kind" value={kind} />
-      <button type="submit" className={PRIMARY}>
+      <button type="submit" className="btn btn-primary ui-btn-lg w-full text-[17px]">
         Get my payment link
       </button>
     </form>
   );
 }
 
-function DepositCard({ d, jobId, estimate }: { d: Deposit | null; jobId: string; estimate: number | null }) {
-  if (d?.status === "paid") return null;
+function DepositPay({ d, jobId }: { d: Deposit | null; jobId: string }) {
+  if (d?.status === "paid") return <p className="text-[15px] font-semibold text-[var(--c-text)]">Deposit paid</p>;
   const url = d?.pay_url && /^https:\/\//i.test(d.pay_url) ? d.pay_url : null;
+  if (!url) return <GetLink jobId={jobId} kind="deposit" />;
   return (
-    <CustomerCard>
-      <p className="cust-eyebrow">Your deposit is ready</p>
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[17px] font-bold">Due today</p>
-          {estimate != null && <p className="text-[14px] text-[var(--c-muted)]">Goes toward your {money(estimate)} estimate</p>}
-        </div>
-        {d?.amount_invoiced != null && <p className="font-heading text-[30px] font-extrabold leading-none">{money(d.amount_invoiced)}</p>}
-      </div>
-      {url ? (
-        <a href={url} target="_blank" rel="noopener noreferrer" className={PRIMARY}>
-          Pay {money(d?.amount_invoiced ?? 0)} with Square
-        </a>
-      ) : (
-        <GetLink jobId={jobId} kind="deposit" />
-      )}
-      <p className="flex items-start gap-2 text-[13px] text-[var(--c-muted)]">
-        <Icon name="lock" size={16} />
-        Secure checkout by Square. The rest is due after the job.
-      </p>
-    </CustomerCard>
+    <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-primary ui-btn-lg w-full text-[17px]">
+      Pay deposit {money(d?.amount_invoiced ?? 0)}
+    </a>
   );
 }
 
+type Balance = { status: string; amount_invoiced: number | null; pay_url: string | null; link_updated_at: string | null };
+
 /** The running balance while the crew works, so it can be compared with the quote. No pay button until the crew finishes. */
 function BalancePay({ b, due }: { b: Balance | null; due: number | null }) {
-  if (b?.status === "paid") return <p className="text-[15px] font-semibold">Balance paid</p>;
+  if (b?.status === "paid") return <p className="text-[15px] font-semibold text-[var(--c-text)]">Balance paid</p>;
   const amount = b?.amount_invoiced ?? due;
   return (
-    <div className="flex flex-col gap-2 border-t border-[var(--c-border)] pt-3">
+    <div className="flex flex-col gap-2">
       {amount !== null && (
         <Line
           label={`Balance so far${b?.link_updated_at ? ` · updated ${instantTimeDisplay(b.link_updated_at)}` : ""}`}
@@ -274,20 +169,40 @@ function BalancePay({ b, due }: { b: Balance | null; due: number | null }) {
           strong
         />
       )}
-      <Soft>The payment link appears when the crew finishes.</Soft>
+      <p className="text-[15px] text-[var(--c-muted)]">The payment link appears when the crew finishes.</p>
     </div>
   );
 }
 
-/** The itemised bill: crew, other costs, fees, total, paid so far and the balance. */
-function BillLines({ bill, hourly, lines }: { bill: CustomerBill; hourly: boolean; lines: CustomerLine[] | null }) {
+function ArrivalText({ j }: { j: Job }) {
+  if (!j.job_date) return <p className="text-[15px] text-[var(--c-muted)]">We&apos;ll confirm your arrival time soon.</p>;
+  const range =
+    j.arrival_time && j.arrival_end_time
+      ? `${timeDisplay(j.arrival_time)} to ${timeDisplay(j.arrival_end_time)}`
+      : j.arrival_time
+        ? timeDisplay(j.arrival_time)
+        : null;
+  return (
+    <p className="text-[17px] font-semibold text-[var(--c-text)]">
+      {dateLongDisplayNoYear(j.job_date)}
+      {range ? ` · ${range}` : ""}
+    </p>
+  );
+}
+
+function BillCard({ bill, hourly, lines, jobId, balanceUrl }: { bill: CustomerBill; hourly: boolean; lines: CustomerLine[] | null; jobId: string; balanceUrl: string | null }) {
   const paid = bill.payment_status === "paid" || (bill.total > 0 && bill.balance <= 0);
+  const safeLink = [bill.payment_link, balanceUrl].find((u) => u && /^https:\/\//i.test(u)) ?? null;
+  const safeReceipt = bill.receipt_url && /^https:\/\//i.test(bill.receipt_url) ? bill.receipt_url : null;
   return (
     <div className="flex flex-col">
       {lines ? (
         <ItemLines lines={lines} />
       ) : (
-        <Line label={hourly && bill.crew_hours > 0 ? `Your crew (${bill.crew_hours} hours)` : "Your crew"} value={money(bill.crew)} />
+        <Line
+          label={hourly && bill.crew_hours > 0 ? `Your crew (${bill.crew_hours} hours)` : "Your crew"}
+          value={money(bill.crew)}
+        />
       )}
       {bill.other_costs !== 0 && <Line label="Other costs" value={money(bill.other_costs)} />}
       <Line label={lines ? "Service fee" : "Fees"} value={money(bill.fees)} />
@@ -299,21 +214,25 @@ function BillLines({ bill, hourly, lines }: { bill: CustomerBill; hourly: boolea
         <Line label={paid ? "Balance" : "Balance due"} value={money(bill.balance)} strong />
       </div>
       {bill.due_on && !paid && <p className="text-[13px] text-[var(--c-muted)]">Due {dateDisplay(bill.due_on)}</p>}
+      <div className="mt-3 flex flex-col gap-2">
+        {paid ? (
+          <>
+            <p className="text-[15px] font-semibold text-[var(--c-text)]">Paid. Thank you.</p>
+            {safeReceipt && (
+              <a href={safeReceipt} target="_blank" rel="noopener noreferrer" className="btn ui-btn-md w-full">
+                View receipt
+              </a>
+            )}
+          </>
+        ) : safeLink ? (
+          <a href={safeLink} target="_blank" rel="noopener noreferrer" className="btn btn-primary ui-btn-lg w-full text-[17px]">
+            Pay {money(bill.balance)}
+          </a>
+        ) : (
+          <GetLink jobId={jobId} kind="balance" />
+        )}
+      </div>
     </div>
-  );
-}
-
-/** Pay the balance, or show that it is paid. */
-function PayAction({ bill, jobId, balanceUrl }: { bill: CustomerBill; jobId: string; balanceUrl: string | null }) {
-  const paid = bill.payment_status === "paid" || (bill.total > 0 && bill.balance <= 0);
-  const safeLink = [bill.payment_link, balanceUrl].find((u) => u && /^https:\/\//i.test(u)) ?? null;
-  if (paid) return <p className="text-[15px] font-semibold">Paid. Thank you.</p>;
-  return safeLink ? (
-    <a href={safeLink} target="_blank" rel="noopener noreferrer" className={PRIMARY}>
-      Pay {money(bill.balance)} with Square
-    </a>
-  ) : (
-    <GetLink jobId={jobId} kind="balance" />
   );
 }
 
@@ -331,13 +250,17 @@ export default async function CustomerJobPage({
   const supabase = await createClient();
   const { data, error } = await supabase.from("v_customer_jobs").select(COLUMNS).eq("job_id", id).maybeSingle();
 
-  const back = <BackLink href="/c/jobs">My jobs</BackLink>;
+  const back = (
+    <Link href="/c/jobs" className="flex min-h-11 items-center text-[15px] font-semibold text-[var(--c-muted)]">
+      ‹ My jobs
+    </Link>
+  );
 
   if (error) {
     return (
       <div className="flex flex-col gap-3">
         {back}
-        <p role="alert" className="cust-card text-sm font-semibold text-[var(--c-danger)]">
+        <p role="alert" className="card card-pad text-sm text-[var(--color-danger)]">
           Could not load this job: {error.message}
         </p>
       </div>
@@ -382,408 +305,232 @@ export default async function CustomerJobPage({
 
   const agreementBody = (agreementRes.data as { body: string } | null)?.body ?? null;
   const agreementWaiting = ((waitingRes as { count: number | null }).count ?? 0) > 0;
-  const stages = customerStages(s);
+  const step = trackIndex(s);
   const hourly = j.quote_type === "estimate";
   const fees = (j.quote_total ?? 0) - (j.quote_crew_pay ?? 0) - (j.quote_other_costs ?? 0);
   const poc = pocRes;
-  const crew = crewRes.crew;
-  const bill = billRes.bill;
-  const ratings = ratingsRes.rows;
   const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, depositRes.error?.message, balanceRes.error?.message, dueRes.error?.message].filter(Boolean) as string[];
-  const when = arrival(j);
-  const needsSignature = !j.agreement_signed && agreementBody;
-  const route = [j.service, (j.stop_addresses?.length ?? 0) > 1 ? `${j.stop_addresses!.length} stops` : null].filter(Boolean).join(" · ");
-  const safeReceipt = bill?.receipt_url && /^https:\/\//i.test(bill.receipt_url) ? bill.receipt_url : null;
 
-  // ---- the big card at the top of the current stage ----
-  const quoteBreakdown = (
-    <div className="flex flex-col">
-      {lines ? (
-        <>
-          <ItemLines lines={lines} />
-          {(j.quote_other_costs ?? 0) !== 0 && <Line label="Other costs" value={money(j.quote_other_costs ?? 0)} />}
-          <Line label="Service fee" value={money(fees)} />
-        </>
-      ) : (
-        <>
-          <Line label="Your crew" value={money(j.quote_crew_pay ?? 0)} />
-          {(j.quote_other_costs ?? 0) !== 0 && <Line label="Other costs" value={money(j.quote_other_costs ?? 0)} />}
-          <Line label="Fees" value={money(fees)} />
-        </>
-      )}
-      <div className="border-t border-[var(--c-border)]">
-        <Line label={j.quote_type === "fixed" ? "Total" : "Estimated total"} value={money(j.quote_total ?? 0)} strong />
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <AutoRefresh seconds={15} />
+      {back}
+      <div className="flex items-start gap-2">
+        <h1 className="font-heading min-w-0 flex-1 text-[28px] font-extrabold leading-[1.18] tracking-[-0.4px] text-[var(--c-text)]">
+          {j.title || j.service || j.job_number}
+        </h1>
+        <Badge tone={statusTone(s)}>{j.status_label}</Badge>
       </div>
-    </div>
-  );
+      {pageError ? (
+        <p role="alert" className="ui-card text-sm text-[var(--c-danger)]">{pageError}</p>
+      ) : null}
+      {loadErrors.map((m) => (
+        <p key={m} role="alert" className="ui-card text-sm text-[var(--c-danger)]">Could not load part of this page: {m}</p>
+      ))}
 
-  const heroes: Record<string, React.ReactNode> = {};
-  for (const st of PRE_QUOTE_STATUSES) {
-    heroes[st] = (
-      <CustomerCard hero>
-        <p className="cust-eyebrow">Your quote is in progress</p>
-        <Heading>We&apos;re putting your quote together</Heading>
-        <Soft>Your dispatcher is looking at your request. We&apos;ll let you know as soon as your quote is ready.</Soft>
-      </CustomerCard>
-    );
-  }
-  heroes.Quoted = (
-    <>
-      <CustomerCard hero>
-        <p className="cust-eyebrow">{j.quote_type === "fixed" ? "Your quote" : "Your estimate"}</p>
-        <Big>{money(j.quote_total ?? 0)}</Big>
-        <Soft>
-          {hourly && j.quote_est_hours
-            ? `About ${j.quote_est_hours} hours. You only pay for the real time on the job.`
-            : "A flat price for the whole job."}
-        </Soft>
-      </CustomerCard>
-      <CustomerCard className="gap-0 py-2">
-        <Fold title="See breakdown" summary="Crew, other costs, service fee">{quoteBreakdown}</Fold>
-        <div className="border-t border-[var(--c-border)]">
-          <QuoteHelp jobId={id} />
-        </div>
-      </CustomerCard>
-      <form action={acceptQuote} className="flex flex-col gap-3">
-        <input type="hidden" name="job_id" value={id} />
-        <input type="hidden" name="return_to" value={`/c/jobs/${id}`} />
-        {needsSignature ? (
-          <Sheet title="Customer agreement" trigger="Review & accept" triggerClassName={PRIMARY}>
-            <p className="max-h-[40dvh] overflow-y-auto whitespace-pre-wrap rounded-[16px] bg-white p-4 text-[14px] text-[var(--c-muted)]">{agreementBody}</p>
-            <div>
-              <label className="cust-label" htmlFor="sign_name">Sign with your full name</label>
-              <input id="sign_name" name="signed_name" required className="cust-input" autoComplete="name" />
+      {/* The now step: one card per status. */}
+      <Card className="flex flex-col gap-3">
+        {PRE_QUOTE.includes(s) && (
+          <>
+            <Heading>We&apos;re putting your quote together</Heading>
+            <p className="text-[15px] text-[var(--c-muted)]">Your dispatcher is looking at your request. We&apos;ll let you know as soon as your quote is ready.</p>
+          </>
+        )}
+
+        {s === "Quoted" && (
+          <>
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <Heading>{j.quote_type === "fixed" ? "Your quote" : "Your estimate"}</Heading>
+              </div>
+              <QuoteHelp jobId={id} />
             </div>
-            <AcceptQuoteButton blocked={agreementWaiting} label="Accept" />
-          </Sheet>
-        ) : (
-          <AcceptQuoteButton blocked={agreementWaiting && !j.agreement_signed} />
-        )}
-      </form>
-    </>
-  );
-  for (const st of LINING_UP) {
-    heroes[st] = (
-      <>
-        <CustomerCard hero>
-          <p className="cust-eyebrow">{st === "Pending deposit" ? "One more step" : "Quote accepted"}</p>
-          <Heading>{st === "Pending deposit" ? "One more step before we book you" : "We're lining up your crew"}</Heading>
-          <Soft>{st === "Pending deposit" ? "Pay your deposit to book your job." : "You'll hear from us as soon as it's booked."}</Soft>
-        </CustomerCard>
-        {st !== "Assigned" && <DepositCard d={deposit} jobId={id} estimate={j.quote_total} />}
-        <CustomerCard>
-          <p className="cust-eyebrow">Planned arrival</p>
-          <ArrivalText j={j} />
-          <Soft>We&apos;ll lock the exact hour once your whole crew is in.</Soft>
-        </CustomerCard>
-      </>
-    );
-  }
-  heroes.time_changed = (
-    <CustomerCard hero tone="warn">
-      <p className="cust-eyebrow !text-[var(--c-warn)]">Time change</p>
-      <Heading>Your arrival time is changing</Heading>
-      <ArrivalText j={j} />
-      <Soft>We&apos;re confirming the new time with your crew. Nothing for you to do.</Soft>
-    </CustomerCard>
-  );
-  const days = j.job_date ? daysUntil(j.job_date) : null;
-  heroes.Booked = (
-    <>
-      <CustomerCard hero>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="cust-eyebrow">Your crew arrives</p>
-          {deposit?.status === "paid" && <span className="badge badge-good inline-flex h-6 items-center">Deposit paid</span>}
-        </div>
-        {when ? (
-          <>
-            <p className="text-[15px] text-[var(--c-muted)]">{when.date}</p>
-            <Big>{when.range ?? "Time to be confirmed"}</Big>
-          </>
-        ) : (
-          <Soft>We&apos;ll confirm your arrival time soon.</Soft>
-        )}
-        {days != null && days >= 0 && (
-          <span className="cust-chip self-start">{days === 0 ? "Today" : days === 1 ? "Tomorrow" : `${days} days to go`}</span>
-        )}
-      </CustomerCard>
-      {deposit?.status !== "paid" && <DepositCard d={deposit} jobId={id} estimate={j.quote_total} />}
-    </>
-  );
-  const lead = crew[0];
-  heroes["On the way"] = (
-    <CustomerCard hero tone="live">
-      <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--c-live)]">
-        <span aria-hidden className="size-2.5 rounded-full bg-[var(--c-live)]" />
-        Live
-      </p>
-      <div className="flex items-center gap-3">
-        {lead && <Avatar crew={lead} />}
-        <Heading>{lead ? `${lead.first_name} is on the way` : "Your crew is on the way"}</Heading>
-      </div>
-      {when?.range && (
-        <p className="flex items-center gap-2 rounded-[12px] bg-[var(--c-pill-on)] px-3.5 py-3 text-[15px] font-semibold text-white">
-          <Icon name="clock" />
-          <span className="min-w-0">Arriving in your {when.range} window</span>
-        </p>
-      )}
-      {poc?.phone && (
-        <div className="grid grid-cols-2 gap-2.5">
-          <a href={`tel:${phoneLinkTarget(poc.phone)}`} className="btn btn-primary ui-btn-md">
-            <Icon name="phone" size={18} />
-            Call {poc.first_name}
-          </a>
-          <a href={`sms:${phoneLinkTarget(poc.phone)}`} className="btn ui-btn-md">
-            <Icon name="chat" size={18} />
-            Text
-          </a>
-        </div>
-      )}
-    </CustomerCard>
-  );
-  heroes.Working = (
-    <CustomerCard hero tone="live">
-      <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--c-live)]">
-        <span aria-hidden className="size-2.5 rounded-full bg-[var(--c-live)]" />
-        Your crew is working
-      </p>
-      <BalancePay b={balance} due={due} />
-    </CustomerCard>
-  );
-  heroes["Pending balance"] = (
-    <>
-      <CustomerCard hero>
-        <p className="cust-eyebrow">All done!</p>
-        <Heading>Here&apos;s your final bill</Heading>
-        {bill && (
-          <>
-            <Big>{money(bill.balance)}</Big>
-            <Soft>Balance due{bill.crew_hours > 0 ? ` · ${bill.crew_hours} hrs` : ""}</Soft>
-            <PayAction bill={bill} jobId={id} balanceUrl={balance?.status === "paid" ? null : (balance?.pay_url ?? null)} />
+            <div className="flex flex-col">
+              {lines ? (
+                <>
+                  <ItemLines lines={lines} />
+                  {(j.quote_other_costs ?? 0) !== 0 && <Line label="Other costs" value={money(j.quote_other_costs ?? 0)} />}
+                  <Line label="Service fee" value={money(fees)} />
+                </>
+              ) : (
+                <>
+                  <Line label="Your crew" value={money(j.quote_crew_pay ?? 0)} />
+                  {(j.quote_other_costs ?? 0) !== 0 && <Line label="Other costs" value={money(j.quote_other_costs ?? 0)} />}
+                  <Line label="Fees" value={money(fees)} />
+                </>
+              )}
+              <div className="border-t border-[var(--c-border)]">
+                <Line label={j.quote_type === "fixed" ? "Total" : "Estimated total"} value={money(j.quote_total ?? 0)} strong />
+              </div>
+              {hourly && j.quote_est_hours ? (
+                <p className="text-[13px] text-[var(--c-muted)]">
+                  Based on about {j.quote_est_hours} hours. You pay for the real time on the job.
+                </p>
+              ) : null}
+            </div>
+            <form action={acceptQuote} className="flex flex-col gap-3">
+              <input type="hidden" name="job_id" value={id} />
+              <input type="hidden" name="return_to" value={`/c/jobs/${id}`} />
+              {!j.agreement_signed && agreementBody && (
+                <>
+                  <details className="text-[13px] text-[var(--c-muted)]">
+                    <summary className="link cursor-pointer">Customer agreement</summary>
+                    <p className="mt-1 whitespace-pre-wrap">{agreementBody}</p>
+                  </details>
+                  <div className="field !mb-0">
+                    <label className="label" htmlFor="sign_name">Full name (signs the customer agreement)</label>
+                    <input id="sign_name" name="signed_name" required className="input h-[52px]" autoComplete="name" />
+                  </div>
+                </>
+              )}
+              <AcceptQuoteButton blocked={agreementWaiting && !j.agreement_signed} />
+            </form>
           </>
         )}
-      </CustomerCard>
-      {bill && (
-        <CustomerCard className="gap-0 py-2">
-          <Fold title="See breakdown" summary={`Total ${money(bill.total)}${bill.paid > 0 ? ` · ${money(bill.paid)} already paid` : ""}`} open>
-            <BillLines bill={bill} hourly={hourly} lines={lines} />
-          </Fold>
-        </CustomerCard>
-      )}
-    </>
-  );
-  heroes.Completed = (
-    <>
-      <CustomerCard hero>
-        <Heading>{ratings.length ? "Thanks for rating your crew" : "How did your crew do?"}</Heading>
-        {ratings.length === 0 && crew.length > 0 && (
-          <RateCrew jobId={id} crew={crew.map((c) => ({ job_worker_id: c.job_worker_id, first_name: c.first_name }))} />
+
+        {LINING_UP.includes(s) && (
+          <>
+            <Heading>{s === "Pending deposit" ? "One more step before we book you" : "Your quote is accepted"}</Heading>
+            <p className="text-[15px] text-[var(--c-muted)]">
+              {s === "Pending deposit"
+                ? "Pay your deposit to book your job."
+                : "We're lining up your crew. You'll hear from us as soon as it's booked."}
+            </p>
+            {s !== "Assigned" && <DepositPay d={deposit} jobId={id} />}
+            <ArrivalText j={j} />
+          </>
         )}
-        {ratings.length > 0 && (
-          <ul className="flex flex-col gap-2 text-[16px]">
-            {ratings.map((r) => (
-              <li key={r.job_worker_id} className="flex items-center justify-between gap-3">
-                <span className="min-w-0 font-semibold">{r.worker_name}</span>
-                <span className="flex shrink-0 text-[var(--c-gold)]" role="img" aria-label={`${r.stars} out of 5 stars`}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <StarMark key={n} filled={n <= r.stars} size={22} />
-                  ))}
-                </span>
+
+        {s === "time_changed" && (
+          <>
+            <Heading>Confirming the new time</Heading>
+            <p className="text-[15px] text-[var(--c-muted)]">Your time changed. We&apos;re checking it with your crew and will let you know.</p>
+            <ArrivalText j={j} />
+          </>
+        )}
+
+        {["Booked", "On the way", "Working"].includes(s) && (
+          <>
+            <Heading>{s === "Booked" ? "You're booked" : s === "On the way" ? "Your crew is on the way" : "Your crew is working"}</Heading>
+            {s === "Booked" && <DepositPay d={deposit} jobId={id} />}
+            {s === "Working" && <BalancePay b={balance} due={due} />}
+            <ArrivalText j={j} />
+            {step >= 0 && (
+              <div className="flex flex-col gap-2">
+                <StatusTrack steps={[...CUSTOMER_TRACK]} current={s} />
+                <p className="text-[13px] font-semibold text-[var(--c-muted)]">
+                  Step {step + 1} of {CUSTOMER_TRACK.length} · {CUSTOMER_TRACK[step].label}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+
+        {s === "Pending balance" && (
+          <>
+            <Heading>Your final bill</Heading>
+            <p className="text-[15px] text-[var(--c-muted)]">The work is done. Here is what you owe.</p>
+            {billRes.bill && <BillCard bill={billRes.bill} hourly={hourly} lines={lines} jobId={id} balanceUrl={balance?.status === "paid" ? null : (balance?.pay_url ?? null)} />}
+          </>
+        )}
+
+        {s === "Completed" && (
+          <>
+            <Heading>{ratingsRes.rows.length ? "Thanks for rating your crew" : "How did your crew do?"}</Heading>
+            {ratingsRes.rows.length === 0 && crewRes.crew.length > 0 && (
+              <RateCrew jobId={id} crew={crewRes.crew.map((c) => ({ job_worker_id: c.job_worker_id, first_name: c.first_name }))} />
+            )}
+            {ratingsRes.rows.length > 0 && (
+              <ul className="flex flex-col gap-1 text-[15px] text-[var(--c-text)]">
+                {ratingsRes.rows.map((r) => (
+                  <li key={r.job_worker_id} className="flex justify-between gap-3">
+                    <span>{r.worker_name}</span>
+                    <span aria-label={`${r.stars} out of 5 stars`}>{"★".repeat(r.stars)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+
+        {ENDED.includes(s) && (
+          <>
+            <Heading>This job ended</Heading>
+            <p className="text-[15px] text-[var(--c-muted)]">Questions? Contact support below, or book again.</p>
+          </>
+        )}
+
+        {(s === "Completed" || ENDED.includes(s)) && (
+          <Link href={`/c?again=${id}`} className="btn ui-btn-md w-full">
+            Book again
+          </Link>
+        )}
+      </Card>
+
+      {showCrew && crewRes.crew.length > 0 && (
+        <Card className="flex flex-col gap-3">
+          <Heading>Your crew</Heading>
+          <CrewList crew={crewRes.crew} />
+          {poc && (
+            <p className="text-[15px] text-[var(--c-text)]">
+              Point of contact: <span className="font-semibold">{poc.first_name}</span>
+              {poc.phone ? (
+                <>
+                  {" "}
+                  <a className="link mono" href={`tel:${phoneLinkTarget(poc.phone)}`}>{phoneDisplay(poc.phone)}</a>
+                </>
+              ) : null}
+            </p>
+          )}
+        </Card>
+      )}
+
+      {showBill && s === "Completed" && billRes.bill && (
+        <Card className="flex flex-col gap-3">
+          <Heading>Your bill</Heading>
+          <BillCard bill={billRes.bill} hourly={hourly} lines={lines} jobId={id} balanceUrl={null} />
+        </Card>
+      )}
+
+      <Card className="flex flex-col gap-3">
+        <Heading>Job details</Heading>
+        <p className="text-[13px] text-[var(--c-muted)]">{j.job_number}</p>
+        {s !== "Booked" && s !== "On the way" && s !== "Working" && j.job_date && <ArrivalText j={j} />}
+        {(j.arrival_windows?.length ?? 0) > 1 && (
+          <ul className="flex flex-col gap-1 text-[14px] text-[var(--c-muted)]">
+            {j.arrival_windows!.map((w, i) => (
+              <li key={i}>
+                {dateLongDisplayNoYear(w.date)}
+                {w.start ? ` · ${timeDisplay(w.start)}${w.end ? ` to ${timeDisplay(w.end)}` : ""}` : ""}
               </li>
             ))}
           </ul>
         )}
-      </CustomerCard>
-      {bill && (
-        <CustomerCard className="gap-0 py-2">
-          <div className="flex min-h-12 items-center justify-between gap-3 pb-2">
-            <div className="min-w-0">
-              <p className="text-[16px] font-bold">Paid in full</p>
-              <p className="text-[14px] text-[var(--c-muted)]">{money(bill.total)}</p>
-            </div>
-            {safeReceipt && (
-              <a href={safeReceipt} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center text-[15px] font-semibold text-[var(--c-accent)]">
-                Receipt
-              </a>
-            )}
-          </div>
-          <div className="border-t border-[var(--c-border)]">
-            <Fold title="See breakdown">
-              <BillLines bill={bill} hourly={hourly} lines={lines} />
-            </Fold>
-          </div>
-        </CustomerCard>
-      )}
-    </>
-  );
+        <Stops stops={j.stop_addresses} />
+        {j.description && <p className="whitespace-pre-wrap text-[15px] text-[var(--c-text)]">{j.description}</p>}
+        {j.site_parking && <p className="text-[14px] text-[var(--c-muted)]">Parking: {j.site_parking}</p>}
+        {j.site_access && <p className="text-[14px] text-[var(--c-muted)]">Access: {j.site_access}</p>}
+      </Card>
 
-  // ---- supporting cards, by stage ----
-  const requestCard = (
-    <CustomerCard>
-      <p className="cust-eyebrow">What you asked for</p>
-      {j.description && <p className="whitespace-pre-wrap text-[16px]">&ldquo;{j.description}&rdquo;</p>}
-      {(j.arrival_windows?.length ?? 0) > 0 ? (
-        <ul className="flex flex-col gap-1 border-t border-[var(--c-border)] pt-3 text-[15px]">
-          {j.arrival_windows!.map((w, i) => (
-            <li key={i}>
-              <span className="font-bold">{dateLongDisplayNoYear(w.date)}</span>
-              {w.start ? <span className="text-[var(--c-muted)]">{` · ${timeDisplay(w.start)}${w.end ? ` to ${timeDisplay(w.end)}` : ""}`}</span> : null}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        when && (
-          <p className="border-t border-[var(--c-border)] pt-3 text-[15px]">
-            <span className="font-bold">{when.date}</span>
-            {when.range ? <span className="text-[var(--c-muted)]">{` · ${when.range}`}</span> : null}
-          </p>
-        )
-      )}
-      {(j.stop_addresses?.length ?? 0) > 0 && (
-        <div className="flex flex-col gap-1 border-t border-[var(--c-border)] pt-3">
-          <p className="text-[16px] font-bold">{j.stop_addresses!.length === 1 ? "1 stop" : `${j.stop_addresses!.length} stops`}</p>
-          <Stops stops={j.stop_addresses} />
-        </div>
-      )}
-    </CustomerCard>
-  );
-  const quoteCard =
-    j.quote_total != null ? (
-      <CustomerCard>
-        <p className="cust-eyebrow">{j.quote_type === "fixed" ? "Your quote" : "Your estimate"}</p>
-        <div className="flex items-end justify-between gap-3">
-          <p className="min-w-0 text-[14px] text-[var(--c-muted)]">
-            {hourly && j.quote_est_hours ? `About ${j.quote_est_hours} hrs · you pay for real time` : "Flat price"}
-          </p>
-          <p className="font-heading text-[28px] font-extrabold leading-none">{money(j.quote_total)}</p>
-        </div>
-      </CustomerCard>
-    ) : null;
-  const totalCard =
-    j.quote_total != null ? (
-      <CustomerCard className="gap-0 py-2">
-        <div className="flex min-h-12 items-center justify-between gap-3 pb-2">
-          <div className="min-w-0">
-            <p className="text-[16px] font-bold">{j.quote_type === "fixed" ? "Total" : "Estimated total"}</p>
-            <p className="text-[14px] text-[var(--c-muted)]">{hourly && j.quote_est_hours ? `About ${j.quote_est_hours} hrs · you pay for real time` : "Flat price"}</p>
-          </div>
-          <p className="font-heading text-[24px] font-extrabold">{money(j.quote_total)}</p>
-        </div>
-        <div className="border-t border-[var(--c-border)]">
-          <Fold title="Addresses & notes" summary={[`${j.stop_addresses?.length ?? 0} stops`, j.site_parking].filter(Boolean).join(" · ")}>
-            <div className="flex flex-col gap-2 pb-2">
-              <Stops stops={j.stop_addresses} />
-              {j.site_parking && <Soft>Parking: {j.site_parking}</Soft>}
-              {j.site_access && <Soft>Access: {j.site_access}</Soft>}
-            </div>
-          </Fold>
-        </div>
-      </CustomerCard>
-    ) : null;
+      <Card className="flex flex-col gap-3">
+        <Heading>Photos</Heading>
+        <JobPhotoGallery jobId={id} />
+      </Card>
 
-  const photos = (
-    <CustomerCard>
-      <p className="cust-eyebrow">Photos from your crew</p>
-      <JobPhotoGallery jobId={id} />
-    </CustomerCard>
-  );
+      <Card className="flex flex-col gap-3">
+        <Heading>History</Heading>
+        {historyRes.error ? (
+          <p role="alert" className="text-sm text-[var(--c-danger)]">Could not load the history: {historyRes.error}</p>
+        ) : (
+          <JobHistoryPublic rows={historyRes.rows} />
+        )}
+      </Card>
 
-  function panel(i: number, current: number): React.ReactNode {
-    const crewCard = <CrewCard crew={crew} poc={poc} />;
-    return (
-      <>
-        {i === current ? heroes[s] : null}
-        <div className="grid min-w-0 gap-4 md:grid-cols-2 md:[&>:only-child]:col-span-2">
-          {i === 0 && requestCard}
-          {i === 1 && i < current && quoteCard}
-          {i === 2 && (
-            <>
-              {crewCard}
-              {totalCard}
-            </>
-          )}
-          {i === 3 && (
-            <>
-              {crewCard}
-              {totalCard}
-              {i === current && photos}
-            </>
-          )}
-          {i === 4 && photos}
-        </div>
-      </>
-    );
-  }
-  const stageList: Stage[] | null = stages
-    ? stages.labels.map((label, i) => ({
-        label,
-        // Quote has nothing to look back on before it exists, and later stages are not reached yet.
-        panel: i > stages.current || (i === 1 && i < stages.current && !quoteCard) ? null : panel(i, stages.current),
-      }))
-    : null;
-
-  return (
-    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-4">
-      <AutoRefresh seconds={15} />
-      <div className="flex items-center justify-between gap-3">
-        {back}
-        <span className="text-[14px] font-medium text-white/60">{j.job_number}</span>
-      </div>
-      <div className="flex flex-col gap-1">
-        <h1 className="cust-title">{j.title || j.service || j.job_number}</h1>
-        {route && <p className="cust-sub">{route}</p>}
-      </div>
-      {pageError ? <p role="alert" className="cust-card text-sm font-semibold text-[var(--c-danger)]">{pageError}</p> : null}
-      {loadErrors.map((m) => (
-        <p key={m} role="alert" className="cust-card text-sm font-semibold text-[var(--c-danger)]">Could not load part of this page: {m}</p>
-      ))}
-
-      {stageList && stages ? (
-        <StageTabs stages={stageList} current={stages.current} />
-      ) : (
-        <CustomerCard hero>
-          <p className="cust-eyebrow">Job ended</p>
-          <Heading>{s === "Cancelled" ? "This job was cancelled" : "This job ended"}</Heading>
-          <Soft>If that&apos;s a surprise or you have questions, contact Dispatch and we&apos;ll sort it out.</Soft>
-        </CustomerCard>
-      )}
-
-      {(s === "Completed" || ENDED_STATUSES.includes(s)) && (
-        <Link href={`/c/request?again=${id}`} className={s === "Completed" ? "btn ui-btn-lg w-full text-[17px]" : PRIMARY}>
-          Book again
-        </Link>
-      )}
-
-      <div className="flex flex-col items-center gap-3 pt-2">
-        <Sheet title="More details" trigger="More details" triggerClassName="cust-link">
-          <CustomerCard className="gap-0 py-1">
-            <div className="border-b border-[var(--c-border)] py-3">
-              <p className="text-[16px] font-bold">Customer agreement</p>
-              <p className="text-[14px] text-[var(--c-muted)]">{j.agreement_signed ? "Signed" : "Not signed yet"}</p>
-            </div>
-            <div className="border-b border-[var(--c-border)] py-3">
-              <p className="text-[16px] font-bold">Job number</p>
-              <p className="text-[14px] text-[var(--c-muted)]">{j.job_number}</p>
-            </div>
-            {/* Damage can only happen once the crew has started. */}
-            {["On the way", "Working", "Pending balance", "Completed"].includes(s) && (
-              <div className="py-3">
-                <ReportDamage jobId={id} />
-              </div>
-            )}
-          </CustomerCard>
-          <p className="cust-eyebrow">Activity</p>
-          <CustomerCard>
-            {historyRes.error ? (
-              <p role="alert" className="text-sm text-[var(--c-danger)]">Could not load the history: {historyRes.error}</p>
-            ) : (
-              <JobHistoryPublic rows={historyRes.rows} />
-            )}
-          </CustomerCard>
-        </Sheet>
-        <Link href={`/support/new?job=${encodeURIComponent(id)}`} className="btn btn-primary ui-btn-md">
-          <Icon name="chat" size={18} />
-          Contact Dispatch
+      <div className="flex flex-col gap-2">
+        {/* Damage can only happen once the crew has started. */}
+        {["On the way", "Working", "Pending balance", "Completed"].includes(j.status) && <ReportDamage jobId={id} />}
+        <Link href={`/support/new?job=${encodeURIComponent(id)}`} className="btn ui-btn-md w-full">
+          Contact support
         </Link>
       </div>
     </div>
