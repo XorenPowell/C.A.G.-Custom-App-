@@ -96,7 +96,7 @@ export function workerStage(
           step: 3,
         };
       }
-      return { short: "Crew full", title: "Crew is full", sub: "Waiting for the start time to be set. We'll text you.", tone: "wait", step: 2 };
+      return { short: "Crew full", title: "Crew is full", sub: "Waiting for the start time to be set. We'll notify you.", tone: "wait", step: 2 };
     case "Quote accepted": {
       const open = Math.max(0, j.seats_needed - j.seats_taken);
       return {

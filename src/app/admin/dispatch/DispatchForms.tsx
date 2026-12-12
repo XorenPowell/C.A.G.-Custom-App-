@@ -88,7 +88,7 @@ export function ReminderRulesForm({ rules }: { rules: ReminderRule[] }) {
         ))}
       </ul>
       <p className="muted text-xs">
-        Texts go to the crew of each booked job. They send once Twilio is connected; until then they show in the app.
+        Notices go to the crew of each booked job. They send once Twilio is connected; until then they show in the app.
       </p>
     </div>
   );
@@ -110,7 +110,7 @@ function ReminderRuleRow({ rule }: { rule: ReminderRule }) {
           type="checkbox"
           checked={enabled}
           onChange={(e) => setEnabled(e.target.checked)}
-          aria-label={`Send “${rule.label}” texts`}
+          aria-label={`Send “${rule.label}” notices`}
         />
         <span>{rule.label}</span>
       </label>

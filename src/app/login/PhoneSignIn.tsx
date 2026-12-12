@@ -48,25 +48,25 @@ export default function PhoneSignIn() {
         </h1>
         {step === "phone" && (
           <p className="text-[15px] leading-snug text-[var(--c-muted)]">
-            Use the phone number you gave us. We&apos;ll text you if it&apos;s your first time.
+            Use the phone number you gave us. We&apos;ll notify you if it&apos;s your first time.
           </p>
         )}
         {step === "password" && <p className="text-[15px] leading-snug text-[var(--c-muted)]">{phone}</p>}
         {step === "create" && (
           <p className="text-[15px] leading-snug text-[var(--c-muted)]">
-            New here? Create a password for {phone}. We will text you a code to confirm it.
+            New here? Create a password for {phone}. We will send you a code to confirm it.
           </p>
         )}
         {step === "reset" && (
           <p className="text-[15px] leading-snug text-[var(--c-muted)]">
             {phoneState.setup && !resetState.sent
-              ? "Your account was set up for you. Enter the code we texted to your phone, then choose a password."
-              : "Enter the code we texted to your phone, then a new password."}
+              ? "Your account was set up for you. Enter the code we sent to your phone, then choose a password."
+              : "Enter the code we sent to your phone, then a new password."}
           </p>
         )}
         {step === "code" && (
           <p className="text-[15px] leading-snug text-[var(--c-muted)]">
-            Enter the 6-digit code we texted to your phone.
+            Enter the 6-digit code we sent to your phone.
           </p>
         )}
       </div>
@@ -116,7 +116,7 @@ export default function PhoneSignIn() {
             className="link text-center text-[15px] font-semibold"
             disabled={resetPending}
           >
-            {resetPending ? "Sending code…" : "Forgot password? Text me a code"}
+            {resetPending ? "Sending code…" : "Forgot password? Send me a code"}
           </button>
         </form>
       )}

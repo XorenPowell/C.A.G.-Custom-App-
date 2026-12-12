@@ -225,7 +225,7 @@ export default async function JobDetailPage({
     "Price it and send it. The customer accepts in their account.",
     "Offers go out one worker at a time. The app picks the start time from their availability.",
     "Ask for the deposit, or book without one.",
-    "The crew gets reminder texts and works from their phones.",
+    "The crew gets reminder notices and works from their phones.",
     "Check the real hours and send the balance.",
     "Rating, payouts, archive.",
   ];

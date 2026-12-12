@@ -81,7 +81,7 @@ export default async function DispatchSettingsPage() {
           </ul>
         </div>
         <div className="card">
-          <div className="section-title">Reminder texts</div>
+          <div className="section-title">Reminder notices</div>
           <div className="card-pad">
             {rulesRes.error ? (
               <p className="muted text-sm">Reminder settings appear once migration 094 is applied.</p>
