@@ -39,7 +39,6 @@ import CrewAssign, { type CrewOffer } from "@/components/CrewAssign";
 import TimeChangeCard, { type TimeAnswer } from "@/components/TimeChangeCard";
 import { createClient } from "@/lib/supabase/server";
 import AutoRefresh from "@/ui/AutoRefresh";
-import type { QuoteLine } from "@/app/actions/quote-lines";
 import StepBackButton from "@/components/StepBackButton";
 
 /** Where the Local Admin can move a job back to (step_back_target, migration 095). */
@@ -82,11 +81,6 @@ export default async function JobDetailPage({
   const payment = paymentRows?.find((p) => p.payment_kind === null) ?? null;
   const deposit = paymentRows?.find((p) => p.payment_kind === "deposit") ?? null;
   const balance = paymentRows?.find((p) => p.payment_kind === "balance") ?? null;
-  const { data: quoteLines } = await (await createClient())
-    .from("job_quote_lines")
-    .select("id, catalog_variation_id, name, qty, unit_price_cents, note, sort")
-    .eq("job_id", id)
-    .order("sort");
   const presets = settings.next_action_presets ?? undefined;
 
   if (!job) notFound();
@@ -521,7 +515,6 @@ export default async function JobDetailPage({
             }))}
             settings={settings}
             partnershipReferralId={partnershipReferralId(lists)}
-            quoteLines={(quoteLines ?? []) as QuoteLine[]}
           />
 
           {isLocalAdmin && <DeleteJobButton id={job.id} jobId={job.job_id} />}

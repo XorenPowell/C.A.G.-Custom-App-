@@ -26,10 +26,14 @@ type CatalogObject = {
   id: string;
   is_deleted?: boolean;
   item_data?: { name?: string };
+  measurement_unit_data?: {
+    measurement_unit?: { type?: string; time_unit?: string; custom_unit?: { name?: string; abbreviation?: string } };
+  };
   item_variation_data?: {
     item_id: string;
     name?: string;
     pricing_type?: string;
+    measurement_unit_id?: string;
     price_money?: { amount?: number; currency?: string };
   };
 };
@@ -40,12 +44,15 @@ type CatalogPage = {
   cursor?: string;
 };
 
+/** Older catalog entries mark per-hour items in the name, e.g. "DRIVING /HR". */
+export const isHourlyName = (name: string) => /\/\s*(hr|hour)/i.test(name);
+
 /** Pulls every item and variation from Square and upserts them into catalog_items. Returns the count written. */
 export async function syncCatalog(): Promise<number> {
   const objects: CatalogObject[] = [];
   let cursor: string | undefined;
   do {
-    const qs = new URLSearchParams({ types: "ITEM,ITEM_VARIATION" });
+    const qs = new URLSearchParams({ types: "ITEM,ITEM_VARIATION,MEASUREMENT_UNIT" });
     if (cursor) qs.set("cursor", cursor);
     const page = await square<CatalogPage>(`/v2/catalog/list?${qs}`);
     objects.push(...(page.objects ?? []));
@@ -55,6 +62,15 @@ export async function syncCatalog(): Promise<number> {
   const itemNames = new Map<string, string>();
   for (const o of objects) {
     if (o.type === "ITEM") itemNames.set(o.id, o.item_data?.name ?? "");
+  }
+
+  // Units measured in hours, by id. An item is per hour when its variation uses one,
+  // or (older catalogs) when its name says /hr.
+  const hourUnits = new Set<string>();
+  for (const o of objects) {
+    const u = o.type === "MEASUREMENT_UNIT" ? o.measurement_unit_data?.measurement_unit : undefined;
+    const custom = `${u?.custom_unit?.name ?? ""} ${u?.custom_unit?.abbreviation ?? ""}`;
+    if (u && (/HOUR/i.test(u.time_unit ?? "") || /\b(hr|hrs|hour|hours)\b/i.test(custom))) hourUnits.add(o.id);
   }
 
   const now = new Date().toISOString();
@@ -67,6 +83,11 @@ export async function syncCatalog(): Promise<number> {
         item_id: v.item_id,
         item_name: itemNames.get(v.item_id) ?? "",
         variation_name: v.name ?? null,
+        unit:
+          (v.measurement_unit_id && hourUnits.has(v.measurement_unit_id)) ||
+          isHourlyName(`${itemNames.get(v.item_id) ?? ""} ${v.name ?? ""}`)
+            ? "hour"
+            : null,
         price_cents: v.price_money?.amount ?? null,
         currency: v.price_money?.currency ?? null,
         active: !o.is_deleted,

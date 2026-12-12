@@ -30,6 +30,8 @@ export type JobWorkerPayload = {
   is_leader: boolean;
   role: string | null;
   min_hours: number | string | null;
+  catalog_variation_id: string | null;
+  catalog_item_name: string | null;
   fees: { description: string | null; amount: number | string }[];
 };
 
@@ -153,6 +155,8 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
         is_leader: w.is_leader,
         role: orNull(w.role ?? ""),
         min_hours: w.pay_type === "hourly" ? toNullableNum(w.min_hours) : null,
+        catalog_variation_id: w.catalog_variation_id || null,
+        catalog_item_name: w.catalog_variation_id ? orNull(w.catalog_item_name ?? "") : null,
         sort_order: index,
       })
       .eq("id", w.id)

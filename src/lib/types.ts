@@ -371,6 +371,9 @@ export type JobWorker = {
   role: string | null;
   /** Hourly seats are paid at least this many hours. */
   min_hours: number | null;
+  /** The Square catalog item the seat is paid by, and its name when chosen. Null on seats priced by hand. */
+  catalog_variation_id: string | null;
+  catalog_item_name: string | null;
   /** When a crew fills the seat with one of its people: who. */
   crew_member_id: string | null;
   /** When the worker said they can do the job (migration 075). Null for a hand pick. */

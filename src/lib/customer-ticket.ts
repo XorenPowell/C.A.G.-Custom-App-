@@ -15,6 +15,10 @@ export type CustomerBill = {
   due_on: string | null;
 };
 
+/** One line of the quote or bill, derived from the seats. Flat lines carry no hours. */
+export type CustomerLine = { label: string; amount: number; hours?: number | null; rate?: number | null };
+export type CustomerLines = { itemized: boolean; lines: CustomerLine[] };
+
 export type TicketCrew = {
   job_worker_id: string;
   first_name: string;
@@ -56,6 +60,13 @@ export async function getCustomerBill(jobId: string): Promise<{ bill: CustomerBi
   const { data, error } = await supabase.rpc("customer_job_bill", { p_job: jobId });
   if (error) return { bill: null, error: error.message };
   return { bill: (data ?? null) as CustomerBill | null, error: null };
+}
+
+export async function getCustomerLines(jobId: string): Promise<CustomerLine[] | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("customer_job_lines", { p_job: jobId });
+  const v = data as CustomerLines | null;
+  return v?.itemized ? v.lines : null;
 }
 
 export async function getTicketCrew(jobId: string): Promise<{ crew: TicketCrew[]; error: string | null }> {

@@ -17,8 +17,8 @@ import {
 } from "@/components/Form";
 import { saveJob, type JobPayload } from "@/app/actions/jobs";
 import { addSeat, deleteSeat } from "@/app/actions/crew";
-import QuoteLines from "@/components/QuoteLines";
-import type { QuoteLine } from "@/app/actions/quote-lines";
+import SeatItemPicker from "@/components/SeatItemPicker";
+import type { CatalogHit } from "@/app/actions/catalog";
 import { optionsFor, type Lists } from "@/lib/lists";
 import { calculatedWorkerPay, effectiveWorkerPay, jobTotals, netWorkerPay } from "@/lib/calc";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
@@ -56,6 +56,9 @@ type WorkerState = {
   role: string;
   /** Hourly seats are paid at least this many hours. */
   min_hours: string;
+  /** The catalog item the seat is paid by; its price is the rate or flat pay. */
+  catalog_variation_id: string;
+  catalog_item_name: string;
   /** Someone is in the seat (an entity). False = an open seat. */
   filled: boolean;
   fees: FeeState[];
@@ -73,6 +76,8 @@ function toWorkerState(w: JobWorker, entities: EntityFull[]): WorkerState {
       : "Open seat",
     role: w.role ?? "",
     min_hours: str(w.min_hours),
+    catalog_variation_id: str(w.catalog_variation_id),
+    catalog_item_name: str(w.catalog_item_name),
     filled: !!w.entity_id,
     regular_hours: str(w.regular_hours),
     regular_rate: str(w.regular_rate),
@@ -119,9 +124,6 @@ function Lockable({ locked, children }: { locked: boolean; children: React.React
   );
 }
 
-/** Statuses where the quote can still be changed (matches quote_lines_editable in migration 098). */
-const QUOTE_LINES_EDITABLE: string[] = ["Pending review", "Being reviewed"];
-
 type SectionKey = "customer" | "details" | "classification" | "scheduling" | "pay" | "costs" | "money" | "summary";
 
 /**
@@ -146,7 +148,6 @@ export default function JobForm({
   partnerships,
   settings,
   partnershipReferralId,
-  quoteLines = [],
 }: {
   job: JobFull | null;
   lists: Lists;
@@ -154,7 +155,6 @@ export default function JobForm({
   partnerships: { id: string; business_name: string }[];
   settings: Settings;
   partnershipReferralId: string | null;
-  quoteLines?: QuoteLine[];
 }) {
   const router = useRouter();
   const [pending, start] = useGlobalTransition();
@@ -315,6 +315,19 @@ export default function JobForm({
     setStatusMsg(null);
   }
 
+  /** The item's price is the worker's pay: rate for an hourly item, flat pay for a flat one. */
+  function pickItem(index: number, hit: CatalogHit) {
+    const price = String(hit.price_cents / 100);
+    patchWorker(index, {
+      catalog_variation_id: hit.variation_id,
+      catalog_item_name: hit.name,
+      pay_type: hit.hourly ? "hourly" : "flat",
+      regular_rate: hit.hourly ? price : "0",
+      flat_pay: hit.hourly ? "" : price,
+      min_hours: hit.hourly ? workers[index].min_hours : "",
+    });
+  }
+
   /** At most one leader per job — checking one clears the others. */
   function setLeader(index: number, isLeader: boolean) {
     setWorkers((prev) => prev.map((w, i) => ({ ...w, is_leader: i === index && isLeader })));
@@ -415,6 +428,8 @@ export default function JobForm({
           is_leader: w.is_leader,
           role: w.role || null,
           min_hours: w.min_hours || null,
+          catalog_variation_id: w.catalog_variation_id || null,
+          catalog_item_name: w.catalog_item_name || null,
           fees: w.fees,
         })),
         other_costs: otherCosts,
@@ -444,6 +459,70 @@ export default function JobForm({
   const [editAll, setEditAll] = useState(false);
   const lockedFor = (k: SectionKey) => !!job && !editAll && !open(k);
   const anyLocked = !!job && (["customer", "details", "classification", "scheduling", "pay", "costs", "money", "summary"] as SectionKey[]).some((k) => !open(k));
+
+  const addressList = (
+    <>
+      <span className="label">Addresses / stops</span>
+    {addresses.map((a, i) => (
+      <div key={i} className="mb-2 flex gap-2">
+        <input
+          className="input"
+          value={a}
+          placeholder={i === 0 ? "First stop" : `Stop ${i + 1}`}
+          onChange={(e) =>
+            setAddresses((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))
+          }
+        />
+        <button
+          type="button"
+          className="btn btn-sm btn-danger shrink-0"
+          onClick={() => setAddresses((prev) => prev.filter((_, j) => j !== i))}
+        >
+          Remove
+        </button>
+      </div>
+    ))}
+    <AddButton onClick={() => setAddresses((p) => [...p, ""])}>Add stop</AddButton>
+    </>
+  );
+
+  // A new job is only the inquiry: who, where and what. Everything else is set on the ticket.
+  if (!job) {
+    return (
+      <>
+        <Section title="Customer" defaultOpen>
+          <div className="grid-form">
+            <TextInput label="Name" value={form.customer_name} onChange={(e) => patch({ customer_name: e.target.value })} />
+            <TextInput
+              label="Phone"
+              type="tel"
+              inputMode="tel"
+              value={form.customer_phone}
+              onChange={(e) => patch({ customer_phone: e.target.value })}
+            />
+            <TextInput
+              label="Email"
+              type="email"
+              inputMode="email"
+              value={form.customer_email}
+              onChange={(e) => patch({ customer_email: e.target.value })}
+            />
+          </div>
+        </Section>
+        <Section title="Addresses / stops" defaultOpen>
+          {addressList}
+        </Section>
+        <Section title="Details" defaultOpen>
+          <TextArea
+            value={form.details}
+            onChange={(e) => patch({ details: e.target.value })}
+            placeholder="Parking, gate codes, access instructions — anything worth texting to the customer or worker."
+          />
+        </Section>
+        <SaveBar onSave={save} pending={pending} status={status} error={error} label="Create job" />
+      </>
+    );
+  }
 
   return (
     <>
@@ -688,27 +767,7 @@ export default function JobForm({
           </>
         )}
 
-        <span className="label">Addresses / stops</span>
-        {addresses.map((a, i) => (
-          <div key={i} className="mb-2 flex gap-2">
-            <input
-              className="input"
-              value={a}
-              placeholder={i === 0 ? "First stop" : `Stop ${i + 1}`}
-              onChange={(e) =>
-                setAddresses((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))
-              }
-            />
-            <button
-              type="button"
-              className="btn btn-sm btn-danger shrink-0"
-              onClick={() => setAddresses((prev) => prev.filter((_, j) => j !== i))}
-            >
-              Remove
-            </button>
-          </div>
-        ))}
-        <AddButton onClick={() => setAddresses((p) => [...p, ""])}>Add stop</AddButton>
+        {addressList}
       </Lockable>
       </Section>
 
@@ -732,12 +791,17 @@ export default function JobForm({
           Crew panel above.
         </p>
 
-        {!job && <p className="muted text-sm">Save the job first, then add its seats.</p>}
-
         {workers.map((w, i) => {
           const calc = calculatedWorkerPay(w);
           const eff = effectiveWorkerPay(w);
           const overridden = w.total_pay_override.trim() !== "";
+          // Pay fields appear once an item is chosen, or at once on a seat already priced by hand.
+          const showPay =
+            !!w.catalog_variation_id ||
+            [w.regular_hours, w.regular_rate, w.flat_pay, w.travel_hours, w.other_hours, w.total_pay_override].some(
+              (v) => Number(v) !== 0,
+            ) ||
+            w.fees.length > 0;
 
           return (
             <div key={w.key} className="row-repeat mb-3">
@@ -784,16 +848,27 @@ export default function JobForm({
                 </label>
               )}
 
-              <Select
-                label="Pay type"
-                value={w.pay_type}
-                onChange={(e) => patchWorker(i, { pay_type: e.target.value as "hourly" | "flat" })}
-              >
-                <option value="hourly">Hourly</option>
-                <option value="flat">Flat</option>
-              </Select>
+              <SeatItemPicker
+                name={w.catalog_item_name}
+                price={w.catalog_variation_id ? Number(w.pay_type === "flat" ? w.flat_pay : w.regular_rate) : null}
+                hourly={w.pay_type === "hourly"}
+                onPick={(hit) => pickItem(i, hit)}
+              />
 
-              {w.pay_type === "flat" && (
+              {showPay && (
+              <>
+              {!w.catalog_variation_id && (
+                <Select
+                  label="Pay type"
+                  value={w.pay_type}
+                  onChange={(e) => patchWorker(i, { pay_type: e.target.value as "hourly" | "flat" })}
+                >
+                  <option value="hourly">Hourly</option>
+                  <option value="flat">Flat</option>
+                </Select>
+              )}
+
+              {w.pay_type === "flat" && !w.catalog_variation_id && (
                 <MoneyInput
                   label="Flat pay"
                   value={w.flat_pay}
@@ -803,11 +878,16 @@ export default function JobForm({
 
               {w.pay_type === "hourly" && (
               <div className="grid grid-cols-2 gap-x-3">
-                <MoneyInput
-                  label="Hourly rate"
-                  value={w.regular_rate}
-                  onChange={(e) => patchWorker(i, { regular_rate: e.target.value })}
-                />
+                {!w.catalog_variation_id && (
+                  <>
+                    <MoneyInput
+                      label="Hourly rate"
+                      value={w.regular_rate}
+                      onChange={(e) => patchWorker(i, { regular_rate: e.target.value })}
+                    />
+                    <span />
+                  </>
+                )}
                 <NumberInput
                   label={isDone ? "Hours worked" : "Estimated hrs"}
                   step="0.25"
@@ -820,7 +900,6 @@ export default function JobForm({
                   value={w.min_hours}
                   onChange={(e) => patchWorker(i, { min_hours: e.target.value })}
                 />
-                <span />
                 <NumberInput
                   label="Travel hrs"
                   step="0.25"
@@ -929,18 +1008,13 @@ export default function JobForm({
                   </button>
                 </div>
               </div>
+              </>
+              )}
             </div>
           );
         })}
       </Lockable>
       </Section>
-
-      {/* ---------- customer quote lines ---------- */}
-      {job && (
-        <Section title={`Customer quote lines (${quoteLines.length})`} defaultOpen={quoteLines.length > 0 && QUOTE_LINES_EDITABLE.includes(job.status)}>
-          <QuoteLines jobId={job.id} lines={quoteLines} editable={QUOTE_LINES_EDITABLE.includes(job.status)} />
-        </Section>
-      )}
 
       {/* ---------- other job costs ---------- */}
       <Section title="Other job costs" defaultOpen={open("costs")}>

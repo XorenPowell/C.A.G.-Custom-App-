@@ -4,10 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, dateDisplay, instantTimeDisplay, money, phoneDisplay, phoneLinkTarget, timeDisplay } from "@/lib/format";
 import {
   getCustomerBill,
+  getCustomerLines,
   getJobRatings,
   getTicketCrew,
   getTicketPoc,
   type CustomerBill,
+  type CustomerLine,
   type TicketCrew,
 } from "@/lib/customer-ticket";
 import { getJobHistory } from "@/lib/job-history";
@@ -63,6 +65,23 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
       <span className="mono font-medium">{value}</span>
     </div>
   );
+}
+
+/** Per seat: the item (hours x rate, or just the flat price), travel and extras. */
+function ItemLines({ lines }: { lines: CustomerLine[] }) {
+  return lines.map((l, i) => (
+    <div key={i} className="py-[9px] text-[15px] text-[var(--c-text)]">
+      <div className="flex justify-between gap-3">
+        <span className="min-w-0">{l.label}</span>
+        <span className="mono shrink-0 font-medium">{money(l.amount)}</span>
+      </div>
+      {l.hours ? (
+        <p className="text-[13px] text-[var(--c-muted)]">
+          {Number(l.hours)} hrs x {money(Number(l.rate ?? 0))}
+        </p>
+      ) : null}
+    </div>
+  ));
 }
 
 function Heading({ children }: { children: React.ReactNode }) {
@@ -155,18 +174,22 @@ function ArrivalText({ j }: { j: Job }) {
   );
 }
 
-function BillCard({ bill, hourly }: { bill: CustomerBill; hourly: boolean }) {
+function BillCard({ bill, hourly, lines }: { bill: CustomerBill; hourly: boolean; lines: CustomerLine[] | null }) {
   const paid = bill.payment_status === "paid" || (bill.total > 0 && bill.balance <= 0);
   const safeLink = bill.payment_link && /^https:\/\//i.test(bill.payment_link) ? bill.payment_link : null;
   const safeReceipt = bill.receipt_url && /^https:\/\//i.test(bill.receipt_url) ? bill.receipt_url : null;
   return (
     <div className="flex flex-col">
-      <Line
-        label={hourly && bill.crew_hours > 0 ? `Your crew (${bill.crew_hours} hours)` : "Your crew"}
-        value={money(bill.crew)}
-      />
+      {lines ? (
+        <ItemLines lines={lines} />
+      ) : (
+        <Line
+          label={hourly && bill.crew_hours > 0 ? `Your crew (${bill.crew_hours} hours)` : "Your crew"}
+          value={money(bill.crew)}
+        />
+      )}
       {bill.other_costs !== 0 && <Line label="Other costs" value={money(bill.other_costs)} />}
-      <Line label="Fees" value={money(bill.fees)} />
+      <Line label={lines ? "Service fee" : "Fees"} value={money(bill.fees)} />
       <div className="border-t border-[var(--c-border)]">
         <Line label="Total" value={money(bill.total)} strong />
       </div>
@@ -234,7 +257,7 @@ export default async function CustomerJobPage({
   const showCrew = ["time_changed", "Booked", "On the way", "Working", "Pending balance", "Completed"].includes(s);
   const showBill = s === "Pending balance" || s === "Completed";
 
-  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes, linesRes, depositRes, balanceRes] = await Promise.all([
+  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes, lines, depositRes, balanceRes] = await Promise.all([
     showCrew ? getTicketCrew(id) : Promise.resolve({ crew: [] as TicketCrew[], error: null }),
     ["Booked", "On the way", "Working", "Pending balance", "time_changed"].includes(s) ? getTicketPoc(id) : Promise.resolve(null),
     showBill ? getCustomerBill(id) : Promise.resolve({ bill: null, error: null }),
@@ -253,9 +276,7 @@ export default async function CustomerJobPage({
     s === "Quoted"
       ? supabase.from("paperwork_requests").select("id", { count: "exact", head: true }).eq("status", "pending").ilike("title", "%agreement%")
       : Promise.resolve({ count: 0, error: null }),
-    s === "Quoted"
-      ? supabase.from("job_quote_lines").select("id, name, qty, unit_price_cents, note").eq("job_id", id).order("sort")
-      : Promise.resolve({ data: [], error: null }),
+    s === "Quoted" || showBill ? getCustomerLines(id) : Promise.resolve(null),
     s === "Pending deposit" || s === "Booked"
       ? supabase.rpc("my_job_deposit", { p_job: id })
       : Promise.resolve({ data: [], error: null }),
@@ -269,12 +290,8 @@ export default async function CustomerJobPage({
   const step = trackIndex(s);
   const hourly = j.quote_type === "estimate";
   const fees = (j.quote_total ?? 0) - (j.quote_crew_pay ?? 0) - (j.quote_other_costs ?? 0);
-  const quoteLines = (linesRes.data ?? []) as { id: string; name: string; qty: number; unit_price_cents: number; note: string | null }[];
-  const linesTotal = quoteLines.reduce((sum, l) => sum + Math.round(l.qty * l.unit_price_cents), 0) / 100;
-  // Lines are what was itemized; one fee row makes them add up to the total the customer is quoted.
-  const feeGap = Math.round(((j.quote_total ?? 0) - linesTotal) * 100) / 100;
   const poc = pocRes;
-  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, linesRes.error?.message, depositRes.error?.message, balanceRes.error?.message].filter(Boolean) as string[];
+  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, depositRes.error?.message, balanceRes.error?.message].filter(Boolean) as string[];
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -311,21 +328,11 @@ export default async function CustomerJobPage({
               <QuoteHelp jobId={id} />
             </div>
             <div className="flex flex-col">
-              {quoteLines.length > 0 ? (
+              {lines ? (
                 <>
-                  {quoteLines.map((l) => (
-                    <div key={l.id} className="py-[9px] text-[15px] text-[var(--c-text)]">
-                      <div className="flex justify-between gap-3">
-                        <span className="min-w-0">{l.name}</span>
-                        <span className="mono shrink-0 font-medium">{money(Math.round(l.qty * l.unit_price_cents) / 100)}</span>
-                      </div>
-                      <p className="text-[13px] text-[var(--c-muted)]">
-                        {l.qty} × {money(l.unit_price_cents / 100)}
-                        {l.note ? ` · ${l.note}` : ""}
-                      </p>
-                    </div>
-                  ))}
-                  {feeGap !== 0 && <Line label={feeGap > 0 ? "Service fee" : "Adjustment"} value={money(feeGap)} />}
+                  <ItemLines lines={lines} />
+                  {(j.quote_other_costs ?? 0) !== 0 && <Line label="Other costs" value={money(j.quote_other_costs ?? 0)} />}
+                  <Line label="Service fee" value={money(fees)} />
                 </>
               ) : (
                 <>
@@ -405,7 +412,7 @@ export default async function CustomerJobPage({
           <>
             <Heading>Your final bill</Heading>
             <p className="text-[15px] text-[var(--c-muted)]">The work is done. Here is what you owe.</p>
-            {billRes.bill && <BillCard bill={billRes.bill} hourly={hourly} />}
+            {billRes.bill && <BillCard bill={billRes.bill} hourly={hourly} lines={lines} />}
           </>
         )}
 
@@ -463,7 +470,7 @@ export default async function CustomerJobPage({
       {showBill && s === "Completed" && billRes.bill && (
         <Card className="flex flex-col gap-3">
           <Heading>Your bill</Heading>
-          <BillCard bill={billRes.bill} hourly={hourly} />
+          <BillCard bill={billRes.bill} hourly={hourly} lines={lines} />
         </Card>
       )}
 

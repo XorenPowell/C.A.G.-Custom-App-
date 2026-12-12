@@ -41,6 +41,16 @@ type CustomerJob = {
   crew: { first_name: string; vehicles: string[] | null }[] | null;
 };
 
+type PayLink = { job_id: string; payment_kind: string; status: string; amount_invoiced: number | null; pay_url: string };
+
+/** Which payment link is due at each status. */
+const DUE_KIND: Record<string, string> = {
+  "Pending deposit": "deposit",
+  Booked: "deposit",
+  Working: "balance",
+  "Pending balance": "balance",
+};
+
 const QUOTE_COLUMNS =
   "quote_type, quote_fixed_total, quote_hourly_rate, quote_min_hours, quote_est_hours, quote_seats, quote_seat_lines, " +
   "quote_crew_pay, quote_other_costs, quote_commission_percent, quote_commission, " +
@@ -159,6 +169,8 @@ export default async function CustomerJobsPage({
   }
 
   const jobs = (data ?? []) as unknown as CustomerJob[];
+  const { data: linkData } = await supabase.rpc("my_pay_links");
+  const links = (linkData ?? []) as PayLink[];
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -208,6 +220,16 @@ export default async function CustomerJobsPage({
                       {j.arrival_time ? ` · ${timeDisplay(j.arrival_time)}` : ""}
                     </p>
                   ) : null}
+                  {(() => {
+                    const k = DUE_KIND[j.status];
+                    const rows = links.filter((l) => l.job_id === j.job_id && l.status !== "paid" && /^https:\/\//i.test(l.pay_url));
+                    const p = k ? (rows.find((l) => l.payment_kind === k) ?? (k === "balance" ? rows.find((l) => l.payment_kind === "bill") : undefined)) : undefined;
+                    return p ? (
+                      <a href={p.pay_url} target="_blank" rel="noopener noreferrer" className="btn btn-primary self-start">
+                        Pay {money(p.amount_invoiced ?? 0)}
+                      </a>
+                    ) : null;
+                  })()}
                   {step >= 0 && (
                     <div className="flex flex-col gap-2">
                       <StatusTrack steps={[...CUSTOMER_TRACK]} current={j.status} />
