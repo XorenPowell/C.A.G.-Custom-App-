@@ -116,6 +116,8 @@ export async function syncCatalog(): Promise<number> {
       .from("catalog_items")
       .upsert(rows, { onConflict: "variation_id" });
     if (error) throw new Error(error.message);
+    // Items no longer in Square (deleted, or left over from another environment) stop being offered.
+    await createAdminClient().from("catalog_items").update({ active: false }).lt("updated_at", now);
   }
   return rows.length;
 }
