@@ -43,10 +43,45 @@ async function buyerEmailOf(db: ReturnType<typeof createAdminClient>, profileId:
   return data.user?.email ?? null;
 }
 
+/** Moves an unpaid deposit link to the quote's new deposit and notifies the customer. */
+async function repriceDeposit(
+  db: Db,
+  jobId: string,
+  profileId: string | null,
+  link: { id: string; orderId: string; url: string },
+  cents: number,
+): Promise<{ error: string | null }> {
+  try {
+    await updateOrderAmount(link.orderId, cents);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+  const now = new Date().toISOString();
+  const { error } = await db
+    .from("customer_payments")
+    .update({ amount_invoiced: cents / 100, link_updated_at: now, last_synced_at: now })
+    .eq("id", link.id)
+    .eq("status", "unpaid");
+  if (error) return { error: error.message };
+  if (profileId) {
+    const { data: title } = await db.rpc("job_title_text", { p_job: jobId });
+    await db.rpc("notify", {
+      p_profile: profileId,
+      p_kind: "pay_link",
+      p_title: `Deposit changed: ${title}`,
+      p_body: `Your deposit is now $${(cents / 100).toFixed(2)}.`,
+      p_job: jobId,
+      p_link: link.url,
+    });
+  }
+  return { error: null };
+}
+
 /**
- * Makes the deposit's Square pay link for a job and sends it to the customer
- * (text, email and in-app, by their notification choices). Safe to call twice:
- * the first call claims the (job, deposit) row, so only one link is ever made.
+ * Makes the deposit's Square pay link for a job and notifies the customer (by
+ * their notification choices). Safe to call twice: the first call claims the
+ * (job, deposit) row, so only one link is ever made. An unpaid link is re-priced
+ * when the quote's deposit has changed; a paid one is never touched.
  */
 export async function ensureDepositLink(jobId: string): Promise<{ error: string | null }> {
   const db = createAdminClient();
@@ -62,6 +97,25 @@ export async function ensureDepositLink(jobId: string): Promise<{ error: string 
   if (totalError) return { error: totalError.message };
   const cents = Math.round(Number(total ?? 0) * DEPOSIT_PERCENT);
   if (cents <= 0) return { error: "The quote total is zero, so there is no deposit to ask for." };
+
+  const { data: row } = await db
+    .from("customer_payments")
+    .select("id, status, amount_invoiced, square_order_id, pay_url")
+    .eq("job_id", jobId)
+    .eq("payment_kind", "deposit")
+    .maybeSingle();
+  if (row) {
+    // Paid, or its link is still being made by another call.
+    if (row.status !== "unpaid" || !row.square_order_id || !row.pay_url) return { error: null };
+    if (Math.round(Number(row.amount_invoiced ?? 0) * 100) === cents) return { error: null };
+    return repriceDeposit(
+      db,
+      jobId,
+      job.customer_profile_id,
+      { id: row.id, orderId: row.square_order_id, url: row.pay_url },
+      cents,
+    );
+  }
 
   const { data: claimed, error: claimError } = await db
     .from("customer_payments")
@@ -115,14 +169,24 @@ export async function ensureDepositLink(jobId: string): Promise<{ error: string 
   }
 }
 
-/** After any step that can finish the quote-accepted + crew-full pair: makes the link if the job just reached Pending deposit. */
+/**
+ * After any step that can finish the quote-accepted + crew-full pair: makes the
+ * link if the job just reached Pending deposit. A deposit already paid on a
+ * link made while the job was Quoted books the job instead.
+ */
 export async function ensureDepositLinkIfDue(jobId: string): Promise<void> {
   const db = createAdminClient();
   const { data } = await db.from("jobs").select("status").eq("id", jobId).maybeSingle();
-  if (data?.status === "Pending deposit") await ensureDepositLink(jobId);
+  if (data?.status !== "Pending deposit") return;
+  const { data: deposit } = await db
+    .from("customer_payments")
+    .select("status")
+    .eq("job_id", jobId)
+    .eq("payment_kind", "deposit")
+    .maybeSingle();
+  if (deposit?.status === "paid") await db.rpc("system_job_status", { p_job: jobId, p_action: "deposit_paid" });
+  else await ensureDepositLink(jobId);
 }
-
-const BALANCE_REFRESH_MINUTES = 15;
 
 /** Nothing left to collect when the crew finishes: the deposit covers the job, so it closes. Any excess is flagged for a refund. */
 async function closeWithoutBalance(db: ReturnType<typeof createAdminClient>, jobId: string, rowId: string | undefined, cents: number) {
@@ -141,37 +205,32 @@ async function closeWithoutBalance(db: ReturnType<typeof createAdminClient>, job
 }
 
 /**
- * Keeps the balance's Square link in step with the hours logged so far. While
- * the crew works it makes the link (silently) and, at most every minAgeMinutes,
- * moves its amount. Once the whole crew has finished it does a final update and
- * sends the link to the customer once. Safe to call any time and twice.
+ * Makes the balance's Square link once the whole crew has finished (Pending
+ * balance), keeps its amount in step with the hours, and sends it to the
+ * customer once. A job already paid in full is closed. Safe to call any time and twice.
  */
-export async function syncBalanceLink(jobId: string, minAgeMinutes = 0): Promise<{ error: string | null }> {
+export async function syncBalanceLink(jobId: string): Promise<{ error: string | null }> {
   const db = createAdminClient();
   const { data: job } = await db.from("jobs").select("status, customer_profile_id").eq("id", jobId).maybeSingle();
-  if (!job || (job.status !== "Working" && job.status !== "Pending balance")) return { error: null };
-  const finishing = job.status === "Pending balance";
+  if (job?.status !== "Pending balance") return { error: null };
 
   const { data: row } = await db
     .from("customer_payments")
-    .select("id, status, amount_invoiced, square_order_id, pay_url, link_updated_at, link_sent_at")
+    .select("id, status, amount_invoiced, square_order_id, pay_url")
     .eq("job_id", jobId)
     .eq("payment_kind", "balance")
     .maybeSingle();
 
   if (row?.status === "paid") {
     // Paid before the crew finished: the webhook could not move the job then, so close it now.
-    if (finishing) await db.rpc("system_job_status", { p_job: jobId, p_action: "balance_paid" });
-    return { error: null };
-  }
-  if (!finishing && row?.link_updated_at && Date.now() - new Date(row.link_updated_at).getTime() < minAgeMinutes * 60_000) {
+    await db.rpc("system_job_status", { p_job: jobId, p_action: "balance_paid" });
     return { error: null };
   }
 
   const { data: due, error: dueError } = await db.rpc("job_balance_due", { p_job: jobId });
   if (dueError) return { error: dueError.message };
   const cents = Math.round(Number(due ?? 0) * 100);
-  if (cents <= 0) return finishing ? closeWithoutBalance(db, jobId, row?.id, cents) : { error: null };
+  if (cents <= 0) return closeWithoutBalance(db, jobId, row?.id, cents);
 
   const now = new Date().toISOString();
   let url = row?.pay_url ?? null;
@@ -229,7 +288,7 @@ export async function syncBalanceLink(jobId: string, minAgeMinutes = 0): Promise
     return { error: null }; // Being made by another call.
   }
 
-  if (!finishing || !url || !job.customer_profile_id) return { error: null };
+  if (!url || !job.customer_profile_id) return { error: null };
   // Send once: whoever sets link_sent_at first sends.
   const { data: sendClaim } = await db
     .from("customer_payments")
@@ -255,10 +314,10 @@ export async function syncBalanceLink(jobId: string, minAgeMinutes = 0): Promise
   return { error: null };
 }
 
-/** Run every minute: moves each working job's balance link every 15 minutes, and finishes the ones awaiting payment. */
+/** Run every minute: makes and sends the balance link for each job awaiting its balance. */
 export async function refreshBalanceLinks(): Promise<number> {
   const db = createAdminClient();
-  const { data } = await db.from("jobs").select("id").in("status", ["Working", "Pending balance"]).limit(50);
+  const { data } = await db.from("jobs").select("id").eq("status", "Pending balance").limit(50);
   const ids = (data ?? []).map((j) => j.id as string);
   const { data: have } = ids.length
     ? await db.from("customer_payments").select("job_id").eq("payment_kind", "balance").in("job_id", ids)
@@ -267,7 +326,7 @@ export async function refreshBalanceLinks(): Promise<number> {
   for (const id of ids) {
     // No link yet: back off after failures instead of asking Square every minute.
     if (!hasRow.has(id) && !(await retryDue(db, id, "balance"))) continue;
-    await syncBalanceLink(id, BALANCE_REFRESH_MINUTES);
+    await syncBalanceLink(id);
   }
   return ids.length;
 }
@@ -320,6 +379,11 @@ export async function recordSquarePayment(db: Db, payment?: SquarePayment) {
     .eq("id", row.id);
   if (updateError) throw new Error(updateError.message);
 
+  const { error: syncError } = await db.rpc("sync_job_paid_total", { p_job: row.job_id });
+  if (syncError) throw new Error(syncError.message);
+
+  // system_job_status does nothing unless the job is at the action's starting status, so a
+  // deposit paid on a stale link after a price change is recorded but does not book the job.
   const action = row.payment_kind === "deposit" ? "deposit_paid" : row.payment_kind === "balance" ? "balance_paid" : null;
   if (action) {
     const { error: moveError } = await db.rpc("system_job_status", { p_job: row.job_id, p_action: action });

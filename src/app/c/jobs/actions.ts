@@ -65,7 +65,7 @@ export async function getPayLink(formData: FormData) {
 
   const { data: job } = await supabase.from("v_customer_jobs").select("status").eq("job_id", jobId).maybeSingle();
   if (!job) return fail("We could not find that job.");
-  const due = kind === "deposit" ? ["Quote accepted", "Assigned", "Pending deposit", "Booked"] : ["Working", "Pending balance"];
+  const due = kind === "deposit" ? ["Quote accepted", "Assigned", "Pending deposit", "Booked"] : ["Pending balance"];
   if (!due.includes(job.status as string)) return fail("There is nothing to pay on this job right now.");
 
   const res = kind === "deposit" ? await ensureDepositLink(jobId) : await syncBalanceLink(jobId);

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { ensureDepositLinkIfDue } from "@/lib/payments";
 import { getMyProfile } from "@/lib/profile";
+import { quoteCentsOf, resetQuoteIfPriceChanged } from "@/lib/quote-change";
 import type { JobWorker } from "@/lib/types";
 
 // Staff change who is on a job. Every change goes through a database function
@@ -74,10 +75,13 @@ export async function addSeat(jobId: string): Promise<CrewResult> {
   const denied = await staffOnly();
   if (denied) return { error: denied };
   const supabase = await createClient();
+  const before = await quoteCentsOf(jobId);
+  if (before.error) return { error: before.error };
   const { error } = await supabase.rpc("add_seat", { p_job: jobId });
   if (error) return { error: error.message };
+  const reset = await resetQuoteIfPriceChanged(supabase, jobId, before.cents);
   refresh(jobId);
-  return { error: null };
+  return reset;
 }
 
 /** Deletes an open seat. */
@@ -85,10 +89,13 @@ export async function deleteSeat(jobId: string, seatId: string): Promise<CrewRes
   const denied = await staffOnly();
   if (denied) return { error: denied };
   const supabase = await createClient();
+  const before = await quoteCentsOf(jobId);
+  if (before.error) return { error: before.error };
   const { error } = await supabase.rpc("delete_seat", { p_seat: seatId });
   if (error) return { error: error.message };
+  const reset = await resetQuoteIfPriceChanged(supabase, jobId, before.cents);
   refresh(jobId);
-  return { error: null };
+  return reset;
 }
 
 /** Saves the offer list in order, then starts offering it one worker at a time. */

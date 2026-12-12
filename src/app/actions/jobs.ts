@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getMyProfile } from "@/lib/profile";
 import { syncBalanceLink } from "@/lib/payments";
+import { quoteCentsOf, resetQuoteIfPriceChanged } from "@/lib/quote-change";
 import {
   fail,
   orNull,
@@ -60,8 +61,6 @@ export type JobPayload = {
   confirmed_arrival_time: string | null;
   estimated_duration_minutes: number | string | null;
   addresses: string[];
-  /** UTC ISO instant, already converted from the dispatcher's local input. Null shows up nowhere. */
-  total_invoice_paid: number | string;
   pos_fee_percent: number | string;
   total_worker_payout_override: number | string | null;
   invoice_ref: string | null;
@@ -95,13 +94,16 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
       payload.estimated_duration_minutes === null
         ? null
         : toInt(payload.estimated_duration_minutes),
-    total_invoice_paid: toNum(payload.total_invoice_paid),
     pos_fee_percent: toNum(payload.pos_fee_percent),
     total_worker_payout_override: toNullableNum(payload.total_worker_payout_override),
     invoice_ref: orNull(payload.invoice_ref),
     notes: orNull(payload.notes),
     details: orNull(payload.details),
   };
+
+  // The quote total before any write, to see at the end whether the price moved.
+  const quoteBefore = payload.id ? await quoteCentsOf(payload.id) : null;
+  if (quoteBefore?.error) return fail(quoteBefore.error);
 
   let jobId = payload.id;
 
@@ -234,11 +236,14 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
   // Edited hours or costs while the balance is unpaid: the link follows.
   await syncBalanceLink(jobId);
 
+  // A price change after the customer accepted sends the job back to Quoted. The save is not blocked.
+  const quoteReset = quoteBefore ? await resetQuoteIfPriceChanged(supabase, jobId, quoteBefore.cents) : { error: null };
+
   revalidatePath("/jobs", "layout");
   revalidatePath("/roster", "layout");
   revalidatePath("/reports");
   revalidatePath("/");
-  return { ok: true, id: jobId };
+  return quoteReset.error ? fail(quoteReset.error) : { ok: true, id: jobId };
 }
 
 /** Local Admin only. Refuses loudly when no row was deleted (a policy can block it silently). */

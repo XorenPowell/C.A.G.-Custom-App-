@@ -156,20 +156,20 @@ function DepositPay({ d, jobId }: { d: Deposit | null; jobId: string }) {
 
 type Balance = { status: string; amount_invoiced: number | null; pay_url: string | null; link_updated_at: string | null };
 
-/** The running balance while the crew works, so it can be compared with the quote. */
-function BalancePay({ b, jobId }: { b: Balance | null; jobId: string }) {
-  const url = b?.pay_url && /^https:\/\//i.test(b.pay_url) ? b.pay_url : null;
+/** The running balance while the crew works, so it can be compared with the quote. No pay button until the crew finishes. */
+function BalancePay({ b, due }: { b: Balance | null; due: number | null }) {
   if (b?.status === "paid") return <p className="text-[15px] font-semibold text-[var(--c-text)]">Balance paid</p>;
+  const amount = b?.amount_invoiced ?? due;
   return (
     <div className="flex flex-col gap-2">
-      {b && <Line label={`Balance so far${b.link_updated_at ? ` · updated ${instantTimeDisplay(b.link_updated_at)}` : ""}`} value={money(b.amount_invoiced ?? 0)} strong />}
-      {url ? (
-        <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-primary ui-btn-lg w-full text-[17px]">
-          Pay balance
-        </a>
-      ) : (
-        <GetLink jobId={jobId} kind="balance" />
+      {amount !== null && (
+        <Line
+          label={`Balance so far${b?.link_updated_at ? ` · updated ${instantTimeDisplay(b.link_updated_at)}` : ""}`}
+          value={money(amount)}
+          strong
+        />
       )}
+      <p className="text-[15px] text-[var(--c-muted)]">The payment link appears when the crew finishes.</p>
     </div>
   );
 }
@@ -273,7 +273,7 @@ export default async function CustomerJobPage({
   const showCrew = ["time_changed", "Booked", "On the way", "Working", "Pending balance", "Completed"].includes(s);
   const showBill = s === "Pending balance" || s === "Completed";
 
-  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes, lines, depositRes, balanceRes] = await Promise.all([
+  const [crewRes, pocRes, billRes, ratingsRes, historyRes, agreementRes, waitingRes, lines, depositRes, balanceRes, dueRes] = await Promise.all([
     showCrew ? getTicketCrew(id) : Promise.resolve({ crew: [] as TicketCrew[], error: null }),
     ["Booked", "On the way", "Working", "Pending balance", "time_changed"].includes(s) ? getTicketPoc(id) : Promise.resolve(null),
     showBill ? getCustomerBill(id) : Promise.resolve({ bill: null, error: null }),
@@ -297,8 +297,10 @@ export default async function CustomerJobPage({
       ? supabase.rpc("my_job_deposit", { p_job: id })
       : Promise.resolve({ data: [], error: null }),
     s === "Working" || s === "Pending balance" ? supabase.rpc("my_job_balance", { p_job: id }) : Promise.resolve({ data: [], error: null }),
+    s === "Working" ? supabase.rpc("my_job_balance_due", { p_job: id }) : Promise.resolve({ data: null, error: null }),
   ]);
   const balance = ((balanceRes.data ?? []) as Balance[])[0] ?? null;
+  const due = dueRes.data as number | null;
   const deposit = ((depositRes.data ?? []) as Deposit[])[0] ?? null;
 
   const agreementBody = (agreementRes.data as { body: string } | null)?.body ?? null;
@@ -307,7 +309,7 @@ export default async function CustomerJobPage({
   const hourly = j.quote_type === "estimate";
   const fees = (j.quote_total ?? 0) - (j.quote_crew_pay ?? 0) - (j.quote_other_costs ?? 0);
   const poc = pocRes;
-  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, depositRes.error?.message, balanceRes.error?.message].filter(Boolean) as string[];
+  const loadErrors = [crewRes.error, billRes.error, ratingsRes.error, depositRes.error?.message, balanceRes.error?.message, dueRes.error?.message].filter(Boolean) as string[];
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -411,7 +413,7 @@ export default async function CustomerJobPage({
           <>
             <Heading>{s === "Booked" ? "You're booked" : s === "On the way" ? "Your crew is on the way" : "Your crew is working"}</Heading>
             {s === "Booked" && <DepositPay d={deposit} jobId={id} />}
-            {s === "Working" && <BalancePay b={balance} jobId={id} />}
+            {s === "Working" && <BalancePay b={balance} due={due} />}
             <ArrivalText j={j} />
             {step >= 0 && (
               <div className="flex flex-col gap-2">

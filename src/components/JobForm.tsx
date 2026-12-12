@@ -18,6 +18,7 @@ import {
 import { saveJob, type JobPayload } from "@/app/actions/jobs";
 import { addSeat, deleteSeat } from "@/app/actions/crew";
 import SeatItemPicker from "@/components/SeatItemPicker";
+import QuoteChangeDialog from "@/components/QuoteChangeDialog";
 import type { CatalogHit } from "@/app/actions/catalog";
 import { NO_TRAVEL_ITEM } from "@/lib/travel";
 import { optionsFor, type Lists } from "@/lib/lists";
@@ -25,6 +26,7 @@ import { calculatedWorkerPay, effectiveWorkerPay, jobTotals, netWorkerPay } from
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
 import {
   CUSTOMER_TYPES,
+  changeResetsQuote,
   isJobOpen,
   type CustomerType,
   type EntityFull,
@@ -65,6 +67,25 @@ type WorkerState = {
 };
 
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+
+/** The price-relevant part of the form. A save that changes it on a quoted job asks first. */
+function priceSignature(seats: WorkerState[], costs: FeeState[], posFeePercent: string): string {
+  return JSON.stringify([
+    posFeePercent,
+    costs,
+    seats.map((w) => [
+      w.id,
+      w.regular_hours,
+      w.regular_rate,
+      w.travel_hours,
+      w.pay_type,
+      w.flat_pay,
+      w.min_hours,
+      w.total_pay_override,
+      w.fees,
+    ]),
+  ]);
+}
 
 /** travelRate: the catalog Travel rate for an open job; null keeps the rate the seat was stored with. */
 function toWorkerState(w: JobWorker, entities: EntityFull[], travelRate: number | null): WorkerState {
@@ -162,6 +183,10 @@ export default function JobForm({
   const [pending, start] = useGlobalTransition();
   const [error, setError] = useState<string | null>(null);
   const [status, setStatusMsg] = useState<string | null>(null);
+  // A change waiting on the dispatcher's OK in QuoteChangeDialog.
+  const [quoteChangeAction, setQuoteChangeAction] = useState<(() => void) | null>(null);
+
+  const loadedPosFee = str(job?.pos_fee_percent ?? settings.default_pos_fee_percent);
 
   const [form, setForm] = useState({
     customer_name: job?.customer_name ?? "",
@@ -178,8 +203,7 @@ export default function JobForm({
     confirmed_arrival_date: job?.confirmed_arrival_date ?? "",
     confirmed_arrival_time: job?.confirmed_arrival_time?.slice(0, 5) ?? "",
     estimated_duration_minutes: str(job?.estimated_duration_minutes),
-    total_invoice_paid: str(job?.total_invoice_paid ?? 0),
-    pos_fee_percent: str(job?.pos_fee_percent ?? settings.default_pos_fee_percent),
+    pos_fee_percent: loadedPosFee,
     total_worker_payout_override: str(job?.total_worker_payout_override),
     invoice_ref: job?.invoice_ref ?? "",
     notes: job?.notes ?? "",
@@ -235,12 +259,11 @@ export default function JobForm({
   const seatTravelRate = isJobOpen(job?.status ?? "Pending review") ? (travelRate ?? 0) : null;
 
   // Seats still on the job, in order. A seat given back (released) is not shown.
-  const [workers, setWorkers] = useState<WorkerState[]>(
-    (job?.job_workers ?? [])
-      .filter((w) => !w.released_at)
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map((w) => toWorkerState(w, entities, seatTravelRate)),
-  );
+  const loadedSeats = (job?.job_workers ?? [])
+    .filter((w) => !w.released_at)
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((w) => toWorkerState(w, entities, seatTravelRate));
+  const [workers, setWorkers] = useState<WorkerState[]>(loadedSeats);
 
   // Seats are added and removed in the Crew panel. When that changes the
   // crew, bring the list here in line and keep any unsaved pay edits.
@@ -262,12 +285,13 @@ export default function JobForm({
     );
   }, [liveSeats, entities]);
 
-  const [otherCosts, setOtherCosts] = useState<FeeState[]>(
-    (job?.job_costs ?? []).map((c) => ({
-      description: c.description ?? "",
-      amount: str(c.amount),
-    })),
-  );
+  const loadedCosts: FeeState[] = (job?.job_costs ?? []).map((c) => ({
+    description: c.description ?? "",
+    amount: str(c.amount),
+  }));
+  const [otherCosts, setOtherCosts] = useState<FeeState[]>(loadedCosts);
+  // Rebuilt from the saved job on each refresh, so a confirmed change is the new baseline.
+  const loadedPrice = priceSignature(loadedSeats, loadedCosts, loadedPosFee);
 
   function patch(next: Partial<typeof form>) {
     setForm((f) => ({ ...f, ...next }));
@@ -315,6 +339,18 @@ export default function JobForm({
     });
   }
 
+  /** Runs a change now, or once the dispatcher has confirmed it will put a quoted job back a step. */
+  function confirmQuoteReset(action: () => void) {
+    if (job && changeResetsQuote(job.status)) setQuoteChangeAction(() => action);
+    else action();
+  }
+
+  function confirmQuoteChange() {
+    const action = quoteChangeAction;
+    setQuoteChangeAction(null);
+    action?.();
+  }
+
   function patchWorker(index: number, next: Partial<WorkerState>) {
     setWorkers((prev) => prev.map((w, i) => (i === index ? { ...w, ...next } : w)));
     setStatusMsg(null);
@@ -347,11 +383,14 @@ export default function JobForm({
   // The job's own % (its dispatcher's, migration 076); a new job uses the company default.
   const commissionPercent = Number(job?.commission_percent_snapshot ?? settings.default_commission_percent);
 
+  // The paid total is what has come in; it is not edited on this form.
+  const paidSoFar = job?.total_invoice_paid ?? 0;
+
   const totals = useMemo(
     () =>
       jobTotals(
         {
-          total_invoice_paid: form.total_invoice_paid,
+          total_invoice_paid: paidSoFar,
           pos_fee_percent: form.pos_fee_percent,
           total_worker_payout_override: form.total_worker_payout_override,
         },
@@ -362,21 +401,8 @@ export default function JobForm({
           deposit_fee_percent: settings.deposit_fee_percent,
         },
       ),
-    [form, workers, otherCosts, commissionPercent, settings.deposit_fee_percent],
+    [form, workers, otherCosts, commissionPercent, settings.deposit_fee_percent, paidSoFar],
   );
-
-  // Total Invoice Paid follows the calculated target until money is due: up to
-  // Pending balance it always shows the calculation (a number saved earlier
-  // was only the calculation at that time, e.g. $5.50 before any pay was set).
-  // From Pending balance on, the saved number is Square's real one and is kept
-  // until the dispatcher types over it or presses Reset to calculated.
-  const [totalInvoicePaidTouched, setTotalInvoicePaidTouched] = useState(
-    !!job && ["Pending balance", "Completed"].includes(job.status) && Number(job.total_invoice_paid) !== 0,
-  );
-  useEffect(() => {
-    if (totalInvoicePaidTouched) return;
-    setForm((f) => ({ ...f, total_invoice_paid: str(totals.targetTotalInvoice) }));
-  }, [totalInvoicePaidTouched, totals.targetTotalInvoice]);
 
   // Once a job is Booked, its confirmed arrival is fixed and stays fixed
   // through Completed/Cancelled/Lost — candidate windows only make sense
@@ -387,6 +413,12 @@ export default function JobForm({
   const netTotalWorkerPayout = netWorkerPay(totals.totalWorkerPayout, settings.transfer_fee_percent);
 
   function save() {
+    const priceChanged = priceSignature(workers, otherCosts, form.pos_fee_percent) !== loadedPrice;
+    if (priceChanged) confirmQuoteReset(saveNow);
+    else saveNow();
+  }
+
+  function saveNow() {
     start(async () => {
       setError(null);
       setStatusMsg(null);
@@ -412,7 +444,6 @@ export default function JobForm({
         confirmed_arrival_time: form.confirmed_arrival_time || null,
         estimated_duration_minutes: form.estimated_duration_minutes || null,
         addresses,
-        total_invoice_paid: form.total_invoice_paid,
         pos_fee_percent: form.pos_fee_percent,
         total_worker_payout_override: form.total_worker_payout_override || null,
         invoice_ref: form.invoice_ref,
@@ -780,7 +811,7 @@ export default function JobForm({
         defaultOpen={open("pay")}
         action={
           job ? (
-            <button type="button" className="btn btn-sm" disabled={pending} onClick={addSeatRow}>
+            <button type="button" className="btn btn-sm" disabled={pending} onClick={() => confirmQuoteReset(addSeatRow)}>
               + Add seat
             </button>
           ) : undefined
@@ -827,7 +858,7 @@ export default function JobForm({
                     type="button"
                     className="btn btn-sm btn-danger"
                     disabled={pending}
-                    onClick={() => deleteSeatRow(w.id)}
+                    onClick={() => confirmQuoteReset(() => deleteSeatRow(w.id))}
                   >
                     Delete seat
                   </button>
@@ -1090,31 +1121,9 @@ export default function JobForm({
             hint="Optional — Square invoice number or link."
           />
         </div>
-        <div className="mt-2 flex items-end gap-2">
-          <div className="flex-1">
-            <MoneyInput
-              label="Total invoice paid"
-              value={form.total_invoice_paid}
-              onChange={(e) => {
-                setTotalInvoicePaidTouched(true);
-                patch({ total_invoice_paid: e.target.value });
-              }}
-              className="mb-0"
-              hint={
-                totalInvoicePaidTouched
-                  ? `Calculated: ${money(totals.targetTotalInvoice)}`
-                  : "Auto-filled from the calculation below — type over it if Square's real number differs."
-              }
-            />
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={!totalInvoicePaidTouched}
-            onClick={() => setTotalInvoicePaidTouched(false)}
-          >
-            Reset to calculated
-          </button>
+        <div className="mt-2">
+          <span className="label">Paid so far</span>
+          <p className="mono text-base font-bold">{money(paidSoFar)}</p>
         </div>
       </Lockable>
       </Section>
@@ -1147,9 +1156,9 @@ export default function JobForm({
           <SummaryRow label="Target invoice" value={money(totals.targetTotalInvoice)} strong />
         </dl>
 
-        <p className="muted mb-1 mt-3 text-xs">Real take, from the actual Total Invoice Paid above:</p>
+        <p className="muted mb-1 mt-3 text-xs">Real take, from the paid so far above:</p>
         <dl className="text-sm">
-          <SummaryRow label="Total invoice paid" value={money(Number(form.total_invoice_paid) || 0)} />
+          <SummaryRow label="Total invoice paid" value={money(paidSoFar)} />
           <SummaryRow
             label="Commission"
             value={money(totals.commissionAmount)}
@@ -1195,6 +1204,12 @@ export default function JobForm({
       </Section>
 
       <SaveBar onSave={save} pending={pending} status={status} error={error} label="Save job" />
+      <QuoteChangeDialog
+        open={quoteChangeAction !== null}
+        onConfirm={confirmQuoteChange}
+        onCancel={() => setQuoteChangeAction(null)}
+        busy={pending}
+      />
     </>
   );
 }

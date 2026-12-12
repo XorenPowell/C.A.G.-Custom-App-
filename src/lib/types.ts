@@ -22,6 +22,17 @@ export function isJobOpen(status: string): boolean {
   return !(CLOSED_JOB_STATUSES as readonly string[]).includes(status);
 }
 
+/**
+ * Statuses where the customer has accepted the quote but no deposit is paid yet.
+ * A price change here puts the job back to Quoted so the customer accepts again.
+ * After the deposit is paid (Booked on), price changes flow into the balance instead.
+ */
+export const QUOTE_RESET_STATUSES = ["Quote accepted", "Assigned", "Pending deposit"] as const;
+
+export function changeResetsQuote(status: string | null | undefined): boolean {
+  return (QUOTE_RESET_STATUSES as readonly string[]).includes(status ?? "");
+}
+
 export const CUSTOMER_TYPES = ["Residential", "Commercial"] as const;
 export type CustomerType = (typeof CUSTOMER_TYPES)[number];
 
@@ -298,7 +309,7 @@ export type Job = {
   confirmed_arrival_time: string | null;
   estimated_duration_minutes: number | null;
   addresses: string[];
-  /** Real amount the customer was charged. Auto-filled from job_financials.target_total_invoice; editable. */
+  /** Real amount paid through Square. Set by the payment webhook from confirmed payments; not edited by hand. */
   total_invoice_paid: number;
   pos_fee_percent: number;
   total_worker_payout_override: number | null;
