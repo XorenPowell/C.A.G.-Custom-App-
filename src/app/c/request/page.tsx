@@ -9,9 +9,9 @@ import Questionnaire, { type QuestionnaireService, type QuestionnairePrefill } f
 export default async function CustomerRequestPage({
   searchParams,
 }: {
-  searchParams: Promise<{ again?: string }>;
+  searchParams: Promise<{ again?: string; text?: string }>;
 }) {
-  const { again } = await searchParams;
+  const { again, text } = await searchParams;
   const supabase = await createClient();
   const me = await getMyProfile();
   const [services, saved, profile, consent] = await Promise.all([
@@ -52,6 +52,10 @@ export default async function CustomerRequestPage({
       };
     }
   }
+
+  // Home's "describe the job" card arrives here with its text as the description.
+  const typed = text?.trim().slice(0, 1000);
+  if (typed) prefill = { serviceId: prefill?.serviceId ?? null, stops: prefill?.stops ?? [], description: typed };
 
   return (
     <Questionnaire

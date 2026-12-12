@@ -21,7 +21,7 @@ type StepKey = "job" | "arrival" | "addresses" | "book" | "contact";
 
 export type SavedAddressOption = { id: string; label: string; address: string };
 /** Book again: the service and addresses of an earlier job. */
-export type QuestionnairePrefill = { serviceId: string | null; stops: string[] };
+export type QuestionnairePrefill = { serviceId: string | null; stops: string[]; description?: string };
 /** What we already know about the signed-in customer. */
 export type QuestionnaireContact = { name: string; phone: string; smsOptedIn: boolean };
 
@@ -80,7 +80,7 @@ export default function Questionnaire({
   prefill?: QuestionnairePrefill;
   contact: QuestionnaireContact;
 }) {
-  const [job, setJob] = useState("");
+  const [job, setJob] = useState(prefill?.description ?? "");
   const [serviceId, setServiceId] = useState(prefill?.serviceId ?? "");
   const [days, setDays] = useState<Day[]>([{ date: "", from: "", to: "" }]);
   const [stops, setStops] = useState<string[]>(prefill?.stops?.length ? prefill.stops : [""]);

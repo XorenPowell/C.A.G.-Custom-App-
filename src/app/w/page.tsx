@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { dateLongDisplayNoYear, instantDisplay, timeDisplay } from "@/lib/format";
+import { dateLongDisplayNoYear, instantDisplay, money, timeDisplay } from "@/lib/format";
 import TakePass from "./TakePass";
 import ProfileTasks from "@/components/ProfileTasks";
 import { getMyRemovedJobs } from "@/lib/worker-money";
 import { WORKER_LIST_COLUMNS, payLine, type WorkerJobRow } from "./worker-jobs";
 import AutoRefresh from "@/ui/AutoRefresh";
 import { workerStage, type StageTone } from "./worker-stage";
+import WeekStrip, { type StripDay } from "./WeekStrip";
+import { earningTotals, getMyEarnings, getMyUnavailable } from "@/lib/worker-money";
+import { getMyProfile } from "@/lib/profile";
+import { ENDED_STATUSES } from "@/ui/display";
 
 const STAGE_PILL: Record<StageTone, string> = {
   offer: "bg-[#0f1b2e] text-white",
@@ -47,7 +51,32 @@ function JobCard({ j, action }: { j: WorkerJobRow; action?: React.ReactNode }) {
   );
 }
 
-// The worker's home: offers to me, the open board, and the jobs I am on.
+const chicago = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const dowOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
+const dayNum = (iso: string) => Number(iso.slice(8));
+const shortTime = (t: string | null) => (t ? timeDisplay(t).replace(":00", "") : null);
+const left = (iso: string) => Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 60000));
+
+/** One tappable line: when, what, where, and the pay on the right. */
+function Row({ j, note }: { j: WorkerJobRow; note: string }) {
+  return (
+    <li>
+      <Link href={`/w/jobs/${j.job_id}`} className="card card-pad flex min-h-14 items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] text-[var(--c-muted)]">
+            {[j.job_date ? dateLongDisplayNoYear(j.job_date) : null, shortTime(j.arrival_time), note].filter(Boolean).join(" · ")}
+          </span>
+          <span className="block truncate text-[16px] font-semibold">{j.title || j.service || j.job_number}</span>
+          {j.zone && <span className="block text-[13px] text-[var(--c-muted)]">{j.zone}</span>}
+        </span>
+        <span className="mono shrink-0 text-[16px] font-bold">{payLine(j)}</span>
+      </Link>
+    </li>
+  );
+}
+
+// The worker's home: my week, the next job, offers to me, the open board.
 export default async function WorkerHomePage() {
   const supabase = await createClient();
   // Offers whose clock ran out pass to the next worker before the list is read.
@@ -66,71 +95,119 @@ export default async function WorkerHomePage() {
     );
   }
 
-  const removed = await getMyRemovedJobs();
+  const [removed, me, blocks, earnings] = await Promise.all([
+    getMyRemovedJobs(),
+    getMyProfile(),
+    getMyUnavailable().catch(() => []),
+    getMyEarnings().then(earningTotals).catch(() => null),
+  ]);
   const rows = (data ?? []) as unknown as WorkerJobRow[];
   const offers = rows.filter((j) => !j.on_crew && j.offer_outcome === "offered");
   const board = rows.filter((j) => !j.on_crew && j.worker_status === "Open board");
-  const mine = rows.filter((j) => j.on_crew);
+  const mine = rows.filter((j) => j.on_crew && !ENDED_STATUSES.includes(j.status) && j.status !== "Completed");
+
+  const today = chicago(new Date());
+  const monday = addDays(today, -((dowOf(today) + 6) % 7));
+  const days: StripDay[] = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(monday, i);
+    // Whole-day blocks only: a repeating weekday, or a date range.
+    const block = blocks.find(
+      (b) =>
+        !b.start_time &&
+        (b.weekday !== null ? b.weekday === dowOf(date) : !!b.on_date && b.on_date <= date && date <= (b.end_date ?? b.on_date)),
+    );
+    const single = block && block.weekday === null && block.on_date === date && (!block.end_date || block.end_date === date);
+    return {
+      date,
+      letter: "MTWTFSS"[i],
+      num: dayNum(date),
+      today: date === today,
+      booked: mine.some((j) => j.job_date?.slice(0, 10) === date),
+      off: !!block,
+      blockId: single ? block.id : null,
+    };
+  });
+
+  const next = mine.find((j) => j.job_date && j.job_date.slice(0, 10) >= today);
+  const away = next?.job_date ? Math.round((Date.parse(next.job_date.slice(0, 10)) - Date.parse(today)) / 86_400_000) : 0;
+  const stage = next ? workerStage(next) : null;
+  const dayOf = next && away === 0 && ["Booked", "On the way", "Working"].includes(next.status);
+  const later = mine.filter((j) => j !== next);
+  const first = me?.full_name.trim().split(" ")[0];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <AutoRefresh seconds={8} />
       {/* Paperwork to sign stays at the top until it is done. */}
       <ProfileTasks hideWhenEmpty />
-      <Link href="/w/earnings" className="card card-pad flex min-h-11 items-center justify-between text-[16px] font-semibold">
-        Earnings
-        <span aria-hidden className="muted">›</span>
-      </Link>
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          {first && <p className="text-[15px] text-[var(--c-muted)]">Hey {first}</p>}
+          <h1 className="font-heading text-[28px] font-extrabold leading-[1.15] tracking-[-0.4px]">My week</h1>
+        </div>
+        <Link href="/w/earnings" className="shrink-0 py-1 text-right">
+          <span className="mono block text-[20px] font-bold leading-tight">{earnings ? money(earnings.week) : "-"}</span>
+          <span className="block text-[12px] text-[var(--c-muted)]">earned this week ›</span>
+        </Link>
+      </div>
+
+      <WeekStrip days={days} />
+      <p className="text-[12px] text-[var(--c-muted)]">Tap a day to mark it &quot;can&apos;t work&quot;. Dot = booked.</p>
+
       {removed.error && (
         <p role="alert" className="card card-pad text-sm text-[var(--color-danger)]">
           Could not load your changes: {removed.error}
         </p>
       )}
-      {removed.rows.length > 0 && (
-        <section>
-          <h2 className="font-heading mb-2 text-lg font-bold">Changes</h2>
-          <ul className="space-y-2">
-            {removed.rows.map((r) => (
-              <li key={r.job_id} className="card card-pad text-sm">
-                <Link href={`/w/jobs/${r.job_id}`} className="block">
-                  <span className="font-semibold">
-                    You were taken off {r.title || r.job_number}
-                    {r.job_date ? `, ${dateLongDisplayNoYear(r.job_date)}` : ""}
-                  </span>
-                  {r.reason && <span className="muted block">{r.reason}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {removed.rows.map((r) => (
+        <Link key={r.job_id} href={`/w/jobs/${r.job_id}`} className="card card-pad block text-sm">
+          <span className="font-semibold">
+            You were taken off {r.title || r.job_number}
+            {r.job_date ? `, ${dateLongDisplayNoYear(r.job_date)}` : ""}
+          </span>
+          {r.reason && <span className="muted block">{r.reason}</span>}
+        </Link>
+      ))}
+
+      {next && stage && (
+        <Link href={dayOf ? `/w/jobs/${next.job_id}?day=1` : `/w/jobs/${next.job_id}`} className="card card-pad block">
+          <span className="flex items-center justify-between gap-2 text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--c-muted)]">
+            <span>Next · {away === 0 ? "today" : away === 1 ? "tomorrow" : `in ${away} days`}</span>
+            <span className={`rounded-full px-2 py-0.5 text-[12px] normal-case tracking-normal ${STAGE_PILL[stage.tone]}`}>{stage.short}</span>
+          </span>
+          <span className="mt-1 block text-[18px] font-bold">
+            {[shortTime(next.arrival_time), next.title || next.service || next.job_number].filter(Boolean).join(" · ")}
+          </span>
+          <span className="block text-[14px] text-[var(--c-muted)]">
+            {[next.zone, `${next.seats_taken} of ${next.seats_needed} on the crew`, payLine(next)].filter(Boolean).join(" · ")}
+          </span>
+          {dayOf && <span className="btn btn-primary ui-btn-md mt-2 w-full">Open job day</span>}
+        </Link>
       )}
+
       {offers.length > 0 && (
         <section>
-          <h2 className="font-heading mb-2 text-lg font-bold">Offers</h2>
+          <h2 className="mb-1.5 flex items-center justify-between font-heading text-[17px] font-bold">
+            Offers for you
+            <span className="rounded-full bg-[var(--c-accent-soft)] px-2 py-0.5 text-[12px] text-[var(--c-accent)]">{offers.length} new</span>
+          </h2>
           <ul className="space-y-2">
             {offers.map((j) => (
-              <JobCard
-                key={j.job_id}
-                j={j}
-                action={
-                  <Link href={`/w/jobs/${j.job_id}`} className="btn btn-primary mt-2 w-full">
-                    Open the offer
-                  </Link>
-                }
-              />
+              <Row key={j.job_id} j={j} note={j.expires_at ? `${left(j.expires_at)} min left` : ""} />
             ))}
           </ul>
         </section>
       )}
 
-      <section>
-        <h2 className="font-heading mb-2 text-lg font-bold">Open board</h2>
-        {board.length === 0 ? (
-          <p className="muted text-sm">No open jobs.</p>
-        ) : (
+      {board.length > 0 && (
+        <section>
+          <h2 className="mb-1.5 font-heading text-[17px] font-bold">Open board</h2>
           <ul className="space-y-2">
             {board.map((j) => (
-              <JobCard key={j.job_id} j={j} action={
+              <JobCard
+                key={j.job_id}
+                j={j}
+                action={
                   <TakePass
                     jobId={j.job_id}
                     canPass={false}
@@ -138,24 +215,23 @@ export default async function WorkerHomePage() {
                     seats={j.open_seats ?? []}
                     feePercent={j.transfer_fee_percent}
                   />
-                } />
+                }
+              />
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
-      <section>
-        <h2 className="font-heading mb-2 text-lg font-bold">My jobs</h2>
-        {mine.length === 0 ? (
-          <p className="muted text-sm">You are not on any jobs.</p>
-        ) : (
+      {later.length > 0 && (
+        <section>
+          <h2 className="mb-1.5 font-heading text-[17px] font-bold">Later</h2>
           <ul className="space-y-2">
-            {mine.map((j) => (
-              <JobCard key={j.job_id} j={j} />
+            {later.map((j) => (
+              <Row key={j.job_id} j={j} note={workerStage(j).short} />
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

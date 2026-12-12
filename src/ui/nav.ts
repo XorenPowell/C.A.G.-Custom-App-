@@ -9,7 +9,7 @@
 export type TabItem = { href: string; label: string; icon?: "home" | "list" | "user" };
 
 export const WORKER_TABS: readonly TabItem[] = [
-  { href: "/w", label: "Jobs", icon: "list" },
+  { href: "/w", label: "My week", icon: "list" },
   { href: "/w/profile", label: "Profile", icon: "user" },
 ];
 
