@@ -7,14 +7,14 @@ import { WORKER_TABS, WORKER_SUBPAGE_PREFIXES } from "@/ui/nav";
 import NotificationBell from "@/ui/NotificationBell";
 import WorkerBar from "./WorkerBar";
 
-// The worker's side. Glass top bar with sign-out, bottom tabs from ui/nav.ts.
+// The worker's side: dark tokens over the blurred user backdrop. Glass top bar with sign-out, bottom tabs from ui/nav.ts.
 export default async function WorkerLayout({ children }: { children: React.ReactNode }) {
   const profile = await getMyProfile();
   if (!profile) redirect("/login");
   if (profile.role !== "worker") redirect(homeFor(profile.role));
 
   return (
-    <div className="min-w-0">
+    <div className="worker-dark min-w-0">
       {/* Sub-pages bring their own top bar (back arrow, title); WorkerBar steps aside there. */}
       <WorkerBar
         name={profile.full_name}

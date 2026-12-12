@@ -20,7 +20,7 @@ export default function ListRow({
   if (href) {
     return (
       <Tag className={`min-w-0 ${divider}`}>
-        <Link href={href} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
+        <Link href={href} className="flex min-h-12 min-w-0 items-center gap-3 py-1.5">
           <span className="flex min-w-0 flex-1 items-center gap-3">{children}</span>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0 text-[var(--c-muted)]">
             <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
