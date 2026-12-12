@@ -3,9 +3,10 @@
 import { useRef, useState, useTransition } from "react";
 import { requestQuoteChange } from "@/app/actions/job-history";
 import Button from "@/ui/Button";
+import Icon from "@/components/customer/Icon";
 
 /**
- * The "?" next to a quote. Opens a pop-up on how we price, why it is accurate
+ * The "Questions about this quote?" row. Opens a pop-up on how we price, why it is accurate
  * and who we are; at its bottom, "I'd like to adjust my quote" slides to a
  * second step where the customer says what to change.
  */
@@ -27,13 +28,9 @@ export default function QuoteHelp({ jobId }: { jobId: string }) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={open}
-        aria-label="How we price"
-        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--c-raised)] text-[17px] font-bold text-[var(--c-text)]"
-      >
-        ?
+      <button type="button" onClick={open} className="flex min-h-12 w-full items-center justify-between gap-3 text-left text-[16px] font-bold">
+        Questions about this quote?
+        <Icon name="chevron" />
       </button>
       <dialog
         ref={ref}

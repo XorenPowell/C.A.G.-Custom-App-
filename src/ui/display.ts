@@ -23,15 +23,26 @@ export function statusTone(status: string | null | undefined): BadgeTone {
   return (status && STATUS_TONE[status]) || "neutral";
 }
 
-/** The customer's four-step track. */
-export const CUSTOMER_TRACK = [
-  { key: "Booked", label: "Booked" },
-  { key: "On the way", label: "On the way" },
-  { key: "Working", label: "Working" },
-  { key: "Completed", label: "Completed" },
-] as const;
+/** Statuses where the job is over without being done. */
+export const ENDED_STATUSES = ["Cancelled", "Lost", "Rejected"];
 
-/** Zero-based step of a status on the track, or -1 when the status is not on it. */
-export function trackIndex(status: string | null | undefined): number {
-  return CUSTOMER_TRACK.findIndex((s) => s.key === status);
+/** Statuses before a quote exists. */
+export const PRE_QUOTE_STATUSES = ["Inquiry", "Assigning", "Queued", "Pending review", "Being reviewed"];
+
+/**
+ * The customer's five-stage strip: where a status sits (zero-based) and the
+ * stage names. The third reads Deposit until the job is booked, the last
+ * reads Pay while the bill is open. Null when the status is not on the strip.
+ */
+export function customerStages(status: string | null | undefined): { labels: string[]; current: number } | null {
+  const labels = ["Request", "Quote", "Deposit", "Job day", "Done"];
+  if (!status) return null;
+  if (PRE_QUOTE_STATUSES.includes(status)) return { labels, current: 0 };
+  if (status === "Quoted") return { labels, current: 1 };
+  if (["Quote accepted", "Assigned", "Pending deposit"].includes(status)) return { labels, current: 2 };
+  if (status === "Booked" || status === "time_changed") return { labels: [...labels.slice(0, 2), "Booked", ...labels.slice(3)], current: 2 };
+  if (status === "On the way" || status === "Working") return { labels, current: 3 };
+  if (status === "Pending balance") return { labels: [...labels.slice(0, 4), "Pay"], current: 4 };
+  if (status === "Completed") return { labels, current: 4 };
+  return null;
 }

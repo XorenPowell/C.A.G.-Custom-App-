@@ -34,6 +34,8 @@
   --c-good: #136b3a;
   --c-good-soft: rgba(19, 107, 58, 0.12);
   --c-live: #ff6b2c;
+  --c-gold: #e8a21c;
+  --c-amber: #f0b44c;
   --c-live-soft: rgba(255, 107, 44, 0.12);
   --c-brand: #0f1b2e;
   --c-brand-ink: #ffffff;
@@ -685,5 +687,169 @@ h6 {
     -webkit-backdrop-filter: blur(30px);
     backdrop-filter: blur(30px);
     box-shadow: 0 20px 50px -10px rgba(5, 13, 26, 0.35);
+  }
+}
+
+/* ======================================================================
+   Customer screens (/c): blurred couch photo, white cards, hero card.
+   The classes below are the whole look; screens pick them, never restyle.
+   ==================================================================== */
+.cust-shell {
+  /* The tab bar reads --c-glass: near-opaque white over the photo. */
+  --c-glass: rgba(255, 255, 255, 0.95);
+}
+@layer components {
+  .cust-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--c-brand);
+  }
+  /* Taller than the screen so the parallax shift never shows an edge. */
+  .cust-bg-photo {
+    position: absolute;
+    inset: -40px -40px -260px;
+    background: url("/brand/bg-couch.png") center / cover;
+    filter: blur(14px);
+    will-change: transform;
+  }
+  .cust-bg-dark {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 18, 31, 0.55);
+  }
+
+  .cust-card {
+    @apply rounded-[var(--r-card)] border border-[var(--c-border)] p-4 text-[var(--c-text)];
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  }
+  /* Hero and Now cards: 3px white glowing border. The fill is white with a
+     barely-there tint; no hue, so no visible stripes. */
+  .cust-hero {
+    @apply rounded-[20px] p-5;
+    border: 3px solid #fff;
+    background: linear-gradient(160deg, #fff 0%, #fcfbfd 55%, #fbfcfd 100%);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.35),
+      0 0 22px rgba(255, 255, 255, 0.55),
+      0 10px 26px rgba(0, 0, 0, 0.3);
+  }
+  .cust-hero[data-tone="live"] {
+    border-color: var(--c-live);
+    box-shadow:
+      0 0 18px var(--c-live-soft),
+      0 10px 26px rgba(0, 0, 0, 0.3);
+  }
+  .cust-hero[data-tone="warn"] {
+    border-color: var(--c-amber);
+    box-shadow:
+      0 0 18px var(--c-warn-soft),
+      0 10px 26px rgba(0, 0, 0, 0.3);
+  }
+  .cust-eyebrow {
+    @apply text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--c-muted)];
+  }
+  .cust-chip {
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--c-raised)] px-3 text-[13px] font-semibold text-[var(--c-text)];
+  }
+  .cust-title {
+    @apply font-heading text-[27px] font-extrabold leading-[1.2] tracking-[-0.4px] text-white md:text-[32px];
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .cust-sub {
+    @apply text-[15px] leading-[1.4] text-white/80;
+  }
+  .cust-link {
+    @apply inline-flex min-h-11 items-center text-[15px] font-semibold text-white underline underline-offset-4;
+  }
+  .cust-input {
+    @apply block min-h-[52px] w-full rounded-[12px] border border-[var(--c-border)] bg-white px-3.5 py-3 text-[16px] text-[var(--c-text)] outline-none focus:border-[var(--c-accent)] focus:ring-1 focus:ring-[var(--c-accent)];
+  }
+  .cust-label {
+    @apply mb-1.5 block text-[13px] font-semibold text-[var(--c-muted)];
+  }
+
+  /* ---- status strip: five segments, the open one lit ---- */
+  .cust-strip {
+    @apply grid grid-cols-5 gap-1.5;
+  }
+  .cust-strip-seg {
+    @apply flex min-w-0 flex-col items-stretch gap-1.5 text-center text-[11px] font-semibold text-white/50 disabled:cursor-default;
+  }
+  .cust-strip-seg > i {
+    @apply block h-1 rounded-[2px] bg-white/35;
+  }
+  .cust-strip-seg[data-reached] {
+    @apply text-white/80;
+  }
+  .cust-strip-seg[data-reached] > i {
+    @apply bg-white/80;
+  }
+  .cust-strip-seg[aria-current="step"] {
+    @apply font-bold text-white;
+  }
+  .cust-strip-seg[aria-current="step"] > i {
+    background: var(--c-ring-b);
+  }
+
+  /* ---- bottom sheet ---- */
+  .cust-sheet {
+    @apply m-0 mt-auto w-full max-w-none rounded-t-[24px] border-0 bg-[var(--c-bg)] p-4 pb-6 text-[var(--c-text)] md:m-auto md:max-w-md md:rounded-[24px];
+    max-height: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .cust-sheet::backdrop {
+    background: rgba(10, 18, 31, 0.6);
+  }
+  .cust-sheet[open] {
+    animation: sheet-up 260ms ease-out;
+  }
+}
+
+/* ---- motion: slide between steps, check mark rises in ---- */
+.slide-next {
+  animation: slide-in-right 260ms ease-out;
+}
+.slide-prev {
+  animation: slide-in-left 260ms ease-out;
+}
+.rise-in {
+  animation: rise-in 520ms ease-out both;
+}
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide-next,
+  .slide-prev,
+  .rise-in,
+  .cust-sheet[open] {
+    animation: none;
   }
 }

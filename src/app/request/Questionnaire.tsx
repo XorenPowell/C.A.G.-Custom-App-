@@ -1,50 +1,31 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { submitRequest } from "./actions";
+import { saveSmsConsent } from "@/app/actions/sms-consent";
+import { SMS_CONSENT_TEXT_CUSTOMER } from "@/lib/sms-consent";
+import SmsOptIn from "@/components/SmsOptIn";
+import CustomerCard from "@/components/customer/CustomerCard";
+import Icon from "@/components/customer/Icon";
 
-// The public job questionnaire (guest form at /request). Wix shows this page
-// in an iframe, so it uses its own light look to match callaguychicago.com
-// and does not rely on the app's dark theme. Answers go to submit_request.
+// The customer's request form, on the couch-photo background (see the
+// Customer screens block in globals.css). Five steps; the call time appears
+// under "Call me" instead of on a screen of its own. Answers go to submit_request.
 
 export type QuestionnaireService = { id: string; name: string };
 
 type Book = "Text" | "Call" | "";
 type Day = { date: string; from: string; to: string };
+type StepKey = "job" | "arrival" | "addresses" | "book" | "contact";
 
-const C = {
-  ground: "#EAF0E6",
-  card: "#FBFCF8",
-  ink: "#0F2A12",
-  soft: "#3E5641",
-  line: "#0F2A12",
-  lime: "#CDEB7B",
-  limeSoft: "#EEF7D6",
-  go: "#178A3E",
-  error: "#A3261B",
-};
+export type SavedAddressOption = { id: string; label: string; address: string };
+/** Book again: the service and addresses of an earlier job. */
+export type QuestionnairePrefill = { serviceId: string | null; stops: string[] };
+/** What we already know about the signed-in customer. */
+export type QuestionnaireContact = { name: string; phone: string; smsOptedIn: boolean };
 
-const field: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  background: C.card,
-  color: C.ink,
-  border: `1.5px solid ${C.ink}55`,
-  borderRadius: 6,
-  padding: "12px",
-  fontSize: 16,
-  fontFamily: "inherit",
-};
-
-const label: React.CSSProperties = {
-  display: "block",
-  fontSize: 12,
-  fontWeight: 600,
-  letterSpacing: ".08em",
-  textTransform: "uppercase",
-  color: C.soft,
-  margin: "0 0 6px",
-};
+const STEPS: StepKey[] = ["job", "arrival", "addresses", "book", "contact"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const todayISO = () => {
@@ -57,16 +38,11 @@ const toMin = (t: string) => {
 };
 const timeLabel = (m: number) => {
   const h = Math.floor(m / 60);
-  const mm = m % 60;
-  return `${h % 12 || 12}:${pad(mm)} ${h < 12 ? "AM" : "PM"}`;
+  return `${h % 12 || 12}:${pad(m % 60)} ${h < 12 ? "AM" : "PM"}`;
 };
 const dateLabel = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 };
 
 // Times from 6:00 AM to 10:00 PM, every 30 minutes, as "HH:MM" values.
@@ -75,19 +51,9 @@ for (let m = 6 * 60; m <= 22 * 60; m += 30) {
   TIME_OPTIONS.push({ value: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, text: timeLabel(m) });
 }
 
-function TimeSelect({
-  id,
-  value,
-  onChange,
-  placeholder,
-}: {
-  id: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-}) {
+function TimeSelect({ id, value, onChange, placeholder }: { id: string; value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} style={field}>
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="cust-input">
       <option value="" disabled>
         {placeholder}
       </option>
@@ -100,48 +66,50 @@ function TimeSelect({
   );
 }
 
-type StepKey = "job" | "arrival" | "addresses" | "book" | "call" | "contact";
-
-export type SavedAddressOption = { id: string; label: string; address: string };
-/** Book again: the service and addresses of an earlier job. */
-export type QuestionnairePrefill = { serviceId: string | null; stops: string[] };
+type Done = { first: string; message: string; service: string; when: string; stops: string[] };
 
 export default function Questionnaire({
   services,
   savedAddresses = [],
   prefill,
+  contact,
 }: {
   services: QuestionnaireService[];
-  /** A signed-in customer's saved addresses, offered on the addresses step. */
+  /** The signed-in customer's saved addresses, offered as chips on the addresses step. */
   savedAddresses?: SavedAddressOption[];
   prefill?: QuestionnairePrefill;
+  contact: QuestionnaireContact;
 }) {
   const [job, setJob] = useState("");
+  const [serviceId, setServiceId] = useState(prefill?.serviceId ?? "");
   const [days, setDays] = useState<Day[]>([{ date: "", from: "", to: "" }]);
   const [stops, setStops] = useState<string[]>(prefill?.stops?.length ? prefill.stops : [""]);
   const [book, setBook] = useState<Book>("");
   const [callDate, setCallDate] = useState("");
   const [callTime, setCallTime] = useState("");
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [name, setName] = useState(contact.name);
+  const [phone, setPhone] = useState(contact.phone);
+  const [sms, setSms] = useState(contact.smsOptedIn);
   const [index, setIndex] = useState(0);
+  const [dir, setDir] = useState<"next" | "prev">("next");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ first: string; message: string } | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
 
-  const steps: StepKey[] = [
-    "job",
-    "arrival",
-    "addresses",
-    "book",
-    ...(book === "Call" ? (["call"] as StepKey[]) : []),
-    "contact",
-  ];
-  const key = steps[index];
+  const key = STEPS[index];
   const today = todayISO();
 
   function updateDay(i: number, patch: Partial<Day>) {
     setDays((prev) => prev.map((d, n) => (n === i ? { ...d, ...patch } : d)));
+  }
+  function setStop(i: number, value: string) {
+    setStops((prev) => prev.map((x, n) => (n === i ? value : x)));
+  }
+  function fillSaved(address: string) {
+    setStops((prev) => {
+      const empty = prev.findIndex((s) => !s.trim());
+      return empty >= 0 ? prev.map((x, n) => (n === empty ? address : x)) : [...prev, address];
+    });
   }
 
   // Returns an error message for the current step, or "" when it is fine.
@@ -158,23 +126,23 @@ export default function Questionnaire({
       }
       return "";
     }
-    if (step === "addresses") {
-      return stops.some((s) => s.trim()) ? "" : "Add at least one address.";
-    }
-    if (step === "book") return book ? "" : "Choose text or call.";
-    if (step === "call") {
-      if (!callDate) return "Pick a day for the call.";
-      if (callDate < today) return "Pick a day that hasn't passed.";
-      if (!callTime) return "Pick a time for the call.";
+    if (step === "addresses") return stops.some((s) => s.trim()) ? "" : "Add at least one address.";
+    if (step === "book") {
+      if (!book) return "Choose text or call.";
+      if (book === "Call") {
+        if (!callDate) return "Pick a day for the call.";
+        if (callDate < today) return "Pick a day that hasn't passed.";
+        if (!callTime) return "Pick a time for the call.";
+      }
       return "";
     }
-    if (!name.trim()) return "Enter your first name.";
+    if (!name.trim()) return "Enter your name.";
     if (phone.replace(/\D/g, "").length < 10) return "Enter a 10-digit phone number.";
     return "";
   }
 
   async function submit() {
-    const service = services.find((x) => x.id === prefill?.serviceId) ?? services[0];
+    const service = services.find((x) => x.id === serviceId) ?? services[0];
     if (!service) {
       setError("No job type is set up yet. Ask the office to check the request form.");
       return;
@@ -187,9 +155,7 @@ export default function Questionnaire({
       "When would you like the worker(s) to arrive?": windowsText,
       "Book by": book,
     };
-    if (book === "Call") {
-      answers["Call time"] = `${dateLabel(callDate)} at ${timeLabel(toMin(callTime))}`;
-    }
+    if (book === "Call") answers["Call time"] = `${dateLabel(callDate)} at ${timeLabel(toMin(callTime))}`;
 
     setBusy(true);
     setError("");
@@ -212,19 +178,29 @@ export default function Questionnaire({
       onsiteName: "",
       onsitePhone: "",
     });
-    setBusy(false);
 
     if (result.error) {
+      setBusy(false);
       setError(`That didn't go through: ${result.error}`);
       return;
     }
-    const first = name.trim().split(" ")[0];
+    // The opt-in is saved with the exact words shown. The request is already in,
+    // so a failure here never undoes it (the account's Text messages page is the fallback).
+    if (sms && !contact.smsOptedIn) {
+      const fd = new FormData();
+      fd.set("agree", "on");
+      await saveSmsConsent({}, fd).catch(() => null);
+    }
+    setBusy(false);
     setDone({
-      first,
+      first: name.trim().split(" ")[0],
       message:
         book === "Call"
-          ? "Great, your local dispatcher will call you at the time you picked."
-          : "Great, your local dispatcher will be reaching out shortly.",
+          ? "Your request is with your local dispatcher. They will call you at the time you picked."
+          : "Your request is with your local dispatcher. We'll let you know the moment your quote is ready.",
+      service: service.name,
+      when: windowsText.split(" | ")[0],
+      stops: cleanStops,
     });
   }
 
@@ -235,78 +211,67 @@ export default function Questionnaire({
       return;
     }
     setError("");
-    if (index === steps.length - 1) {
+    if (index === STEPS.length - 1) {
       void submit();
       return;
     }
+    setDir("next");
     setIndex(index + 1);
   }
 
   function back() {
     setError("");
+    setDir("prev");
     setIndex((i) => Math.max(0, i - 1));
   }
 
-  const button: React.CSSProperties = {
-    background: C.go,
-    color: "#fff",
-    border: "none",
-    borderRadius: 6,
-    padding: "14px 22px",
-    minHeight: 48,
-    fontSize: 16,
-    fontWeight: 600,
-    cursor: busy ? "default" : "pointer",
-    opacity: busy ? 0.7 : 1,
-  };
-
   if (done) {
     return (
-      <Shell>
-        <div
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: "50%",
-            background: C.lime,
-            display: "grid",
-            placeItems: "center",
-            marginBottom: 18,
-          }}
-          aria-hidden="true"
-        >
-          ✓
+      <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-5 pt-10 text-center">
+        <div className="rise-in flex flex-col items-center gap-5">
+          <span
+            aria-hidden
+            className="flex size-[88px] items-center justify-center rounded-full bg-[var(--c-good)] text-white shadow-[0_0_28px_var(--c-good-soft)]"
+          >
+            <Icon name="check" size={44} />
+          </span>
+          <h1 className="cust-title">Got it, {done.first}.</h1>
+          <p className="cust-sub">{done.message}</p>
         </div>
-        <h2 style={{ fontSize: 28, margin: "0 0 10px", color: C.ink }}>Got it, {done.first}.</h2>
-        <p style={{ color: C.soft, fontSize: 16, lineHeight: 1.5, margin: 0 }}>
-          Your request is in. {done.message}
-        </p>
-      </Shell>
+        <CustomerCard className="w-full text-left">
+          <p className="cust-eyebrow">Your request</p>
+          <p className="text-[17px] font-bold">{done.service}</p>
+          <p className="text-[15px] text-[var(--c-muted)]">{done.when}</p>
+          <div className="border-t border-[var(--c-border)] pt-3">
+            <p className="text-[17px] font-bold">{done.stops.length === 1 ? "1 stop" : `${done.stops.length} stops`}</p>
+            <p className="text-[15px] text-[var(--c-muted)]">{done.stops.join(" → ")}</p>
+          </div>
+        </CustomerCard>
+        <Link href="/c/jobs" className="btn btn-primary ui-btn-lg w-full text-[17px]">
+          See my job
+        </Link>
+      </div>
     );
   }
 
   return (
-    <Shell>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
-        <button
-          type="button"
-          onClick={back}
-          disabled={index === 0 || busy}
-          style={{
-            background: "none",
-            border: "none",
-            color: C.ink,
-            fontWeight: 600,
-            fontSize: 14,
-            padding: "10px 4px",
-            visibility: index === 0 ? "hidden" : "visible",
-          }}
-        >
-          ← Back
-        </button>
-        <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: ".12em", textTransform: "uppercase", color: C.soft }}>
-          Call A Guy Chicago
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+      <div className="flex min-h-11 items-center justify-between gap-3 text-[14px] font-medium text-white/85">
+        {index > 0 ? (
+          <button type="button" onClick={back} disabled={busy} className="flex min-h-11 items-center pr-3">
+            ‹ Back
+          </button>
+        ) : (
+          <span />
+        )}
+        <span className="text-white/60">
+          {index + 1} of {STEPS.length}
         </span>
+      </div>
+      <div className="flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={index + 1}>
+        {STEPS.map((s, i) => (
+          <span key={s} className={`h-1 flex-1 rounded-[2px] ${i <= index ? "bg-white" : "bg-white/30"}`} />
+        ))}
       </div>
 
       <form
@@ -315,281 +280,284 @@ export default function Questionnaire({
           next();
         }}
         noValidate
+        className="flex min-w-0 flex-col gap-4"
       >
-        {key === "job" && (
-          <Step title="What do you need done?" hint="A sentence or two is plenty.">
-            <textarea
-              aria-label="What do you need done?"
-              rows={4}
-              value={job}
-              onChange={(e) => setJob(e.target.value)}
-              placeholder="e.g. Help moving a couch and a bed out of a 3rd-floor walk-up"
-              style={{ ...field, resize: "vertical" }}
-            />
-          </Step>
-        )}
+        <div key={key} className={`flex min-w-0 flex-col gap-4 ${dir === "next" ? "slide-next" : "slide-prev"}`}>
+          {key === "job" && (
+            <>
+              <Heading title="What do you need help with?" hint="Free quote. You don't pay anything until you say yes." />
+              <CustomerCard>
+                <label className="cust-label" htmlFor="job">
+                  Tell us in a sentence or two
+                </label>
+                <textarea
+                  id="job"
+                  rows={4}
+                  value={job}
+                  onChange={(e) => setJob(e.target.value)}
+                  placeholder="e.g. Moving a couch and 2 dressers out of a 3rd-floor walk-up"
+                  className="cust-input resize-y"
+                />
+                {services.length > 0 && (
+                  <>
+                    <p className="cust-label mb-0 mt-1">Or start from</p>
+                    <div className="flex flex-wrap gap-2">
+                      {services.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          aria-pressed={serviceId === s.id}
+                          onClick={() => setServiceId(serviceId === s.id ? "" : s.id)}
+                          className={`cust-chip ${serviceId === s.id ? "!bg-[var(--c-pill-on)] !text-white" : ""}`}
+                        >
+                          {s.name}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </CustomerCard>
+            </>
+          )}
 
-        {key === "arrival" && (
-          <Step
-            title="When would you like the worker(s) to arrive?"
-            hint="Pick a day and an arrival window. Add more days if you're flexible."
-          >
-            {days.map((d, i) => (
-              <div key={i} style={{ borderTop: i ? `1px dashed ${C.ink}40` : "none", padding: "14px 0" }}>
-                {days.length > 1 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                    <span style={label}>Day {i + 1}</span>
+          {key === "arrival" && (
+            <>
+              <Heading title="When should we arrive?" hint="Pick a day and an arrival window. Adding a backup day helps us book you faster." />
+              {days.map((d, i) => (
+                <CustomerCard key={i}>
+                  <div className="flex min-h-9 items-center justify-between gap-3">
+                    <p className="text-[15px] font-bold">Day {i + 1}</p>
+                    {/* A job needs at least one day, so Day 1 has no Remove. */}
+                    {i > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDays((prev) => prev.filter((_, n) => n !== i))}
+                        className="flex min-h-11 items-center text-[14px] font-semibold text-[var(--c-muted)] underline"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <div>
+                    <label className="cust-label" htmlFor={`date-${i}`}>
+                      Date
+                    </label>
+                    <input
+                      id={`date-${i}`}
+                      type="date"
+                      min={today}
+                      value={d.date}
+                      onChange={(e) => updateDay(i, { date: e.target.value })}
+                      className="cust-input"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="min-w-0">
+                      <label className="cust-label" htmlFor={`from-${i}`}>
+                        Earliest
+                      </label>
+                      <TimeSelect id={`from-${i}`} value={d.from} onChange={(v) => updateDay(i, { from: v })} placeholder="Earliest" />
+                    </div>
+                    <div className="min-w-0">
+                      <label className="cust-label" htmlFor={`to-${i}`}>
+                        Latest
+                      </label>
+                      <TimeSelect id={`to-${i}`} value={d.to} onChange={(v) => updateDay(i, { to: v })} placeholder="Latest" />
+                    </div>
+                  </div>
+                </CustomerCard>
+              ))}
+              <button
+                type="button"
+                onClick={() => setDays((prev) => [...prev, { date: "", from: "", to: "" }])}
+                className="btn ui-btn-md w-full"
+              >
+                + Add a backup day
+              </button>
+            </>
+          )}
+
+          {key === "addresses" && (
+            <>
+              <Heading title="Where are we going?" hint="Add each stop in order. Your first address connects you with your local dispatcher." />
+              <CustomerCard>
+                {stops.map((s, i) => {
+                  const saved = savedAddresses.find((a) => a.address === s.trim());
+                  return (
+                    <div key={i} className="flex items-start gap-3">
+                      <span
+                        aria-hidden
+                        className="mt-3 flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--c-pill-on)] text-[13px] font-bold text-white"
+                      >
+                        {i + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <input
+                          aria-label={`Address ${i + 1}`}
+                          value={s}
+                          onChange={(e) => setStop(i, e.target.value)}
+                          placeholder="Street address, city"
+                          className="cust-input"
+                        />
+                        {saved && <p className="mt-1 text-[13px] text-[var(--c-muted)]">Saved · {saved.label}</p>}
+                      </div>
+                      {stops.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Remove address ${i + 1}`}
+                          onClick={() => setStops((prev) => prev.filter((_, n) => n !== i))}
+                          className="flex size-11 shrink-0 items-center justify-center text-[18px] text-[var(--c-muted)]"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setStops((prev) => [...prev, ""])}
+                  className="flex min-h-11 items-center self-start text-[15px] font-semibold text-[var(--c-accent)]"
+                >
+                  + Add a stop
+                </button>
+              </CustomerCard>
+              {savedAddresses.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[14px] text-white/80">Saved:</span>
+                  {savedAddresses.map((a) => (
                     <button
+                      key={a.id}
                       type="button"
-                      onClick={() => setDays((prev) => prev.filter((_, n) => n !== i))}
-                      style={{ background: "none", border: "none", color: C.soft, textDecoration: "underline" }}
+                      onClick={() => fillSaved(a.address)}
+                      className="inline-flex min-h-9 items-center rounded-full bg-white/20 px-3.5 text-[13px] font-semibold text-white"
                     >
-                      Remove
+                      {a.label}
                     </button>
-                  </div>
-                )}
-                <label style={label} htmlFor={`date-${i}`}>
-                  Date
-                </label>
-                <input
-                  id={`date-${i}`}
-                  type="date"
-                  min={today}
-                  value={d.date}
-                  onChange={(e) => updateDay(i, { date: e.target.value })}
-                  style={{ ...field, marginBottom: 10 }}
-                />
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  <div>
-                    <label style={label} htmlFor={`from-${i}`}>
-                      Earliest
-                    </label>
-                    <TimeSelect id={`from-${i}`} value={d.from} onChange={(v) => updateDay(i, { from: v })} placeholder="Earliest" />
-                  </div>
-                  <div>
-                    <label style={label} htmlFor={`to-${i}`}>
-                      Latest
-                    </label>
-                    <TimeSelect id={`to-${i}`} value={d.to} onChange={(v) => updateDay(i, { to: v })} placeholder="Latest" />
-                  </div>
+                  ))}
                 </div>
-              </div>
-            ))}
-            <AddButton onClick={() => setDays((prev) => [...prev, { date: "", from: "", to: "" }])}>
-              Add another day
-            </AddButton>
-          </Step>
-        )}
+              )}
+            </>
+          )}
 
-        {key === "addresses" && (
-          <Step title="Address(es)" hint="Add one line for each stop. The first address decides which dispatcher gets your request.">
-            {stops.map((s, i) => (
-              <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                {savedAddresses.length > 0 && (
-                  <select
-                    aria-label={`Use a saved address for address ${i + 1}`}
-                    value=""
-                    onChange={(e) => {
-                      const a = savedAddresses.find((x) => x.id === e.target.value);
-                      if (a) setStops((prev) => prev.map((x, n) => (n === i ? a.address : x)));
-                    }}
-                    style={{ ...field, width: 110, flex: "none" }}
-                  >
-                    <option value="">Saved</option>
-                    {savedAddresses.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <input
-                  aria-label={`Address ${i + 1}`}
-                  value={s}
-                  onChange={(e) => setStops((prev) => prev.map((x, n) => (n === i ? e.target.value : x)))}
-                  placeholder="Street address, city"
-                  style={{ ...field, flex: 1 }}
-                />
-                {stops.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setStops((prev) => prev.filter((_, n) => n !== i))}
-                    style={{ background: "none", border: `1.5px solid ${C.ink}55`, borderRadius: 6, padding: "0 12px", color: C.ink }}
-                  >
-                    Remove
-                  </button>
-                )}
+          {key === "book" && (
+            <>
+              <Heading title="How should we finish booking?" />
+              <div className="flex flex-col gap-3">
+                {(
+                  [
+                    { value: "Text", icon: "chat", title: "Text me", note: "Fastest. Your quote arrives by text." },
+                    { value: "Call", icon: "phone", title: "Call me", note: "A quick call, usually under 5 minutes." },
+                  ] as const
+                ).map((o) => {
+                  const active = book === o.value;
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setBook(o.value)}
+                      className={`cust-card flex min-h-[72px] items-center gap-3 text-left ${active ? "!border-2 !border-[var(--c-text)]" : ""}`}
+                    >
+                      <span
+                        className={`flex size-11 shrink-0 items-center justify-center rounded-full ${active ? "bg-[var(--c-pill-on)] text-white" : "bg-[var(--c-raised)]"}`}
+                      >
+                        <Icon name={o.icon} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[16px] font-bold">{o.title}</span>
+                        <span className="block text-[14px] text-[var(--c-muted)]">{o.note}</span>
+                      </span>
+                      {active && <Icon name="check" />}
+                    </button>
+                  );
+                })}
               </div>
-            ))}
-            <AddButton onClick={() => setStops((prev) => [...prev, ""])}>Add another address</AddButton>
-          </Step>
-        )}
+              {book === "Call" && (
+                <CustomerCard>
+                  <p className="text-[15px] font-bold">Best time to call</p>
+                  <div className="grid gap-2.5 sm:grid-cols-[1.35fr_1fr]">
+                    <div className="min-w-0">
+                      <label className="cust-label" htmlFor="call-date">
+                        Day
+                      </label>
+                      <input
+                        id="call-date"
+                        type="date"
+                        min={today}
+                        value={callDate}
+                        onChange={(e) => setCallDate(e.target.value)}
+                        className="cust-input"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <label className="cust-label" htmlFor="call-time">
+                        Time
+                      </label>
+                      <TimeSelect id="call-time" value={callTime} onChange={setCallTime} placeholder="Pick a time" />
+                    </div>
+                  </div>
+                </CustomerCard>
+              )}
+            </>
+          )}
 
-        {key === "book" && (
-          <Step title="Would you rather book through text or call?">
-            <div style={{ display: "grid", gap: 10 }}>
-              {(["Text", "Call"] as const).map((opt) => {
-                const active = book === opt;
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setBook(opt)}
-                    style={{
-                      textAlign: "left",
-                      minHeight: 52,
-                      padding: "10px 14px",
-                      fontSize: 16,
-                      fontWeight: 600,
-                      borderRadius: 6,
-                      background: active ? C.limeSoft : C.card,
-                      border: `1.5px solid ${active ? C.ink : `${C.ink}55`}`,
-                      color: C.ink,
-                    }}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-          </Step>
-        )}
-
-        {key === "call" && (
-          <Step title="When would you be free for a call?" hint="The call is usually no longer than 5 minutes.">
-            <div style={{ display: "grid", gridTemplateColumns: "1.35fr 1fr", gap: 10 }}>
-              <div>
-                <label style={label} htmlFor="call-date">
-                  Day
-                </label>
-                <input
-                  id="call-date"
-                  type="date"
-                  min={today}
-                  value={callDate}
-                  onChange={(e) => setCallDate(e.target.value)}
-                  style={field}
-                />
-              </div>
-              <div>
-                <label style={label} htmlFor="call-time">
-                  Time
-                </label>
-                <TimeSelect id="call-time" value={callTime} onChange={setCallTime} placeholder="Pick a time" />
-              </div>
-            </div>
-          </Step>
-        )}
-
-        {key === "contact" && (
-          <Step title="Just one more thing">
-            <div style={{ display: "grid", gap: 16 }}>
-              <div>
-                <label style={label} htmlFor="name">
-                  First name
-                </label>
-                <input
-                  id="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  autoComplete="given-name"
-                  style={field}
-                />
-              </div>
-              <div>
-                <label style={label} htmlFor="phone">
-                  Phone
-                </label>
-                <input
-                  id="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="(312) 555-0142"
-                  style={field}
-                />
-              </div>
-            </div>
-          </Step>
-        )}
+          {key === "contact" && (
+            <>
+              <Heading title="Last thing. Who are we helping?" />
+              <CustomerCard>
+                <div>
+                  <label className="cust-label" htmlFor="name">
+                    Full name
+                  </label>
+                  <input
+                    id="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="name"
+                    className="cust-input"
+                  />
+                </div>
+                <div>
+                  <label className="cust-label" htmlFor="phone">
+                    Mobile number
+                  </label>
+                  <input
+                    id="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="(312) 555-0142"
+                    className="cust-input"
+                  />
+                </div>
+                <SmsOptIn title="Text me updates about this job" text={SMS_CONSENT_TEXT_CUSTOMER} checked={sms} onChange={setSms} />
+              </CustomerCard>
+            </>
+          )}
+        </div>
 
         {error && (
-          <p role="alert" style={{ color: C.error, fontSize: 14, fontWeight: 500, margin: "12px 0 0" }}>
+          <p role="alert" className="rounded-[12px] bg-white px-3 py-2 text-[14px] font-semibold text-[var(--c-danger)]">
             {error}
           </p>
         )}
 
-        <div style={{ marginTop: 22 }}>
-          <button type="submit" disabled={busy} style={{ ...button, width: "100%" }}>
-            {busy ? "Sending…" : index === steps.length - 1 ? "Send request" : "OK"}
-          </button>
-        </div>
+        <button type="submit" disabled={busy} className="btn btn-primary ui-btn-lg w-full text-[17px]">
+          {busy ? "Sending…" : index === STEPS.length - 1 ? "Send request" : "Next"}
+        </button>
       </form>
-    </Shell>
-  );
-}
-
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        minHeight: "100dvh",
-        background: C.ground,
-        color: C.ink,
-        padding: "24px 16px",
-        boxSizing: "border-box",
-        fontFamily: "Figtree, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 560,
-          margin: "0 auto",
-          background: C.card,
-          border: `1.5px solid ${C.line}`,
-          borderRadius: 6,
-          padding: "20px 20px 24px",
-          boxSizing: "border-box",
-        }}
-      >
-        {children}
-      </div>
     </div>
   );
 }
 
-function Step({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Heading({ title, hint }: { title: string; hint?: string }) {
   return (
-    <section>
-      <h2 style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1, margin: "0 0 8px", letterSpacing: "-0.02em" }}>
-        {title}
-      </h2>
-      {hint && <p style={{ margin: "0 0 18px", fontSize: 15, lineHeight: 1.45, color: C.soft }}>{hint}</p>}
-      {children}
-    </section>
-  );
-}
-
-function AddButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        minHeight: 44,
-        padding: "10px 14px",
-        background: "none",
-        color: C.ink,
-        border: `1.5px dashed ${C.ink}66`,
-        borderRadius: 6,
-        fontWeight: 600,
-        fontSize: 15,
-      }}
-    >
-      + {children}
-    </button>
+    <div className="flex flex-col gap-2">
+      <h1 className="cust-title">{title}</h1>
+      {hint && <p className="cust-sub">{hint}</p>}
+    </div>
   );
 }

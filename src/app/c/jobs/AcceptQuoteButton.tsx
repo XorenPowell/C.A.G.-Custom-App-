@@ -9,7 +9,7 @@ import SoftAlert from "@/ui/SoftAlert";
  * to be signed under Account, it does not submit; it explains where to sign.
  * Otherwise it submits as before (the name field signs the agreement inline).
  */
-export default function AcceptQuoteButton({ blocked }: { blocked: boolean }) {
+export default function AcceptQuoteButton({ blocked, label = "Accept quote" }: { blocked: boolean; label?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -20,7 +20,7 @@ export default function AcceptQuoteButton({ blocked }: { blocked: boolean }) {
         className="w-full text-[17px]"
         onClick={blocked ? () => setOpen(true) : undefined}
       >
-        Accept quote
+        {label}
       </Button>
       <SoftAlert
         open={open}
