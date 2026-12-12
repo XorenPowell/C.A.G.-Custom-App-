@@ -112,8 +112,6 @@ export default async function JobDetailPage({
             regular_rate: w.regular_rate,
             travel_hours: w.travel_hours,
             travel_rate: w.travel_rate,
-            other_hours: w.other_hours,
-            other_rate: w.other_rate,
             total_pay_override: w.total_pay_override,
             fees: w.job_worker_fees,
           }),
@@ -174,7 +172,7 @@ export default async function JobDetailPage({
       return {
         id: s.id,
         first_name: full.split(" ")[0],
-        hours: !w || w.pay_type === "flat" ? null : Number(w.regular_hours) + Number(w.travel_hours) + Number(w.other_hours),
+        hours: !w || w.pay_type === "flat" ? null : Number(w.regular_hours) + Number(w.travel_hours),
       };
     });
   const namesRecord = Object.fromEntries(names);

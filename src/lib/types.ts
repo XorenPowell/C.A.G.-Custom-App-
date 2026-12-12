@@ -350,8 +350,6 @@ export type JobWorker = {
   regular_rate: number;
   travel_hours: number;
   travel_rate: number;
-  other_hours: number;
-  other_rate: number;
   total_pay_override: number | null;
   /** hourly = hours × rate; flat = flat_pay. Fees are added either way. */
   pay_type: "hourly" | "flat";

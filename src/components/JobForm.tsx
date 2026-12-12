@@ -48,8 +48,6 @@ type WorkerState = {
   regular_rate: string;
   travel_hours: string;
   travel_rate: string;
-  other_hours: string;
-  other_rate: string;
   total_pay_override: string;
   pay_type: "hourly" | "flat";
   flat_pay: string;
@@ -86,8 +84,6 @@ function toWorkerState(w: JobWorker, entities: EntityFull[], travelRate: number 
     regular_rate: str(w.regular_rate),
     travel_hours: str(w.travel_hours),
     travel_rate: travelRate === null ? str(w.travel_rate) : String(travelRate),
-    other_hours: str(w.other_hours),
-    other_rate: str(w.other_rate),
     total_pay_override: str(w.total_pay_override),
     pay_type: w.pay_type ?? "hourly",
     flat_pay: str(w.flat_pay),
@@ -429,8 +425,6 @@ export default function JobForm({
           regular_rate: w.regular_rate,
           travel_hours: w.travel_hours,
           travel_rate: w.travel_rate,
-          other_hours: w.other_hours,
-          other_rate: w.other_rate,
           total_pay_override: w.total_pay_override || null,
           pay_type: w.pay_type,
           flat_pay: w.flat_pay || null,
@@ -809,7 +803,7 @@ export default function JobForm({
           // Pay fields appear once an item is chosen, or at once on a seat already priced by hand.
           const showPay =
             !!w.catalog_variation_id ||
-            [w.regular_hours, w.regular_rate, w.flat_pay, w.travel_hours, w.other_hours, w.total_pay_override].some(
+            [w.regular_hours, w.regular_rate, w.flat_pay, w.travel_hours, w.total_pay_override].some(
               (v) => Number(v) !== 0,
             ) ||
             w.fees.length > 0;
@@ -920,17 +914,6 @@ export default function JobForm({
                 <p className="muted self-end pb-2 text-xs">
                   {travelRate === null ? "No Travel item" : `Travel ${money(travelRate)}/hr`}
                 </p>
-                <NumberInput
-                  label="Other hrs"
-                  step="0.25"
-                  value={w.other_hours}
-                  onChange={(e) => patchWorker(i, { other_hours: e.target.value })}
-                />
-                <MoneyInput
-                  label="Other rate"
-                  value={w.other_rate}
-                  onChange={(e) => patchWorker(i, { other_rate: e.target.value })}
-                />
               </div>
               )}
 

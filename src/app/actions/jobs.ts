@@ -22,8 +22,6 @@ export type JobWorkerPayload = {
   regular_hours: number | string;
   regular_rate: number | string;
   travel_hours: number | string;
-  other_hours: number | string;
-  other_rate: number | string;
   total_pay_override: number | string | null;
   pay_type: "hourly" | "flat";
   flat_pay: number | string | null;
@@ -164,8 +162,6 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
         regular_rate: toNum(w.regular_rate),
         travel_hours: toNum(w.travel_hours),
         ...(travelRate === null ? {} : { travel_rate: travelRate }),
-        other_hours: toNum(w.other_hours),
-        other_rate: toNum(w.other_rate),
         total_pay_override: toNullableNum(w.total_pay_override),
         pay_type: w.pay_type,
         flat_pay: w.pay_type === "flat" ? toNullableNum(w.flat_pay) : null,
