@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { brandedText, sendSms } from "@/lib/twilio";
 import { sendPush } from "@/lib/web-push";
+import { syncCatalog } from "@/lib/square";
 import { reconcileSquarePayments, refreshBalanceLinks, retryMissingDepositLinks } from "@/lib/payments";
 
 // Sends queued texts, emails and push notifications. Called every minute by the database (pg_cron
@@ -119,5 +120,23 @@ export async function POST(request: Request) {
   // Safety net for a missed Square webhook: ask Square about unpaid links.
   const paymentsReconciled = await reconcileSquarePayments().catch(() => 0);
 
-  return NextResponse.json({ picked: rows.length, sent, failed, skipped, depositRetries, balanceJobs, paymentsReconciled });
+  // Keep the Square catalog from sitting empty or stale: sync when empty or older than 24 hours.
+  let catalogSynced = false;
+  try {
+    const { data: newest } = await db
+      .from("catalog_items")
+      .select("updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const age = newest?.updated_at ? Date.now() - new Date(newest.updated_at).getTime() : Infinity;
+    if (age > 24 * 60 * 60 * 1000) {
+      await syncCatalog();
+      catalogSynced = true;
+    }
+  } catch (e) {
+    console.error("Catalog auto-sync failed", e);
+  }
+
+  return NextResponse.json({ catalogSynced, picked: rows.length, sent, failed, skipped, depositRetries, balanceJobs, paymentsReconciled });
 }

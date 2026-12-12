@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { searchCatalog, type CatalogHit } from "@/app/actions/catalog";
 import { money } from "@/lib/format";
 
-/** Type-to-search over the Square catalog. Choosing an item hands it up; the seat's pay follows from it. */
+/** Type-to-search combobox over the Square catalog. Selecting is the only way to set the item. */
 export default function SeatItemPicker({
   name,
   price,
@@ -19,21 +19,62 @@ export default function SeatItemPicker({
 }) {
   const [changing, setChanging] = useState(false);
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<CatalogHit[]>([]);
+  const [hits, setHits] = useState<CatalogHit[] | null>(null);
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     let stale = false;
     const t = setTimeout(async () => {
       const res = await searchCatalog(q);
-      if (!stale) setHits(res);
-    }, 200);
+      if (stale) return;
+      setHits(res);
+      setActive(0);
+    }, q ? 200 : 0);
     return () => {
       stale = true;
       clearTimeout(t);
     };
   }, [q, open]);
+
+  // Close on an outside tap. Typed text that was not selected is dropped.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (box.current?.contains(e.target as Node)) return;
+      setOpen(false);
+      setQ("");
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
+  function choose(h: CatalogHit) {
+    onPick(h);
+    setChanging(false);
+    setOpen(false);
+    setQ("");
+  }
+
+  function onKey(e: React.KeyboardEvent) {
+    const n = hits?.length ?? 0;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      if (n) setActive((a) => (a + 1) % n);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (n) setActive((a) => (a - 1 + n) % n);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (open && hits?.[active]) choose(hits[active]);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+      setQ("");
+    }
+  }
 
   if (name && !changing) {
     return (
@@ -55,40 +96,59 @@ export default function SeatItemPicker({
   }
 
   return (
-    <div className="field relative">
+    <div className="field relative" ref={box}>
       <label className="label">Item</label>
       <input
         className="input"
         placeholder="Search items"
+        role="combobox"
+        aria-expanded={open}
+        aria-autocomplete="list"
+        autoComplete="off"
         value={q}
         autoFocus={changing}
         onFocus={() => setOpen(true)}
-        onChange={(e) => setQ(e.target.value)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onClick={() => setOpen(true)}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+        }}
+        onKeyDown={onKey}
       />
-      {open && hits.length > 0 && (
-        <ul className="absolute inset-x-0 top-full z-10 max-h-64 overflow-auto border border-[var(--color-line)] bg-[var(--color-surface)]">
-          {hits.map((h) => (
-            <li key={h.variation_id}>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between gap-2 px-2 py-2 text-left text-sm"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onPick(h);
-                  setChanging(false);
-                  setOpen(false);
-                  setQ("");
-                }}
-              >
-                <span className="min-w-0">{h.name}</span>
-                <span className="mono shrink-0">
-                  {money(h.price_cents / 100)}
-                  {h.hourly ? "/hr" : ""}
-                </span>
-              </button>
+      {open && hits && (
+        <ul
+          role="listbox"
+          className="absolute inset-x-0 top-full z-50 mt-1 max-h-72 overflow-auto border border-[var(--color-line)] bg-[var(--color-surface)] shadow-lg"
+        >
+          {hits.length === 0 ? (
+            <li className="px-3 py-3 text-sm text-[var(--color-muted)]">
+              {q.trim()
+                ? "No items match."
+                : "No catalog items yet. A Local Admin can press Sync now in Admin > Catalog."}
             </li>
-          ))}
+          ) : (
+            hits.map((h, i) => (
+              <li key={h.variation_id} role="option" aria-selected={i === active}>
+                <button
+                  type="button"
+                  className={`flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm ${
+                    i === active ? "bg-[var(--color-line)]" : ""
+                  }`}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => choose(h)}
+                >
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{h.item}</span>
+                    {h.variation && <span className="block text-xs text-[var(--color-muted)]">{h.variation}</span>}
+                  </span>
+                  <span className="mono shrink-0 text-right">
+                    {money(h.price_cents / 100)}
+                    <span className="block text-xs text-[var(--color-muted)]">{h.hourly ? "/hr" : "flat"}</span>
+                  </span>
+                </button>
+              </li>
+            ))
+          )}
         </ul>
       )}
     </div>

@@ -139,6 +139,19 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
   // added and deleted (add_seat / delete_seat) and filled (assign_worker,
   // take_offer) only through the database functions (migration 078), so a
   // save never deletes a seat and its slides.
+  // An item can only be one that is in the catalog, never typed text.
+  const wanted = [...new Set(payload.workers.map((w) => w.catalog_variation_id).filter((v): v is string => !!v))];
+  if (wanted.length) {
+    const { data: found, error: catError } = await supabase
+      .from("catalog_items")
+      .select("variation_id")
+      .in("variation_id", wanted);
+    if (catError) return fail(catError.message);
+    if ((found ?? []).length !== wanted.length) {
+      return fail("A seat has an item that is not in the catalog. Pick the item from the list.");
+    }
+  }
+
   for (const [index, w] of payload.workers.entries()) {
     const { data, error } = await supabase
       .from("job_workers")

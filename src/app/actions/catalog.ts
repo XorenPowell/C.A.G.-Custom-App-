@@ -7,6 +7,8 @@ import { isHourlyName } from "@/lib/square";
 export type CatalogHit = {
   variation_id: string;
   name: string;
+  item: string;
+  variation: string;
   price_cents: number;
   hourly: boolean;
 };
@@ -25,7 +27,7 @@ export async function searchCatalog(q: string): Promise<CatalogHit[]> {
     .not("item_name", "ilike", "%overhead%")
     .order("item_name")
     .order("variation_name")
-    .limit(10);
+    .limit(20);
   if (term) query = query.or(`item_name.ilike.%${term}%,variation_name.ilike.%${term}%`);
   const { data } = await query;
   return (data ?? []).map((r) => {
@@ -34,6 +36,8 @@ export async function searchCatalog(q: string): Promise<CatalogHit[]> {
     return {
       variation_id: r.variation_id,
       name,
+      item: r.item_name as string,
+      variation: r.variation_name && r.variation_name !== r.item_name ? (r.variation_name as string) : "",
       price_cents: Number(r.price_cents),
       hourly: r.unit === "hour" || isHourlyName(name),
     };
