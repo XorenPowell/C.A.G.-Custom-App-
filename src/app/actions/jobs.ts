@@ -45,6 +45,7 @@ export type JobPayload = {
   id: string | null;
   customer_name: string | null;
   customer_phone: string | null;
+  customer_email: string | null;
   customer_type: CustomerType | null;
   direct_to_worker: boolean;
   service_category_id: string | null;
@@ -79,6 +80,7 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
   const row = {
     customer_name: orNull(payload.customer_name),
     customer_phone: orNull(payload.customer_phone),
+    customer_email: orNull(payload.customer_email)?.toLowerCase() ?? null,
     customer_type: payload.customer_type || null,
     service_category_id: payload.service_category_id || null,
     inquiry_source_id: payload.inquiry_source_id || null,

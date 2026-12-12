@@ -282,6 +282,8 @@ export type Job = {
   commission_percent_snapshot: number | null;
   customer_name: string | null;
   customer_phone: string | null;
+  /** Where the deposit and balance pay links are emailed. Kept on the job, like the phone. */
+  customer_email: string | null;
   customer_type: CustomerType | null;
   service_category_id: string | null;
   inquiry_source_id: string | null;

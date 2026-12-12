@@ -164,6 +164,7 @@ export default function JobForm({
   const [form, setForm] = useState({
     customer_name: job?.customer_name ?? "",
     customer_phone: job?.customer_phone ?? "",
+    customer_email: job?.customer_email ?? "",
     customer_type: (job?.customer_type ?? "") as CustomerType | "",
     direct_to_worker: job?.direct_to_worker ?? false,
     service_category_id: job?.service_category_id ?? "",
@@ -376,6 +377,7 @@ export default function JobForm({
         id: job?.id ?? null,
         customer_name: form.customer_name,
         customer_phone: form.customer_phone,
+        customer_email: form.customer_email,
         customer_type: form.customer_type || null,
         direct_to_worker: form.direct_to_worker,
         service_category_id: form.service_category_id || null,
@@ -471,6 +473,13 @@ export default function JobForm({
             inputMode="tel"
             value={form.customer_phone}
             onChange={(e) => patch({ customer_phone: e.target.value })}
+          />
+          <TextInput
+            label="Email"
+            type="email"
+            inputMode="email"
+            value={form.customer_email}
+            onChange={(e) => patch({ customer_email: e.target.value })}
           />
           <Select
             label="Type"
