@@ -29,3 +29,5 @@ You are picking up the CAG App, the jobs and dispatch app for Call A Guy Chicago
 - Watch for the classic mobile bugs: content past the right edge, the whole page scrolling or rubber-banding instead of the content area, two stacked headers, bars covering content.
 - Approved motion only: quick fades between screens, the blue press fill on buttons (press, never hover), the slow muted background blob, and the pulsing "Booked today" dot. Respect reduced motion.
 - I'm usage-conscious: keep token use lean.
+
+- Customer native feel (2026-12-12): Home v2 describe-the-job card, talking ticket headline with a draggable Pay sheet (src/ui/BottomSheet.tsx), spring screen slides with swipe-back (src/app/template.tsx). Not yet checked signed in at 390px. Worker side was done by another thread.

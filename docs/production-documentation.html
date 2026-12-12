@@ -67,6 +67,11 @@
     </thead>
     <tbody>
       <tr>
+        <td class="when">2026-12-12</td><td class="when">06:00</td><td class="area">Customer native feel</td>
+        <td>Customer Home v2: greeting, "Need something done?" and one card to describe the job (its text and Next open the request form with the text as the description; mic and camera shown but disabled, marked soon), the active job as one line, "Rather talk? Call or text us". Ticket: when booked, a talking headline ("Mike and Dre are coming Saturday at 10 AM") with the crew faces under it, and the deposit and Pay button in a draggable bottom sheet. Tighter list rows (My jobs). Shared motion (spring screen slides, swipe-back, no text selection or zoom) came in with the worker redesign commit. Missing data: crew rating (no stars on the ticket headline), voice and photo intake.</td>
+        <td class="todo">Not tested on a signed-in customer account at 390px or desktop; typecheck and production build pass</td>
+      </tr>
+      <tr>
         <td class="when">2026-12-12</td><td class="when">04:45</td><td class="area">Staff and worker backgrounds</td>
         <td>Each dispatcher, Local Admin and worker can set their own background photo (upload, images only, 5 MB max) and a brightness from -100 (black) to +100 (white), with a live preview, on the staff Settings page and the worker profile page. Reset to default brings back the couch. The photo is blurred behind the whole staff and worker app; brightness 0 keeps the couch darkening exactly. Customers are unchanged. Staff and workers with no photo still see the blue glow (default switch STAFF_DEFAULT_BACKDROP in src/lib/background-overlay.ts, waiting on the owner's choice). Migration 114 (applied to production 2026-12-12): profiles.background_url, profiles.background_brightness (-100 to 100, default 0), public backgrounds bucket (own folder writes, public read), set_my_background() for the two fields.</td>
         <td class="todo">Code pushed to main (commit 7628df2). Browser checks not run yet: needs a signed-in dispatcher and worker test account</td>
