@@ -31,7 +31,6 @@ import StageTabs, { type Stage } from "@/components/customer/StageTabs";
 import { StarMark } from "@/components/Star";
 import { ENDED_STATUSES, PRE_QUOTE_STATUSES, customerStages } from "@/ui/display";
 import AutoRefresh from "@/ui/AutoRefresh";
-import BottomSheet from "@/ui/BottomSheet";
 
 type Window = { date: string; start: string | null; end: string | null };
 type Job = {
@@ -220,20 +219,6 @@ function daysUntil(date: string): number {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 }
 
-/** "Mike and Dre", "Mike, Dre and Jay". */
-function names(list: string[]): string {
-  return list.length < 2 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
-}
-
-/** "Saturday" within the week, else "Sat, Dec 20". */
-function spokenDay(date: string): string {
-  const d = daysUntil(date);
-  if (d === 0) return "today";
-  if (d === 1) return "tomorrow";
-  const [y, m, day] = date.split("-").map(Number);
-  return d > 1 && d < 7 ? new Date(y, m - 1, day).toLocaleDateString("en-US", { weekday: "long" }) : dateLongDisplayNoYear(date);
-}
-
 type Deposit = { status: string; amount_invoiced: number | null; pay_url: string | null };
 type Balance = { status: string; amount_invoiced: number | null; pay_url: string | null; link_updated_at: string | null };
 
@@ -250,33 +235,31 @@ function GetLink({ jobId, kind }: { jobId: string; kind: "deposit" | "balance" }
   );
 }
 
-/** The deposit, in a sheet at thumb height: the amount shows even when it is dragged down. */
 function DepositCard({ d, jobId, estimate }: { d: Deposit | null; jobId: string; estimate: number | null }) {
   if (d?.status === "paid") return null;
   const url = d?.pay_url && /^https:\/\//i.test(d.pay_url) ? d.pay_url : null;
   return (
-    <BottomSheet label="Deposit" peek={76}>
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[17px] font-bold">Deposit</p>
-          {d?.amount_invoiced != null && <p className="font-heading text-[28px] font-extrabold leading-none">{money(d.amount_invoiced)}</p>}
+    <CustomerCard>
+      <p className="cust-eyebrow">Your deposit is ready</p>
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[17px] font-bold">Due today</p>
+          {estimate != null && <p className="text-[14px] text-[var(--c-muted)]">Goes toward your {money(estimate)} estimate</p>}
         </div>
-        <p className="text-[14px] text-[var(--c-muted)]">
-          {estimate != null ? `Holds your spot and counts toward your ${money(estimate)} estimate.` : "Holds your spot."}
-        </p>
-        {url ? (
-          <a href={url} target="_blank" rel="noopener noreferrer" className={PRIMARY}>
-            Pay {money(d?.amount_invoiced ?? 0)} with Square
-          </a>
-        ) : (
-          <GetLink jobId={jobId} kind="deposit" />
-        )}
-        <p className="flex items-center gap-2 text-[13px] text-[var(--c-muted)]">
-          <Icon name="lock" size={16} />
-          Secure checkout by Square. The rest is due after the job.
-        </p>
+        {d?.amount_invoiced != null && <p className="font-heading text-[30px] font-extrabold leading-none">{money(d.amount_invoiced)}</p>}
       </div>
-    </BottomSheet>
+      {url ? (
+        <a href={url} target="_blank" rel="noopener noreferrer" className={PRIMARY}>
+          Pay {money(d?.amount_invoiced ?? 0)} with Square
+        </a>
+      ) : (
+        <GetLink jobId={jobId} kind="deposit" />
+      )}
+      <p className="flex items-start gap-2 text-[13px] text-[var(--c-muted)]">
+        <Icon name="lock" size={16} />
+        Secure checkout by Square. The rest is due after the job.
+      </p>
+    </CustomerCard>
   );
 }
 
@@ -500,31 +483,20 @@ export default async function CustomerJobPage({
     </CustomerCard>
   );
   const days = j.job_date ? daysUntil(j.job_date) : null;
-  const spoken = j.job_date ? `${spokenDay(j.job_date)}${j.arrival_time ? ` at ${timeDisplay(j.arrival_time).replace(":00", "")}` : ""}` : null;
-  const vehicles = [...new Set(crew.flatMap((c) => c.vehicles ?? []))];
   heroes.Booked = (
     <>
       <CustomerCard hero>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="cust-eyebrow">Your crew is set</p>
+          <p className="cust-eyebrow">Your crew arrives</p>
           {deposit?.status === "paid" && <span className="badge badge-good inline-flex h-6 items-center">Deposit paid</span>}
         </div>
-        {spoken ? (
-          <h2 className="font-heading text-[28px] font-extrabold leading-[1.15] tracking-[-0.4px]">
-            {crew.length ? `${names(crew.map((c) => c.first_name))} ${crew.length > 1 ? "are" : "is"} coming` : "Your crew is coming"} {spoken}
-          </h2>
+        {when ? (
+          <>
+            <p className="text-[15px] text-[var(--c-muted)]">{when.date}</p>
+            <Big>{when.range ?? "Time to be confirmed"}</Big>
+          </>
         ) : (
           <Soft>We&apos;ll confirm your arrival time soon.</Soft>
-        )}
-        {crew.length > 0 && (
-          <div className="flex items-center gap-3">
-            <div className="flex shrink-0 -space-x-3 [&>*]:ring-2 [&>*]:ring-white">
-              {crew.map((c) => (
-                <Avatar key={c.job_worker_id} crew={c} />
-              ))}
-            </div>
-            <p className="min-w-0 text-[14px] text-[var(--c-muted)]">{vehicles.length ? vehicles.join(" + ") : "Vetted local crew"}</p>
-          </div>
         )}
         {days != null && days >= 0 && (
           <span className="cust-chip self-start">{days === 0 ? "Today" : days === 1 ? "Tomorrow" : `${days} days to go`}</span>

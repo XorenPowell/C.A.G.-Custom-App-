@@ -55,7 +55,7 @@ export default async function CustomerJobsPage({
   const failure = linkError ?? error;
   if (failure) {
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
         <h1 className="cust-title">My jobs</h1>
         <p role="alert" className="cust-card text-sm font-semibold text-[var(--c-danger)]">
           Could not load your jobs: {failure.message}
@@ -70,7 +70,7 @@ export default async function CustomerJobsPage({
   const past = jobs.filter(isPast);
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
       <AutoRefresh seconds={15} />
       <h1 className="cust-title">My jobs</h1>
       {pageError ? (
@@ -119,7 +119,7 @@ export default async function CustomerJobsPage({
               <Link
                 key={j.job_id}
                 href={`/c/jobs/${j.job_id}`}
-                className="flex min-h-12 items-center gap-3 border-b border-[var(--c-border)] py-2 last:border-b-0"
+                className="flex min-h-14 items-center gap-3 border-b border-[var(--c-border)] py-3 last:border-b-0"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-[16px] font-bold">{name(j)}</span>
@@ -137,7 +137,7 @@ export default async function CustomerJobsPage({
           <h2 className="cust-eyebrow !text-white/80">Past</h2>
           <CustomerCard className="gap-0 py-1">
             {past.map((j) => (
-              <div key={j.job_id} className="flex min-h-12 items-center gap-3 border-b border-[var(--c-border)] py-2 last:border-b-0">
+              <div key={j.job_id} className="flex min-h-14 items-center gap-3 border-b border-[var(--c-border)] py-3 last:border-b-0">
                 <Link href={`/c/jobs/${j.job_id}`} className="min-w-0 flex-1">
                   <span className="block text-[16px] font-bold">{name(j)}</span>
                   <p className="text-[14px] text-[var(--c-muted)]">
