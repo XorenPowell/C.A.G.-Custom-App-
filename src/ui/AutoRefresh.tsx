@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
  * So a job taken by a worker, a new offer, or a paid deposit shows up without
  * a reload.
  *
- * Changes arrive instantly over Supabase Realtime (the `job_changes` table,
+ * Changes arrive instantly over Supabase Realtime (the `job_live` table,
  * which Postgres row-level security limits to jobs this person can see); the
  * timer stays as a fallback in case the socket drops.
  */
@@ -41,7 +41,7 @@ export default function AutoRefresh({ seconds = 10 }: { seconds?: number }) {
     let debounce: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
       .channel(`job-changes-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_changes" }, () => {
+      .on("postgres_changes", { event: "*", schema: "public", table: "job_live" }, () => {
         if (debounce) clearTimeout(debounce);
         debounce = setTimeout(tick, 400);
       })

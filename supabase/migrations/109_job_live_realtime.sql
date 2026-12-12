@@ -3,21 +3,21 @@
 -- over Realtime and re-reads the page. Realtime honours RLS, so each person only
 -- hears about jobs they can already see. (Customers cannot read `jobs` itself, and
 -- views cannot be subscribed to, hence this table.)
-create table if not exists job_changes (
+create table if not exists job_live (
   job_id              uuid primary key references jobs(id) on delete cascade,
   customer_profile_id uuid,
   touched_at          timestamptz not null default now()
 );
-comment on table job_changes is 'One row per job, touched on every change to the job, crew, payments, costs or quote lines. Only exists to feed Realtime.';
+comment on table job_live is 'One row per job, touched on every change to the job, crew, payments, costs or quote lines. Only exists to feed Realtime.';
 
-alter table job_changes enable row level security;
+alter table job_live enable row level security;
 -- Staff and workers: exactly the jobs their own RLS on jobs lets them see.
-create policy job_changes_job_visible on job_changes for select to authenticated
-  using (exists (select 1 from jobs j where j.id = job_changes.job_id));
+create policy job_live_job_visible on job_live for select to authenticated
+  using (exists (select 1 from jobs j where j.id = job_live.job_id));
 -- Customers: their own jobs only.
-create policy job_changes_customer_own on job_changes for select to authenticated
+create policy job_live_customer_own on job_live for select to authenticated
   using (customer_profile_id = auth.uid());
-grant select on job_changes to authenticated;
+grant select on job_live to authenticated;
 
 create or replace function touch_job_change() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -25,7 +25,7 @@ declare v_job uuid;
 begin
   v_job := case when tg_table_name = 'jobs' then coalesce(new.id, old.id)
                 else coalesce(new.job_id, old.job_id) end;
-  insert into job_changes (job_id, customer_profile_id)
+  insert into job_live (job_id, customer_profile_id)
     select j.id, j.customer_profile_id from jobs j where j.id = v_job
   on conflict (job_id) do update
     set touched_at = now(), customer_profile_id = excluded.customer_profile_id;
@@ -42,4 +42,4 @@ begin
   end loop;
 end $$;
 
-alter publication supabase_realtime add table job_changes;
+alter publication supabase_realtime add table job_live;
