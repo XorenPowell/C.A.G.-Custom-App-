@@ -19,11 +19,13 @@ import { saveJob, type JobPayload } from "@/app/actions/jobs";
 import { addSeat, deleteSeat } from "@/app/actions/crew";
 import SeatItemPicker from "@/components/SeatItemPicker";
 import type { CatalogHit } from "@/app/actions/catalog";
+import { NO_TRAVEL_ITEM } from "@/lib/travel";
 import { optionsFor, type Lists } from "@/lib/lists";
 import { calculatedWorkerPay, effectiveWorkerPay, jobTotals, netWorkerPay } from "@/lib/calc";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
 import {
   CUSTOMER_TYPES,
+  isJobOpen,
   type CustomerType,
   type EntityFull,
   type JobFull,
@@ -66,7 +68,8 @@ type WorkerState = {
 
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
-function toWorkerState(w: JobWorker, entities: EntityFull[]): WorkerState {
+/** travelRate: the catalog Travel rate for an open job; null keeps the rate the seat was stored with. */
+function toWorkerState(w: JobWorker, entities: EntityFull[], travelRate: number | null): WorkerState {
   return {
     key: w.id,
     id: w.id,
@@ -82,7 +85,7 @@ function toWorkerState(w: JobWorker, entities: EntityFull[]): WorkerState {
     regular_hours: str(w.regular_hours),
     regular_rate: str(w.regular_rate),
     travel_hours: str(w.travel_hours),
-    travel_rate: str(w.travel_rate),
+    travel_rate: travelRate === null ? str(w.travel_rate) : String(travelRate),
     other_hours: str(w.other_hours),
     other_rate: str(w.other_rate),
     total_pay_override: str(w.total_pay_override),
@@ -148,6 +151,7 @@ export default function JobForm({
   partnerships,
   settings,
   partnershipReferralId,
+  travelRate,
 }: {
   job: JobFull | null;
   lists: Lists;
@@ -155,6 +159,8 @@ export default function JobForm({
   partnerships: { id: string; business_name: string }[];
   settings: Settings;
   partnershipReferralId: string | null;
+  /** Catalog Travel item, per hour. Null = no such item. */
+  travelRate: number | null;
 }) {
   const router = useRouter();
   const [pending, start] = useGlobalTransition();
@@ -229,12 +235,15 @@ export default function JobForm({
     setStatusMsg(null);
   }
 
+  // Open jobs pay travel at the catalog rate (none = $0); finished ones keep their stored rate.
+  const seatTravelRate = isJobOpen(job?.status ?? "Pending review") ? (travelRate ?? 0) : null;
+
   // Seats still on the job, in order. A seat given back (released) is not shown.
   const [workers, setWorkers] = useState<WorkerState[]>(
     (job?.job_workers ?? [])
       .filter((w) => !w.released_at)
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map((w) => toWorkerState(w, entities)),
+      .map((w) => toWorkerState(w, entities, seatTravelRate)),
   );
 
   // Seats are added and removed in the Crew panel. When that changes the
@@ -247,7 +256,7 @@ export default function JobForm({
         .filter((w) => !w.released_at)
         .sort((a, b) => a.sort_order - b.sort_order)
         .map((w) => {
-          const fresh = toWorkerState(w, entities);
+          const fresh = toWorkerState(w, entities, seatTravelRate);
           const kept = prev.find((p) => p.id === w.id);
           // Keep unsaved pay edits; who is in the seat always comes from the server.
           return kept
@@ -791,6 +800,8 @@ export default function JobForm({
           Crew panel above.
         </p>
 
+        {travelRate === null && <p className="mb-2 text-sm font-bold text-[var(--c-danger)]">{NO_TRAVEL_ITEM} Travel is $0 until then.</p>}
+
         {workers.map((w, i) => {
           const calc = calculatedWorkerPay(w);
           const eff = effectiveWorkerPay(w);
@@ -906,11 +917,9 @@ export default function JobForm({
                   value={w.travel_hours}
                   onChange={(e) => patchWorker(i, { travel_hours: e.target.value })}
                 />
-                <MoneyInput
-                  label="Travel rate"
-                  value={w.travel_rate}
-                  onChange={(e) => patchWorker(i, { travel_rate: e.target.value })}
-                />
+                <p className="muted self-end pb-2 text-xs">
+                  {travelRate === null ? "No Travel item" : `Travel ${money(travelRate)}/hr`}
+                </p>
                 <NumberInput
                   label="Other hrs"
                   step="0.25"

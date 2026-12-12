@@ -12,7 +12,8 @@ import {
   toNum,
   type ActionResult,
 } from "@/lib/persist";
-import type { CustomerType } from "@/lib/types";
+import { getTravelRate } from "@/lib/travel";
+import { isJobOpen, type CustomerType } from "@/lib/types";
 
 export type JobWorkerPayload = {
   /** The seat's row. Seats are added and removed through assign_worker / remove_worker, never here. */
@@ -21,7 +22,6 @@ export type JobWorkerPayload = {
   regular_hours: number | string;
   regular_rate: number | string;
   travel_hours: number | string;
-  travel_rate: number | string;
   other_hours: number | string;
   other_rate: number | string;
   total_pay_override: number | string | null;
@@ -152,6 +152,10 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
     }
   }
 
+  // Travel is paid at the catalog Travel rate. Open jobs follow it on save; finished jobs keep what they were paid.
+  const { data: statusRow } = await supabase.from("jobs").select("status").eq("id", jobId).single();
+  const travelRate = statusRow && isJobOpen(statusRow.status) ? ((await getTravelRate(supabase)) ?? 0) : null;
+
   for (const [index, w] of payload.workers.entries()) {
     const { data, error } = await supabase
       .from("job_workers")
@@ -159,7 +163,7 @@ export async function saveJob(payload: JobPayload): Promise<JobSaveResult> {
         regular_hours: toNum(w.regular_hours),
         regular_rate: toNum(w.regular_rate),
         travel_hours: toNum(w.travel_hours),
-        travel_rate: toNum(w.travel_rate),
+        ...(travelRate === null ? {} : { travel_rate: travelRate }),
         other_hours: toNum(w.other_hours),
         other_rate: toNum(w.other_rate),
         total_pay_override: toNullableNum(w.total_pay_override),

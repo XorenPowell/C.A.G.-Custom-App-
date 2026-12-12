@@ -1,3 +1,5 @@
+import { createClient } from "@/lib/supabase/server";
+import { getTravelRate } from "@/lib/travel";
 import TopBar from "@/components/TopBar";
 import JobForm from "@/components/JobForm";
 import { getLists, getSettings, partnershipReferralId } from "@/lib/data";
@@ -26,6 +28,7 @@ export default async function NewJobPage() {
           }))}
           settings={settings}
           partnershipReferralId={partnershipReferralId(lists)}
+          travelRate={await getTravelRate(await createClient())}
         />
       </main>
     </>

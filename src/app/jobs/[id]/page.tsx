@@ -12,6 +12,7 @@ import ActivityTrail from "@/components/ActivityTrail";
 import LogContact from "@/components/LogContact";
 import NextActionCard from "@/components/NextActionCard";
 import DeleteJobButton from "./DeleteJobButton";
+import { getTravelRate } from "@/lib/travel";
 import { getMyProfile } from "@/lib/profile";
 import { getJob, getJobFinancialsOne } from "@/lib/jobs";
 import { getJobActivity } from "@/lib/activity";
@@ -515,6 +516,7 @@ export default async function JobDetailPage({
             }))}
             settings={settings}
             partnershipReferralId={partnershipReferralId(lists)}
+            travelRate={await getTravelRate(supabase)}
           />
 
           {isLocalAdmin && <DeleteJobButton id={job.id} jobId={job.job_id} />}
