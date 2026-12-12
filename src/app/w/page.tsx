@@ -73,7 +73,7 @@ export default async function WorkerHomePage() {
   const mine = rows.filter((j) => j.on_crew);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <AutoRefresh seconds={8} />
       {/* Paperwork to sign stays at the top until it is done. */}
       <ProfileTasks hideWhenEmpty />
@@ -89,7 +89,7 @@ export default async function WorkerHomePage() {
       {removed.rows.length > 0 && (
         <section>
           <h2 className="font-heading mb-2 text-lg font-bold">Changes</h2>
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {removed.rows.map((r) => (
               <li key={r.job_id} className="card card-pad text-sm">
                 <Link href={`/w/jobs/${r.job_id}`} className="block">
@@ -107,7 +107,7 @@ export default async function WorkerHomePage() {
       {offers.length > 0 && (
         <section>
           <h2 className="font-heading mb-2 text-lg font-bold">Offers</h2>
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {offers.map((j) => (
               <JobCard
                 key={j.job_id}
@@ -128,7 +128,7 @@ export default async function WorkerHomePage() {
         {board.length === 0 ? (
           <p className="muted text-sm">No open jobs.</p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {board.map((j) => (
               <JobCard key={j.job_id} j={j} action={
                   <TakePass
@@ -149,7 +149,7 @@ export default async function WorkerHomePage() {
         {mine.length === 0 ? (
           <p className="muted text-sm">You are not on any jobs.</p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {mine.map((j) => (
               <JobCard key={j.job_id} j={j} />
             ))}

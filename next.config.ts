@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
   // Photos and PDFs go through server actions, which refuse bodies over 1 MB
   // by default. A phone photo is often bigger.
   experimental: {
+    // Revisited screens show their cached content at once; AutoRefresh and
+    // server actions still bring the data up to date.
+    staleTimes: { dynamic: 30 },
     serverActions: {
       bodySizeLimit: "12mb",
     },

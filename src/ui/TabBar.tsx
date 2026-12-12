@@ -41,7 +41,7 @@ export default function TabBar({
               <Link
                 href={item.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[11px] font-semibold ${
+                className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-[11px] font-semibold ${
                   on ? "text-[var(--c-accent)]" : "text-[var(--c-muted)]"
                 }`}
               >
