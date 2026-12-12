@@ -47,6 +47,11 @@
       <tr><th>#</th><th>Step</th><th>Who</th><th>Status</th><th>What is left</th></tr>
     </thead>
     <tbody>
+      <tr>
+        <td class="when">2026-12-12</td><td class="when">07:00</td><td class="area">Rollback of worker and customer redesign</td>
+        <td>Worker and customer screens rolled back to the pre-redesign UI with git revert (customer redesign, native feel, worker redesign, agreement pop-up); custom backgrounds, SMS opt-in links, job edit and migrations kept.</td>
+        <td class="ok">Built and checked</td>
+      </tr>
       <tr><td>1</td><td>Customer sends the request on the website (Wix HTML block)</td><td>Customer</td><td class="ok">Built, not tested end to end</td><td>Confirm one request from the Wix page lands in the zone dispatcher's book. The iframe page (/request) was removed 2026-12-02.</td></tr>
       <tr><td>2</td><td>Correct dispatcher sees the request on Home; no zone match alerts the Local Admin</td><td>Dispatcher, Local Admin</td><td class="ok">Built, not tested</td><td>Alert needs migration 074 (run). Confirm on screen.</td></tr>
       <tr><td>3</td><td>Staff open the ticket: it moves to Being reviewed</td><td>Dispatcher, Local Admin</td><td class="ok">Built, checked on screen 2026-12-02</td><td>Checked on test job JOB-0156.</td></tr>
