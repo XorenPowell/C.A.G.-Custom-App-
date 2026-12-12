@@ -142,8 +142,8 @@ export default function SeatItemPicker({
                     {h.variation && <span className="block text-xs text-[var(--color-muted)]">{h.variation}</span>}
                   </span>
                   <span className="mono shrink-0 text-right">
-                    {money(h.price_cents / 100)}
-                    <span className="block text-xs text-[var(--color-muted)]">{h.hourly ? "/hr" : "flat"}</span>
+                    {money(h.price_cents / 100)}{h.hourly ? "/hr" : ""}
+                    <span className="block text-xs text-[var(--color-muted)]">{h.hourly ? "Hourly" : "Flat"}</span>
                   </span>
                 </button>
               </li>

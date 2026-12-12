@@ -60,8 +60,8 @@ type CatalogPage = {
   cursor?: string;
 };
 
-/** Older catalog entries mark per-hour items in the name, e.g. "DRIVING /HR". */
-export const isHourlyName = (name: string) => /\/\s*(hr|hour)/i.test(name);
+/** Per-hour items are often marked in the name: "DRIVING /HR", "Labor Hour", "Hourly", "per hour". */
+export const isHourlyName = (name: string) => /(\/\s*(hr|hour)|\bhour(ly)?\b|per hour)/i.test(name);
 
 /** Pulls every item and variation from Square and upserts them into catalog_items. Returns the count written. */
 export async function syncCatalog(): Promise<number> {
@@ -80,8 +80,8 @@ export async function syncCatalog(): Promise<number> {
     if (o.type === "ITEM") itemNames.set(o.id, o.item_data?.name ?? "");
   }
 
-  // Units measured in hours, by id. An item is per hour when its variation uses one,
-  // or (older catalogs) when its name says /hr.
+  // Units measured in hours, by id (Square: type TYPE_TIME, time_unit GENERIC_HOUR). An item is per hour
+  // when its variation uses one, or when its item/variation name says so (Square often leaves the unit unattached).
   const hourUnits = new Set<string>();
   for (const o of objects) {
     const u = o.type === "MEASUREMENT_UNIT" ? o.measurement_unit_data?.measurement_unit : undefined;

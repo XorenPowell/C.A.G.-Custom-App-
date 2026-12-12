@@ -39,7 +39,7 @@ export async function searchCatalog(q: string): Promise<CatalogHit[]> {
       item: r.item_name as string,
       variation: r.variation_name && r.variation_name !== r.item_name ? (r.variation_name as string) : "",
       price_cents: Number(r.price_cents),
-      hourly: r.unit === "hour" || isHourlyName(name),
+      hourly: r.unit === "hour" || isHourlyName(`${r.item_name} ${r.variation_name ?? ""}`),
     };
   });
 }
