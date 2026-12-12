@@ -24,9 +24,7 @@ import ReportDamage from "@/components/account/ReportDamage";
 import CustomerCard from "@/components/customer/CustomerCard";
 import BackLink from "@/components/customer/BackLink";
 import Icon from "@/components/customer/Icon";
-import AgreementSheet from "@/components/customer/AgreementSheet";
 import Sheet from "@/components/customer/Sheet";
-import { splitAgreement } from "@/lib/agreement-clauses";
 import StageTabs, { type Stage } from "@/components/customer/StageTabs";
 import { StarMark } from "@/components/Star";
 import { ENDED_STATUSES, PRE_QUOTE_STATUSES, customerStages } from "@/ui/display";
@@ -450,7 +448,14 @@ export default async function CustomerJobPage({
         <input type="hidden" name="job_id" value={id} />
         <input type="hidden" name="return_to" value={`/c/jobs/${id}`} />
         {needsSignature ? (
-          <AgreementSheet clauses={splitAgreement(agreementBody)} waiting={agreementWaiting} triggerClassName={PRIMARY} />
+          <Sheet title="Customer agreement" trigger="Review & accept" triggerClassName={PRIMARY}>
+            <p className="max-h-[40dvh] overflow-y-auto whitespace-pre-wrap rounded-[16px] bg-white p-4 text-[14px] text-[var(--c-muted)]">{agreementBody}</p>
+            <div>
+              <label className="cust-label" htmlFor="sign_name">Sign with your full name</label>
+              <input id="sign_name" name="signed_name" required className="cust-input" autoComplete="name" />
+            </div>
+            <AcceptQuoteButton blocked={agreementWaiting} label="Accept" />
+          </Sheet>
         ) : (
           <AcceptQuoteButton blocked={agreementWaiting && !j.agreement_signed} />
         )}
