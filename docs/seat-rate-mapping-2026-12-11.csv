@@ -1,0 +1,26 @@
+regular_rate,travel_rate,other_rate,seats,seats_with_other_hours,regular_catalog_matches,travel_catalog_matches,proposed_regular_item,status
+45.00,15.00,0.00,52,0,MOVING - Helper /hr / Regular,DRIVING /HR,MOVING - Helper /hr / Regular,matched
+70.00,15.00,0.00,22,0,JUNK REMOVAL /HR / Regular; MOVING - High Tier -  /Hr / Regular; 1 High Tier Mover / Regular,DRIVING /HR,JUNK REMOVAL /HR / Regular,needs review (several matches)
+55.00,15.00,0.00,17,0,HANDYMAN - /HR / Regular; 1 Mover With Small Van  / Regular,DRIVING /HR,HANDYMAN - /HR / Regular,needs review (several matches)
+28.80,15.00,0.00,8,0,,DRIVING /HR,,needs review (no catalog match)
+45.00,0.00,0.00,3,0,MOVING - Helper /hr / Regular,,MOVING - Helper /hr / Regular,matched
+42.75,15.00,0.00,2,0,,DRIVING /HR,,needs review (no catalog match)
+28.50,15.00,0.00,2,0,NEED-A-GUY - /HR / Regular,DRIVING /HR,NEED-A-GUY - /HR / Regular,matched
+35.00,15.00,0.00,2,0,,DRIVING /HR,,needs review (no catalog match)
+31.00,15.00,0.00,2,0,,DRIVING /HR,,needs review (no catalog match)
+0.00,15.00,0.00,2,0,,DRIVING /HR,,needs review (no catalog match)
+55.00,0.00,0.00,1,0,HANDYMAN - /HR / Regular; 1 Mover With Small Van  / Regular,,HANDYMAN - /HR / Regular,needs review (several matches)
+200.00,60.00,0.00,1,0,,,,needs review (no catalog match)
+40.00,0.00,0.00,1,0,,,,needs review (no catalog match)
+45.00,15.00,45.00,1,1,MOVING - Helper /hr / Regular,DRIVING /HR,MOVING - Helper /hr / Regular,matched
+45.00,30.00,115.00,1,1,MOVING - Helper /hr / Regular,JUNK REMOVAL - Furniture Item ,MOVING - Helper /hr / Regular,matched
+40.00,15.00,0.00,1,0,,DRIVING /HR,,needs review (no catalog match)
+115.00,15.00,0.00,1,0,2 Movers With Box Truck / Regular,DRIVING /HR,2 Movers With Box Truck / Regular,matched
+28.00,20.00,0.00,1,0,,,,needs review (no catalog match)
+55.00,15.00,70.00,1,1,HANDYMAN - /HR / Regular; 1 Mover With Small Van  / Regular,DRIVING /HR,HANDYMAN - /HR / Regular,needs review (several matches)
+45.00,15.00,50.00,1,1,MOVING - Helper /hr / Regular,DRIVING /HR,MOVING - Helper /hr / Regular,matched
+30.00,15.00,0.00,1,0,JUNK REMOVAL - Furniture Item  / Regular,DRIVING /HR,JUNK REMOVAL - Furniture Item  / Regular,matched
+90.00,30.00,0.00,1,0,JUNK REMOVAL - All other  / Regular,JUNK REMOVAL - Furniture Item ,JUNK REMOVAL - All other  / Regular,matched
+33.00,15.00,0.00,1,0,CLEANING - REGULAR / HR / Regular; Yard Work / Regular,DRIVING /HR,CLEANING - REGULAR / HR / Regular,needs review (several matches)
+28.00,15.00,0.00,1,0,,DRIVING /HR,,needs review (no catalog match)
+30.00,0.00,0.00,1,0,JUNK REMOVAL - Furniture Item  / Regular,,JUNK REMOVAL - Furniture Item  / Regular,matched
