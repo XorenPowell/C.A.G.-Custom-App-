@@ -81,7 +81,6 @@ export default function EntityForm({
       service_category_id: r.service_category_id,
       regular_rate: Number(r.regular_rate),
       travel_rate: Number(r.travel_rate),
-      other_rate: Number(r.other_rate),
     })),
   );
   const [fees, setFees] = useState<FeeRow[]>(
@@ -334,17 +333,6 @@ export default function EntityForm({
                   )
                 }
               />
-              <MoneyInput
-                label="Other"
-                value={r.other_rate}
-                onChange={(e) =>
-                  setRates((prev) =>
-                    prev.map((row, j) =>
-                      j === i ? { ...row, other_rate: Number(e.target.value) } : row,
-                    ),
-                  )
-                }
-              />
             </div>
           </RepeatRow>
         ))}
@@ -352,7 +340,7 @@ export default function EntityForm({
           onClick={() =>
             setRates((p) => [
               ...p,
-              { service_category_id: "", regular_rate: 0, travel_rate: 0, other_rate: 0 },
+              { service_category_id: "", regular_rate: 0, travel_rate: 0 },
             ])
           }
         >

@@ -42,7 +42,6 @@ export type EntityPayload = {
     service_category_id: string;
     regular_rate: number;
     travel_rate: number;
-    other_rate: number;
   }[];
   fees: { fee_name: string | null; description: string | null; amount: number }[];
   equipment: { item_name: string | null; quantity: number; notes: string | null }[];
@@ -172,7 +171,6 @@ export async function saveEntity(payload: EntityPayload): Promise<ActionResult> 
         service_category_id: r.service_category_id,
         regular_rate: toNum(r.regular_rate),
         travel_rate: toNum(r.travel_rate),
-        other_rate: toNum(r.other_rate),
       })),
     );
     if (error) return fail(error.message);

@@ -115,7 +115,6 @@ export type EntityRate = {
   service_category_id: string;
   regular_rate: number;
   travel_rate: number;
-  other_rate: number;
 };
 
 export type EntityFee = {

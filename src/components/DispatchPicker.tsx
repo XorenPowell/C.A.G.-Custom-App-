@@ -120,8 +120,7 @@ export default function DispatchPicker({
                 </div>
                 {rate && (
                   <div className="mono mt-0.5 text-xs">
-                    reg {money(rate.regular_rate)} · trav {money(rate.travel_rate)} · other{" "}
-                    {money(rate.other_rate)}
+                    reg {money(rate.regular_rate)} · trav {money(rate.travel_rate)}
                   </div>
                 )}
                 <div className="mt-1 flex flex-wrap gap-1">

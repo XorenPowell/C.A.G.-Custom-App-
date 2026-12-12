@@ -228,7 +228,6 @@ export default async function EntityDetailPage({
                       <th>Service</th>
                       <th>Regular</th>
                       <th>Travel</th>
-                      <th>Other</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -237,7 +236,6 @@ export default async function EntityDetailPage({
                         <td>{lookup(names, r.service_category_id)}</td>
                         <td className="mono">{money(r.regular_rate)}</td>
                         <td className="mono">{money(r.travel_rate)}</td>
-                        <td className="mono">{money(r.other_rate)}</td>
                       </tr>
                     ))}
                   </tbody>
