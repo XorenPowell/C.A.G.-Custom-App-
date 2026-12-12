@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { instantDisplay } from "@/lib/format";
@@ -9,6 +7,7 @@ import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { buttonClass } from "@/ui/Button";
 import { arriveWithPhoto, giveBackSeat, slide, uploadMyPhotos } from "../../actions";
 import SlideToConfirm from "@/ui/SlideToConfirm";
+import Card from "@/ui/Card";
 
 export type DoneSlide = { kind: string; stop_position: number | null; occurred_at: string };
 export type MyPhoto = { kind: string; stop_position: number | null; taken_at: string };
@@ -80,7 +79,6 @@ export default function WorkerJobActions({
   photos,
   stops,
   byStop,
-  focus = false,
 }: {
   jobId: string;
   status: string;
@@ -90,11 +88,8 @@ export default function WorkerJobActions({
   stops: string[];
   /** Hourly with stops: Arrived and Left for each stop. */
   byStop: boolean;
-  /** Job day: show only the next step, full screen. */
-  focus?: boolean;
 }) {
   const router = useRouter();
-  const reduce = useReducedMotion();
   const [pending, start] = useTransition();
   const [extraStop, setExtraStop] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -197,91 +192,6 @@ export default function WorkerJobActions({
 
   const needsPhoto = next && ((next.kind === "arrive" && next.photo) || next.kind === "after");
 
-  if (focus) {
-    const photoId = `step-photo-${nextIndex}`;
-    const done = nextIndex === -1 ? steps.length : nextIndex;
-    return (
-      <div className="fixed inset-0 z-40 flex flex-col gap-4 bg-[var(--c-bg)] px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-[calc(env(safe-area-inset-top)+8px)]">
-        <div className="flex items-center justify-between">
-          <Link href={`/w/jobs/${jobId}`} aria-label="Back to the job" className="flex size-11 items-center justify-center text-[28px] leading-none">
-            ‹
-          </Link>
-          <p className="text-[15px] font-semibold text-[var(--c-muted)]">{next ? `Step ${nextIndex + 1} of ${steps.length}` : "All done"}</p>
-          <span className="size-11" />
-        </div>
-        <div className="flex gap-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}>
-          {steps.map((_, i) => (
-            <span key={i} className={`h-[5px] flex-1 rounded-full ${i < done ? "bg-[var(--c-accent)]" : "bg-[var(--c-border)]"}`} />
-          ))}
-        </div>
-        <motion.div
-          key={nextIndex}
-          className="flex min-h-0 flex-1 flex-col gap-4"
-          initial={reduce ? { opacity: 0 } : { opacity: 0, x: 48 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ type: "spring", stiffness: 420, damping: 38 }}
-        >
-          {next ? (
-            <>
-              <h1 className="font-heading text-[30px] font-extrabold leading-[1.15] tracking-[-0.45px]">{label(next)}</h1>
-              {needsPhoto ? (
-                <label
-                  htmlFor={photoId}
-                  className="flex min-h-[200px] flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-[var(--c-border)] bg-[var(--c-panel)] text-[15px] font-semibold text-[var(--c-muted)]"
-                >
-                  <span aria-hidden className="text-[44px] leading-none">📷</span>
-                  {pending ? "Sending photo…" : "Tap to take a photo"}
-                </label>
-              ) : (
-                <p className="text-[17px] text-[var(--c-muted)]">{stops[next.kind === "arrive" || next.kind === "leave" ? (next.stop ?? 0) : 0] ?? "Slide when you are ready."}</p>
-              )}
-            </>
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3">
-              <motion.span
-                aria-hidden
-                initial={reduce ? false : { scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: "spring", stiffness: 500, damping: 14 }}
-                className="flex size-20 items-center justify-center rounded-full bg-[var(--c-good)] text-[40px] text-white"
-              >
-                ✓
-              </motion.span>
-              <h1 className="font-heading text-[30px] font-extrabold">Job done</h1>
-            </div>
-          )}
-        </motion.div>
-        {error && <p role="alert" className="text-sm text-[var(--c-danger)]">{error}</p>}
-        {next && canAct && (needsPhoto ? (
-          <label
-            htmlFor={photoId}
-            aria-disabled={pending}
-            className={`${buttonClass("primary", "lg")} w-full cursor-pointer ${pending ? "pointer-events-none opacity-60" : ""}`}
-          >
-            {next.kind === "arrive" ? "Take photo: I've arrived" : "Take After photo"}
-            <input
-              id={photoId}
-              key={photoId}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              disabled={pending}
-              onChange={(e) => sendStepPhoto(next, e.currentTarget)}
-            />
-          </label>
-        ) : (
-          <SlideToConfirm label={next.kind === "online" ? "Slide to start" : label(next)} disabled={pending} onConfirm={() => pressStep(next)} />
-        ))}
-        {!next && (
-          <Link href={`/w/jobs/${jobId}`} className={`${buttonClass("primary", "lg")} w-full`}>
-            Back to the job
-          </Link>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
       <ol className="ui-card space-y-1 text-[15px]">
@@ -305,9 +215,53 @@ export default function WorkerJobActions({
       </ol>
 
       {next && canAct && (
-        <Link href={`/w/jobs/${jobId}?day=1`} className={`${buttonClass("primary", "lg")} w-full`}>
-          {nextIndex === 0 ? "Start job day" : "Continue job day"}
-        </Link>
+        <Card className="flex flex-col gap-3">
+          {needsPhoto ? (
+            <>
+              <p className="label !mb-0">{label(next)}</p>
+              {/* The button is a label for a hidden camera input: one tap opens the camera,
+                  and the photo uploads the moment it is taken. */}
+              <label
+                className={`${buttonClass("primary", "lg")} w-full cursor-pointer ${pending ? "pointer-events-none opacity-60" : ""}`}
+                aria-disabled={pending}
+              >
+                {pending
+                  ? "Sending photo…"
+                  : next.kind === "arrive"
+                    ? "Take photo: I've arrived"
+                    : "Take After photo"}
+                <input
+                  key={`cam-${nextIndex}`}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  disabled={pending}
+                  onChange={(e) => sendStepPhoto(next, e.currentTarget)}
+                />
+              </label>
+              <label className={`link min-h-11 cursor-pointer self-center text-[15px] font-semibold ${pending ? "pointer-events-none opacity-60" : ""}`}>
+                Choose from my photos instead
+                <input
+                  key={`lib-${nextIndex}`}
+                  type="file"
+                  accept="image/*"
+                  multiple={next.kind === "after"}
+                  className="sr-only"
+                  disabled={pending}
+                  onChange={(e) => sendStepPhoto(next, e.currentTarget)}
+                />
+              </label>
+              {next.kind === "arrive" && (
+                <p className="muted text-xs">
+                  Take it when you are at the address. It starts the job and your clock.
+                </p>
+              )}
+            </>
+          ) : (
+            <SlideToConfirm label={next.kind === "online" ? "Slide to start" : label(next)} disabled={pending} onConfirm={() => pressStep(next)} />
+          )}
+        </Card>
       )}
 
       {started && (

@@ -9,7 +9,6 @@ import Button from "@/ui/Button";
 import ActionBar from "@/ui/ActionBar";
 import Card from "@/ui/Card";
 import SoftAlert from "@/ui/SoftAlert";
-import BottomSheet from "@/ui/BottomSheet";
 
 function secondsLeft(expiresAt: string | null): number | null {
   if (!expiresAt) return null;
@@ -42,7 +41,6 @@ export default function TakePass({
   holdMax = 10,
   seats = [],
   feePercent = 0,
-  summary,
 }: {
   jobId: string;
   canPass: boolean;
@@ -59,8 +57,6 @@ export default function TakePass({
   seats?: OpenSeat[];
   /** The transfer fee, so the pay shown is what the worker gets. */
   feePercent?: number;
-  /** What the offer sheet shows at a glance. */
-  summary?: { pay: string | null; when: string | null; where: string | null; crew: string; job: string };
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -76,8 +72,6 @@ export default function TakePass({
   const [minutes, setMinutes] = useState(holdDefault);
   const [seatId, setSeatId] = useState<string | null>(seats[0]?.id ?? null);
   const expiredSent = useRef(false);
-  // The offer's full length is not stored, so the bar runs from the longest time seen.
-  const total = useRef(0);
   const openSent = useRef(false);
 
   // Opening the offer on its own page starts the accept clock.
@@ -131,7 +125,6 @@ export default function TakePass({
     setTo(windows[i]?.end?.slice(0, 5) ?? "");
   }
 
-  if (left !== null) total.current = Math.max(total.current, left);
   const w = windows[windowIndex];
   const expired = left === 0;
   const seatCard = seats.length > 0 && !expired;
@@ -140,45 +133,36 @@ export default function TakePass({
       ? `${held ? "Your extra time" : opened ? "Time to take it" : "Time to open it"}`
       : null;
 
-  const body = (
+  return (
+    <>
+    <SoftAlert
+      open={clash !== null}
+      title="You're already booked then"
+      message={clash ?? ""}
+      actionLabel="See my jobs"
+      actionHref="/w"
+      onClose={() => setClash(null)}
+    />
+
     <div className="space-y-4">
       {left !== null && (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="font-heading text-[22px] font-extrabold">{expired ? "Offer ran out" : "New offer"}</p>
-            {!expired && (
-              <span className={`font-heading text-[17px] font-bold tabular-nums ${left <= 15 ? "text-[var(--c-danger)]" : "text-[var(--c-accent)]"}`}>
-                {clock(left)}
-              </span>
-            )}
-          </div>
-          <div className="h-1 overflow-hidden rounded-full bg-[var(--c-border)]">
-            <div
-              className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${left <= 15 ? "bg-[var(--c-danger)]" : "bg-[var(--c-accent)]"}`}
-              style={{ width: `${total.current ? (left / total.current) * 100 : 0}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {summary && !expired && (
-        <div className="flex flex-col gap-3">
-          <p className="flex items-baseline gap-2">
-            <span className="font-heading text-[32px] font-extrabold leading-none">{summary.pay ?? "Pay on the job page"}</span>
-            <span className="text-[13px] text-[var(--c-muted)]">{countdown}</span>
-          </p>
-          <dl className="grid grid-cols-3 gap-3 text-[15px]">
-            {([["When", summary.when], ["Where", summary.where], ["Crew", summary.crew]] as const).map(([k, v]) => (
-              <div key={k} className="min-w-0">
-                <dt className="text-[12px] text-[var(--c-muted)]">{k}</dt>
-                <dd className="font-semibold">{v ?? "-"}</dd>
-              </div>
-            ))}
-          </dl>
-          <div>
-            <p className="text-[12px] text-[var(--c-muted)]">Job</p>
-            <p className="text-[15px] font-semibold">{summary.job}</p>
-          </div>
+        <div
+          className={`flex items-center gap-2.5 rounded-[var(--r-card)] px-3.5 py-3 ${
+            left <= 15 ? "bg-[var(--c-danger-soft)]" : "bg-[var(--c-accent-soft)]"
+          }`}
+        >
+          <span className="min-w-0 flex-1 text-[15px] font-semibold text-[var(--c-text)]">
+            {expired ? "This offer has run out." : countdown}
+          </span>
+          {!expired && (
+            <span
+              className={`font-heading shrink-0 text-[24px] font-extrabold tabular-nums ${
+                left <= 15 ? "text-[var(--c-danger)]" : "text-[var(--c-accent)]"
+              }`}
+            >
+              {clock(left)}
+            </span>
+          )}
         </div>
       )}
 
@@ -325,49 +309,24 @@ export default function TakePass({
         </p>
       )}
 
-      {!expired && asking === null && (canPass ? (
-        <div className="flex flex-col gap-1">
-          <Button variant="primary" size="lg" className="w-full" disabled={pending} onClick={() => setAsking("take")}>
-            Accept
-          </Button>
-          <div className="flex justify-center gap-6">
-            <button type="button" className="min-h-11 text-[15px] font-semibold text-[var(--c-muted)]" disabled={pending} onClick={() => run(() => passOffer(jobId))}>
-              Decline
-            </button>
-            {!held && (
-              <button type="button" className="min-h-11 text-[15px] font-semibold text-[var(--c-muted)]" disabled={pending} onClick={() => setAsking("hold")}>
-                Need time
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
+      {!expired && asking === null && (
         <ActionBar className="sticky bottom-0">
+          {canPass && (
+            <Button size="lg" className="shrink-0 px-6" disabled={pending} onClick={() => run(() => passOffer(jobId))}>
+              Pass
+            </Button>
+          )}
+          {canPass && !held && (
+            <Button size="lg" className="shrink-0 px-6" disabled={pending} onClick={() => setAsking("hold")}>
+              Need time
+            </Button>
+          )}
           <Button variant="primary" size="lg" className="min-w-0 flex-1" disabled={pending} onClick={() => setAsking("take")}>
             Take
           </Button>
         </ActionBar>
-      ))}
-    </div>
-  );
-
-  return (
-    <>
-    <SoftAlert
-      open={clash !== null}
-      title="You're already booked then"
-      message={clash ?? ""}
-      actionLabel="See my jobs"
-      actionHref="/w"
-      onClose={() => setClash(null)}
-    />
-      {canPass ? (
-        <BottomSheet dark peek={84} label="New offer">
-          {body}
-        </BottomSheet>
-      ) : (
-        body
       )}
+    </div>
     </>
   );
 }

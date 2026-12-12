@@ -40,15 +40,8 @@ function Row({ label, children, last = false }: { label: string; children: React
 }
 
 // One job, as the worker sees it, with every action they can take on it.
-export default async function WorkerJobPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ day?: string }>;
-}) {
+export default async function WorkerJobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { day } = await searchParams;
   const supabase = await createClient();
   // An offer whose clock ran out passes on before the page is read.
   const { error: expireError } = await supabase.rpc("expire_offers", { p_job: id });
@@ -116,16 +109,6 @@ export default async function WorkerJobPage({
     return address ? `Stop ${i + 1}: ${address}` : `Stop ${i + 1}`;
   });
   const byStop = j.quote_type !== "fixed" && j.stop_count > 0;
-
-  // Job day: one step per screen, nothing else.
-  if (day && j.on_crew) {
-    return (
-      <>
-        <AutoRefresh seconds={8} />
-        <WorkerJobActions jobId={j.job_id} status={j.status} slides={slides} photos={photos} stops={stopLabels} byStop={byStop} focus />
-      </>
-    );
-  }
 
   return (
     <Stack>
@@ -302,13 +285,6 @@ export default async function WorkerJobPage({
           holdMax={timing?.need_time_max_minutes ?? 10}
           seats={j.open_seats ?? []}
           feePercent={j.transfer_fee_percent}
-          summary={{
-            pay,
-            when: j.job_date ? `${dateLongDisplayNoYear(j.job_date)}${j.arrival_time ? `, ${timeDisplay(j.arrival_time).replace(":00", "")}` : ""}` : null,
-            where: j.zone,
-            crew: `${j.seats_taken} of ${j.seats_needed}`,
-            job: j.title || j.service || j.job_number,
-          }}
         />
       )}
 

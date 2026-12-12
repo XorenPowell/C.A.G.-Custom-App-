@@ -40,7 +40,6 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
   // Mirrors --c-bg in globals.css (Bright). A literal value is unavoidable
   // here — this meta tag can't reference a CSS custom property — so keep the
