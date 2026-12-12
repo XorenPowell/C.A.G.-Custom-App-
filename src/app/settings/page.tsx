@@ -1,6 +1,8 @@
 import Link from "next/link";
 import TopBar from "@/components/TopBar";
 import { signOut } from "@/app/actions/auth";
+import BackgroundSettings from "@/components/BackgroundSettings";
+import { getMyBackground } from "@/lib/background";
 
 const SECTIONS = [
   { href: "/account/profile", label: "My account" },
@@ -26,7 +28,8 @@ const SECTIONS = [
   { href: "/settings/appearance", label: "Appearance" },
 ];
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  const background = await getMyBackground();
   return (
     <>
       <TopBar title="Settings" />
@@ -45,6 +48,10 @@ export default function SettingsPage() {
             </Link>
           ))}
         </nav>
+
+        <section className="card card-pad mt-6">
+          <BackgroundSettings photoUrl={background.url} brightness={background.brightness} />
+        </section>
 
         <form action={signOut} className="mt-6">
           <button type="submit" className="btn w-full">

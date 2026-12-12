@@ -5,6 +5,8 @@ import { signOut } from "@/app/actions/auth";
 import Card from "@/ui/Card";
 import ListRow from "@/ui/ListRow";
 import AccountMenu from "@/components/account/AccountMenu";
+import BackgroundSettings from "@/components/BackgroundSettings";
+import { getMyBackground } from "@/lib/background";
 
 /** Up to two letters from the name: first and last word's initials. */
 function initialsOf(name: string): string {
@@ -42,6 +44,7 @@ export default async function WorkerProfilePage() {
     photoUrl = res.data?.signedUrl ?? null;
   }
   const address = [prof?.home_line1, prof?.home_city].filter(Boolean).join(", ");
+  const background = await getMyBackground();
 
   const rows: { href: string; label: string }[] = [
     { href: "/w/profile/paperwork", label: "Paperwork" },
@@ -82,6 +85,10 @@ export default async function WorkerProfilePage() {
           <span className="text-[16px] font-semibold">Home address</span>
           <span className="muted ml-auto min-w-0 truncate pl-3 text-sm">{address || "Add"}</span>
         </ListRow>
+      </Card>
+
+      <Card className="p-4">
+        <BackgroundSettings photoUrl={background.url} brightness={background.brightness} />
       </Card>
 
       <Card className="px-4">

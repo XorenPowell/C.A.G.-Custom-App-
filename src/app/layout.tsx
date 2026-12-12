@@ -8,6 +8,9 @@ import { getMyModules, getMyProfile } from "@/lib/profile";
 import { FLASH_COOKIE } from "@/lib/device";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import BackgroundGlow from "@/ui/BackgroundGlow";
+import UserBackdrop from "@/components/UserBackdrop";
+import { getMyBackground } from "@/lib/background";
+import { STAFF_DEFAULT_BACKDROP } from "@/lib/background-overlay";
 import { cookies } from "next/headers";
 import "./globals.css";
 
@@ -60,6 +63,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The staff phone bars belong to the staff app only. Worker and customer
   // layouts draw their own single top bar and tab bar.
   const staff = me?.status === "active" && (me.role === "dispatcher" || me.role === "local_admin");
+  // Staff and workers get their own background photo and brightness (migration 114).
+  const background = me?.status === "active" && me.role !== "customer" ? await getMyBackground() : null;
   // The modules this account may use. Drives which top-nav items appear.
   const modules = me?.status === "active" ? await getMyModules() : [];
   // Set by signIn when guest requests could not be linked. Cannot be cleared
@@ -74,6 +79,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body data-surface={surface} data-elevation={elevation}>
         {overrideCss && <style>{overrideCss}</style>}
         {/* The glow sits behind the locked shell; the shell is the only scroll container. */}
+        {background && (background.url || STAFF_DEFAULT_BACKDROP === "couch") && (
+          <UserBackdrop photoUrl={background.url} brightness={background.brightness} />
+        )}
         <BackgroundGlow />
         <ServiceWorkerRegister />
         <div className="app-shell">
