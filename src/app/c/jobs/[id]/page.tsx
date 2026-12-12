@@ -17,6 +17,7 @@ import { acceptQuote, getPayLink } from "../actions";
 import AcceptQuoteButton from "../AcceptQuoteButton";
 import QuoteHelp from "./QuoteHelp";
 import RateCrew from "./RateCrew";
+import JobPhotoGallery from "@/components/JobPhotoGallery";
 import JobHistoryPublic from "@/components/JobHistoryPublic";
 import ReportDamage from "@/components/account/ReportDamage";
 import Card from "@/ui/Card";
@@ -507,6 +508,11 @@ export default async function CustomerJobPage({
         {j.description && <p className="whitespace-pre-wrap text-[15px] text-[var(--c-text)]">{j.description}</p>}
         {j.site_parking && <p className="text-[14px] text-[var(--c-muted)]">Parking: {j.site_parking}</p>}
         {j.site_access && <p className="text-[14px] text-[var(--c-muted)]">Access: {j.site_access}</p>}
+      </Card>
+
+      <Card className="flex flex-col gap-3">
+        <Heading>Photos</Heading>
+        <JobPhotoGallery jobId={id} />
       </Card>
 
       <Card className="flex flex-col gap-3">

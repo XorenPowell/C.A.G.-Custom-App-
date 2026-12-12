@@ -67,6 +67,11 @@
     </thead>
     <tbody>
       <tr>
+        <td class="when">2026-12-11</td><td class="when">23:59</td><td class="area">Customer job page</td>
+        <td>The customer's job page now shows a Photos card with every photo on the job, at every stage (it was never on that page; the database and storage rules already allowed a customer to read only their own jobs' photos). Read only.</td>
+        <td class="todo">Not tested</td>
+      </tr>
+      <tr>
         <td class="when">2026-12-11</td><td class="when">23:45</td><td class="area">Sign-in, accounts</td>
         <td>One phone and one email per account, held on the login. The profile and roster copies follow it by database trigger. Only a Local Admin changes them (Accounts &gt; Contact, or the roster entry); the account page shows them read-only. Found because Test Robot's login kept a phone its profile had dropped, so a real number signed into it.
           <div class="setup">Needs migration 102. Test Robot's login phone is still to be fixed by hand (waiting on the owner).</div></td>
