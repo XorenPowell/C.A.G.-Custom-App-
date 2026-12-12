@@ -452,8 +452,8 @@ export default async function JobDetailPage({
                   urgent={!!(job as { follow_up_urgent?: boolean }).follow_up_urgent}
                   tone={jobDue}
                   dueLabel={followUpLabel(job)}
-                  emptyLabel={jobOpen ? "nothing booked" : job.status}
-                  alarmWhenEmpty={jobOpen}
+                  emptyLabel={job.status === "Booked" ? "reminders automatic" : jobOpen ? "nothing booked" : job.status}
+                  alarmWhenEmpty={jobOpen && job.status !== "Booked"}
                   presets={presets}
                 >
                   <LogContact
