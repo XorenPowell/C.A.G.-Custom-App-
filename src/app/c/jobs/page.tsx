@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { dateLongDisplayNoYear, money, timeDisplay } from "@/lib/format";
-import { acceptQuote, saveFirstName } from "./actions";
+import { acceptQuote, getPayLink, saveFirstName } from "./actions";
 import AcceptQuoteButton from "./AcceptQuoteButton";
 import Card from "@/ui/Card";
 import Badge from "@/ui/Badge";
@@ -45,6 +45,7 @@ type PayLink = { job_id: string; payment_kind: string; status: string; amount_in
 
 /** Which payment link is due at each status. */
 const DUE_KIND: Record<string, string> = {
+  "Quote accepted": "deposit",
   "Pending deposit": "deposit",
   Booked: "deposit",
   Working: "balance",
@@ -224,10 +225,20 @@ export default async function CustomerJobsPage({
                     const k = DUE_KIND[j.status];
                     const rows = links.filter((l) => l.job_id === j.job_id && l.status !== "paid" && /^https:\/\//i.test(l.pay_url));
                     const p = k ? (rows.find((l) => l.payment_kind === k) ?? (k === "balance" ? rows.find((l) => l.payment_kind === "bill") : undefined)) : undefined;
-                    return p ? (
-                      <a href={p.pay_url} target="_blank" rel="noopener noreferrer" className="btn btn-primary self-start">
-                        Pay {money(p.amount_invoiced ?? 0)}
-                      </a>
+                    if (p) {
+                      return (
+                        <a href={p.pay_url} target="_blank" rel="noopener noreferrer" className="btn btn-primary self-start">
+                          Pay {money(p.amount_invoiced ?? 0)}
+                        </a>
+                      );
+                    }
+                    const paid = k && links.some((l) => l.job_id === j.job_id && l.status === "paid" && (l.payment_kind === k || (k === "balance" && l.payment_kind === "bill")));
+                    return k && !paid ? (
+                      <form action={getPayLink}>
+                        <input type="hidden" name="job_id" value={j.job_id} />
+                        <input type="hidden" name="kind" value={k} />
+                        <button type="submit" className="btn btn-primary self-start">Get my payment link</button>
+                      </form>
                     ) : null;
                   })()}
                   {step >= 0 && (

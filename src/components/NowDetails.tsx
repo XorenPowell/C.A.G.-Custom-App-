@@ -3,6 +3,7 @@ import { getJobRatings } from "@/lib/customer-ticket";
 import { instantTimeDisplay, money, num } from "@/lib/format";
 import type { JobFinancials } from "@/lib/types";
 import PayLinkControls from "@/components/PayLinkControls";
+import { DEPOSIT_PERCENT } from "@/lib/payments";
 
 export type NowSeat = {
   id: string;
@@ -112,8 +113,17 @@ export default async function NowDetails({
     return (
       <Box title="Deposit">
         <dl className="text-[14px]">
-          <Row label="Deposit asked" value={payment?.amount_invoiced != null ? money(payment.amount_invoiced) : "Not set"} />
-          <Row label="Payment link" value={payment?.pay_url ? (payment.status === "paid" ? "Paid" : "Sent, unpaid") : "Not made yet"} />
+          <Row
+            label="Deposit asked"
+            value={
+              payment?.amount_invoiced != null
+                ? money(payment.amount_invoiced)
+                : financials
+                  ? `${money(Math.round(financials.target_total_invoice * DEPOSIT_PERCENT) / 100)} (not asked yet)`
+                  : "Not asked yet"
+            }
+          />
+          <Row label="Payment link" value={payment?.status === "paid" ? "Paid" : payment?.pay_url ? "Sent, unpaid" : "Not made yet"} />
         </dl>
         <PayLinkControls jobId={jobId} url={payment?.pay_url ?? null} kind="deposit" />
       </Box>

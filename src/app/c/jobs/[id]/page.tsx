@@ -13,7 +13,7 @@ import {
   type TicketCrew,
 } from "@/lib/customer-ticket";
 import { getJobHistory } from "@/lib/job-history";
-import { acceptQuote } from "../actions";
+import { acceptQuote, getPayLink } from "../actions";
 import AcceptQuoteButton from "../AcceptQuoteButton";
 import QuoteHelp from "./QuoteHelp";
 import RateCrew from "./RateCrew";
@@ -129,13 +129,26 @@ function CrewList({ crew }: { crew: TicketCrew[] }) {
 
 type Deposit = { status: string; amount_invoiced: number | null; pay_url: string | null };
 
-function DepositPay({ d }: { d: Deposit }) {
-  if (d.status === "paid") return <p className="text-[15px] font-semibold text-[var(--c-text)]">Deposit paid</p>;
-  const url = d.pay_url && /^https:\/\//i.test(d.pay_url) ? d.pay_url : null;
-  if (!url) return null;
+/** Shown whenever money is due but the link is not made yet: makes it, then opens it. */
+function GetLink({ jobId, kind }: { jobId: string; kind: "deposit" | "balance" }) {
+  return (
+    <form action={getPayLink}>
+      <input type="hidden" name="job_id" value={jobId} />
+      <input type="hidden" name="kind" value={kind} />
+      <button type="submit" className="btn btn-primary ui-btn-lg w-full text-[17px]">
+        Get my payment link
+      </button>
+    </form>
+  );
+}
+
+function DepositPay({ d, jobId }: { d: Deposit | null; jobId: string }) {
+  if (d?.status === "paid") return <p className="text-[15px] font-semibold text-[var(--c-text)]">Deposit paid</p>;
+  const url = d?.pay_url && /^https:\/\//i.test(d.pay_url) ? d.pay_url : null;
+  if (!url) return <GetLink jobId={jobId} kind="deposit" />;
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-primary ui-btn-lg w-full text-[17px]">
-      Pay deposit {money(d.amount_invoiced ?? 0)}
+      Pay deposit {money(d?.amount_invoiced ?? 0)}
     </a>
   );
 }
@@ -143,16 +156,18 @@ function DepositPay({ d }: { d: Deposit }) {
 type Balance = { status: string; amount_invoiced: number | null; pay_url: string | null; link_updated_at: string | null };
 
 /** The running balance while the crew works, so it can be compared with the quote. */
-function BalancePay({ b }: { b: Balance }) {
-  const url = b.pay_url && /^https:\/\//i.test(b.pay_url) ? b.pay_url : null;
-  if (b.status === "paid") return <p className="text-[15px] font-semibold text-[var(--c-text)]">Balance paid</p>;
+function BalancePay({ b, jobId }: { b: Balance | null; jobId: string }) {
+  const url = b?.pay_url && /^https:\/\//i.test(b.pay_url) ? b.pay_url : null;
+  if (b?.status === "paid") return <p className="text-[15px] font-semibold text-[var(--c-text)]">Balance paid</p>;
   return (
     <div className="flex flex-col gap-2">
-      <Line label={`Balance so far${b.link_updated_at ? ` · updated ${instantTimeDisplay(b.link_updated_at)}` : ""}`} value={money(b.amount_invoiced ?? 0)} strong />
-      {url && (
+      {b && <Line label={`Balance so far${b.link_updated_at ? ` · updated ${instantTimeDisplay(b.link_updated_at)}` : ""}`} value={money(b.amount_invoiced ?? 0)} strong />}
+      {url ? (
         <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-primary ui-btn-lg w-full text-[17px]">
           Pay balance
         </a>
+      ) : (
+        <GetLink jobId={jobId} kind="balance" />
       )}
     </div>
   );
@@ -174,9 +189,9 @@ function ArrivalText({ j }: { j: Job }) {
   );
 }
 
-function BillCard({ bill, hourly, lines }: { bill: CustomerBill; hourly: boolean; lines: CustomerLine[] | null }) {
+function BillCard({ bill, hourly, lines, jobId, balanceUrl }: { bill: CustomerBill; hourly: boolean; lines: CustomerLine[] | null; jobId: string; balanceUrl: string | null }) {
   const paid = bill.payment_status === "paid" || (bill.total > 0 && bill.balance <= 0);
-  const safeLink = bill.payment_link && /^https:\/\//i.test(bill.payment_link) ? bill.payment_link : null;
+  const safeLink = [bill.payment_link, balanceUrl].find((u) => u && /^https:\/\//i.test(u)) ?? null;
   const safeReceipt = bill.receipt_url && /^https:\/\//i.test(bill.receipt_url) ? bill.receipt_url : null;
   return (
     <div className="flex flex-col">
@@ -213,7 +228,7 @@ function BillCard({ bill, hourly, lines }: { bill: CustomerBill; hourly: boolean
             Pay {money(bill.balance)}
           </a>
         ) : (
-          <p className="text-[15px] text-[var(--c-muted)]">Your dispatcher will send your payment link.</p>
+          <GetLink jobId={jobId} kind="balance" />
         )}
       </div>
     </div>
@@ -277,10 +292,10 @@ export default async function CustomerJobPage({
       ? supabase.from("paperwork_requests").select("id", { count: "exact", head: true }).eq("status", "pending").ilike("title", "%agreement%")
       : Promise.resolve({ count: 0, error: null }),
     s === "Quoted" || showBill ? getCustomerLines(id) : Promise.resolve(null),
-    s === "Pending deposit" || s === "Booked"
+    ["Quote accepted", "Assigned", "Pending deposit", "Booked"].includes(s)
       ? supabase.rpc("my_job_deposit", { p_job: id })
       : Promise.resolve({ data: [], error: null }),
-    s === "Working" ? supabase.rpc("my_job_balance", { p_job: id }) : Promise.resolve({ data: [], error: null }),
+    s === "Working" || s === "Pending balance" ? supabase.rpc("my_job_balance", { p_job: id }) : Promise.resolve({ data: [], error: null }),
   ]);
   const balance = ((balanceRes.data ?? []) as Balance[])[0] ?? null;
   const deposit = ((depositRes.data ?? []) as Deposit[])[0] ?? null;
@@ -378,7 +393,7 @@ export default async function CustomerJobPage({
                 ? "Pay your deposit to book your job."
                 : "We're lining up your crew. You'll hear from us as soon as it's booked."}
             </p>
-            {deposit && <DepositPay d={deposit} />}
+            {s !== "Assigned" && <DepositPay d={deposit} jobId={id} />}
             <ArrivalText j={j} />
           </>
         )}
@@ -394,8 +409,8 @@ export default async function CustomerJobPage({
         {["Booked", "On the way", "Working"].includes(s) && (
           <>
             <Heading>{s === "Booked" ? "You're booked" : s === "On the way" ? "Your crew is on the way" : "Your crew is working"}</Heading>
-            {deposit && <DepositPay d={deposit} />}
-            {balance && <BalancePay b={balance} />}
+            {s === "Booked" && <DepositPay d={deposit} jobId={id} />}
+            {s === "Working" && <BalancePay b={balance} jobId={id} />}
             <ArrivalText j={j} />
             {step >= 0 && (
               <div className="flex flex-col gap-2">
@@ -412,7 +427,7 @@ export default async function CustomerJobPage({
           <>
             <Heading>Your final bill</Heading>
             <p className="text-[15px] text-[var(--c-muted)]">The work is done. Here is what you owe.</p>
-            {billRes.bill && <BillCard bill={billRes.bill} hourly={hourly} lines={lines} />}
+            {billRes.bill && <BillCard bill={billRes.bill} hourly={hourly} lines={lines} jobId={id} balanceUrl={balance?.status === "paid" ? null : (balance?.pay_url ?? null)} />}
           </>
         )}
 
@@ -470,7 +485,7 @@ export default async function CustomerJobPage({
       {showBill && s === "Completed" && billRes.bill && (
         <Card className="flex flex-col gap-3">
           <Heading>Your bill</Heading>
-          <BillCard bill={billRes.bill} hourly={hourly} lines={lines} />
+          <BillCard bill={billRes.bill} hourly={hourly} lines={lines} jobId={id} balanceUrl={null} />
         </Card>
       )}
 

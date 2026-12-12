@@ -5,6 +5,38 @@ import { createPaymentLink, updateOrderAmount } from "@/lib/square";
 /** The deposit is this share of the customer's quote total. */
 export const DEPOSIT_PERCENT = 50;
 
+type Db = ReturnType<typeof createAdminClient>;
+type Kind = "deposit" | "balance";
+
+/** Remembers a failed link attempt (for the cron's back-off) and logs it. */
+async function noteFailure(db: Db, jobId: string, kind: Kind, message: string) {
+  console.error(`Square ${kind} link failed for job ${jobId}: ${message.slice(0, 400)}`);
+  const { data } = await db.from("payment_link_attempts").select("attempts").eq("job_id", jobId).eq("kind", kind).maybeSingle();
+  await db.from("payment_link_attempts").upsert({
+    job_id: jobId,
+    kind,
+    attempts: (data?.attempts ?? 0) + 1,
+    last_attempt_at: new Date().toISOString(),
+    last_error: message.slice(0, 500),
+  });
+}
+
+const clearFailures = (db: Db, jobId: string, kind: Kind) =>
+  db.from("payment_link_attempts").delete().eq("job_id", jobId).eq("kind", kind);
+
+const FAST_TRIES = 5;
+const SLOW_EVERY_MINUTES = 15;
+const MAX_TRIES = 48; // About 11 hours, then the customer's button or the dispatcher's takes over.
+
+/** Every minute for the first tries, then every 15 minutes, then stop. */
+async function retryDue(db: Db, jobId: string, kind: Kind): Promise<boolean> {
+  const { data } = await db.from("payment_link_attempts").select("attempts, last_attempt_at").eq("job_id", jobId).eq("kind", kind).maybeSingle();
+  if (!data) return true;
+  if (data.attempts >= MAX_TRIES) return false;
+  if (data.attempts < FAST_TRIES) return true;
+  return Date.now() - new Date(data.last_attempt_at).getTime() >= SLOW_EVERY_MINUTES * 60_000;
+}
+
 async function buyerEmailOf(db: ReturnType<typeof createAdminClient>, profileId: string | null): Promise<string | null> {
   if (!profileId) return null;
   const { data } = await db.auth.admin.getUserById(profileId);
@@ -61,6 +93,7 @@ export async function ensureDepositLink(jobId: string): Promise<{ error: string 
       .eq("id", rowId);
     if (error) throw new Error(error.message);
 
+    await clearFailures(db, jobId, "deposit");
     if (job.customer_profile_id) {
       const { data: title } = await db.rpc("job_title_text", { p_job: jobId });
       await db.rpc("notify", {
@@ -76,7 +109,9 @@ export async function ensureDepositLink(jobId: string): Promise<{ error: string 
   } catch (e) {
     // Free the claim so a retry can make the link.
     await db.from("customer_payments").delete().eq("id", rowId);
-    return { error: e instanceof Error ? e.message : String(e) };
+    const message = e instanceof Error ? e.message : String(e);
+    await noteFailure(db, jobId, "deposit", message);
+    return { error: message };
   }
 }
 
@@ -171,9 +206,12 @@ export async function syncBalanceLink(jobId: string, minAgeMinutes = 0): Promise
         .eq("id", rowId);
       if (error) throw new Error(error.message);
       url = link.url;
+      await clearFailures(db, jobId, "balance");
     } catch (e) {
       await db.from("customer_payments").delete().eq("id", rowId);
-      return { error: e instanceof Error ? e.message : String(e) };
+      const message = e instanceof Error ? e.message : String(e);
+      await noteFailure(db, jobId, "balance", message);
+      return { error: message };
     }
   } else if (row.pay_url && row.square_order_id) {
     const changed = Math.round(Number(row.amount_invoiced ?? 0) * 100) !== cents;
@@ -221,37 +259,36 @@ export async function syncBalanceLink(jobId: string, minAgeMinutes = 0): Promise
 export async function refreshBalanceLinks(): Promise<number> {
   const db = createAdminClient();
   const { data } = await db.from("jobs").select("id").in("status", ["Working", "Pending balance"]).limit(50);
-  for (const j of data ?? []) await syncBalanceLink(j.id, BALANCE_REFRESH_MINUTES);
-  return data?.length ?? 0;
+  const ids = (data ?? []).map((j) => j.id as string);
+  const { data: have } = ids.length
+    ? await db.from("customer_payments").select("job_id").eq("payment_kind", "balance").in("job_id", ids)
+    : { data: [] };
+  const hasRow = new Set((have ?? []).map((r) => r.job_id));
+  for (const id of ids) {
+    // No link yet: back off after failures instead of asking Square every minute.
+    if (!hasRow.has(id) && !(await retryDue(db, id, "balance"))) continue;
+    await syncBalanceLink(id, BALANCE_REFRESH_MINUTES);
+  }
+  return ids.length;
 }
 
-const RETRY_WINDOW_MINUTES = 15;
-
 /**
- * Safety net, run every minute: jobs that reached Pending deposit in the last
- * few minutes with no deposit row (Square failed, or another path moved them)
- * get another try. After the window the dispatcher's "Make deposit link" button covers it.
+ * Safety net, run every minute: every job in Pending deposit with no deposit row
+ * (Square failed, or another path moved it there) gets another try, backing off
+ * after repeated failures (see retryDue).
  */
 export async function retryMissingDepositLinks(): Promise<number> {
   const db = createAdminClient();
-  const since = new Date(Date.now() - RETRY_WINDOW_MINUTES * 60_000).toISOString();
-  const { data } = await db
-    .from("job_changes")
-    .select("job_id, jobs!inner(status)")
-    .eq("field", "status")
-    .eq("new_value", "Pending deposit")
-    .eq("jobs.status", "Pending deposit")
-    .gte("changed_at", since)
-    .limit(20);
-  const ids = [...new Set((data ?? []).map((r) => r.job_id as string))];
+  const { data } = await db.from("jobs").select("id").eq("status", "Pending deposit").limit(100);
+  const ids = (data ?? []).map((r) => r.id as string);
   if (!ids.length) return 0;
-  const { data: have } = await db
-    .from("customer_payments")
-    .select("job_id")
-    .eq("payment_kind", "deposit")
-    .in("job_id", ids);
+  const { data: have } = await db.from("customer_payments").select("job_id").eq("payment_kind", "deposit").in("job_id", ids);
   const done = new Set((have ?? []).map((r) => r.job_id));
-  const todo = ids.filter((id) => !done.has(id));
-  for (const id of todo) await ensureDepositLink(id);
-  return todo.length;
+  let tried = 0;
+  for (const id of ids.filter((x) => !done.has(x))) {
+    if (!(await retryDue(db, id, "deposit"))) continue;
+    await ensureDepositLink(id);
+    tried++;
+  }
+  return tried;
 }

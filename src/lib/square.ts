@@ -17,8 +17,24 @@ async function square<T>(path: string, init?: RequestInit): Promise<T> {
       "Content-Type": "application/json",
     },
   });
-  if (!res.ok) throw new Error(`Square ${res.status}: ${await res.text()}`);
+  if (!res.ok) {
+    const text = await res.text();
+    let first: { code?: string; detail?: string } = {};
+    try {
+      first = (JSON.parse(text) as { errors?: { code?: string; detail?: string }[] }).errors?.[0] ?? {};
+    } catch {}
+    console.error(`Square ${init?.method ?? "GET"} ${path} failed: ${res.status} ${first.code ?? ""} ${first.detail ?? text.slice(0, 300)}`);
+    throw new Error(`Square ${res.status}: ${text}`);
+  }
   return (await res.json()) as T;
+}
+
+/** The location id, checked: real ones are short uppercase letters and digits, never an application id. */
+function locationId(): string {
+  const id = (process.env.SQUARE_LOCATION_ID ?? "").trim();
+  if (/^sq0id|^sandbox-sq0id/i.test(id)) throw new Error("SQUARE_LOCATION_ID looks like an application ID. Use the Location ID from Square (Locations).");
+  if (!/^[A-Z0-9]{8,20}$/.test(id)) throw new Error("SQUARE_LOCATION_ID is missing or not a Square location ID (short uppercase letters and digits).");
+  return id;
 }
 
 type CatalogObject = {
@@ -135,6 +151,7 @@ export async function createPaymentLink(args: {
 }): Promise<{ url: string; linkId: string; orderId: string; version: number }> {
   const { jobId, kind, name, cents, buyerEmail } = args;
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "");
+  const location = locationId();
   const res = await square<{
     payment_link: { id: string; version: number; order_id: string; url: string };
   }>("/v2/online-checkout/payment-links", {
@@ -142,7 +159,7 @@ export async function createPaymentLink(args: {
     body: JSON.stringify({
       idempotency_key: crypto.randomUUID(),
       order: {
-        location_id: process.env.SQUARE_LOCATION_ID,
+        location_id: location,
         reference_id: jobId,
         metadata: { job_id: jobId, kind },
         line_items: [
